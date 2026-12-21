@@ -894,13 +894,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Reads which second-factor methods are on (`설정 > 2차 인증`). */
+        /** Reads which method proves who someone is, and what each needs (`설정 > 인증`). */
         get: operations["admin_two_factor_settings_get"];
         /**
-         * Switches methods and the device requirement on or off. Needs a recent password
-         * @description re-authentication, and a reason (1 to 500 characters) when either is switched off. Switching a
-         *     method off ends the waiting requests; neither switch removes registered devices (ADR-0049
-         *     decision 11, ADR-0050 decision 9).
+         * Chooses the method and switches the device requirement. Needs a recent password
+         * @description re-authentication, and a reason (1 to 500 characters) when the method changes or the
+         *     requirement is switched off. Leaving a method ends what waits on it; neither change removes
+         *     registered devices (ADR-0055 decision 1, ADR-0050 decision 9).
          */
         put: operations["admin_two_factor_settings_update"];
         post?: never;
@@ -2199,6 +2199,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/synapse-lab/recovery/login-id/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mails the login ID to the address on file, when it was proven. The page never shows the ID. */
+        post: operations["v1_recovery_login_id_mail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/synapse-lab/recovery/password": {
         parameters: {
             query?: never;
@@ -2244,6 +2261,44 @@ export interface paths {
         put?: never;
         /** Shows the temporary password once, after the linked client approved the request. */
         post: operations["v1_recovery_password_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/synapse-lab/recovery/password/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mails a code for a new password to the address on file, when it was proven. */
+        post: operations["v1_recovery_password_mail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/synapse-lab/recovery/password/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets the new password with the mailed code. Ends every session of the account. A wrong,
+         * @description expired, used up or never issued code, and a login ID with no code, all answer the same
+         *     `400 recovery_code_invalid`; the fifth wrong try deletes the code.
+         */
+        post: operations["v1_recovery_password_mail_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3590,20 +3645,25 @@ export interface components {
         };
         /** @description One verification method on `설정 > 2차 인증`. */
         AdminTwoFactorMethodDto: {
-            /** @description Whether the method can work at all; an unavailable method cannot be switched on. */
+            /** @description Whether the method can work now; an unavailable one cannot be chosen. */
             available: boolean;
-            enabled: boolean;
-            /** @description `app` today; `sms` and `email` are added with issue #93. */
+            /**
+             * Format: int64
+             * @description For `email`: active accounts without an administrator role.
+             */
+            eligibleAccounts?: number | null;
+            /** @description `app` (the linked client's number match), `email` or `sms`. */
             method: string;
             /**
              * Format: int64
              * @description For `app`: how many accounts have a registered device.
              */
             registeredDevices?: number | null;
-        };
-        AdminTwoFactorMethodUpdate: {
-            enabled: boolean;
-            method: string;
+            /**
+             * Format: int64
+             * @description For `email`: active accounts without an administrator role that proved their address.
+             */
+            verifiedAccounts?: number | null;
         };
         /** @description Removes an account's registered second-factor device (the client was lost or reinstalled). */
         AdminTwoFactorResetRequest: {
@@ -3611,6 +3671,11 @@ export interface components {
         };
         AdminTwoFactorSettingsDto: {
             device: components["schemas"]["AdminDeviceRequirementDto"];
+            /** @description The method that applies now: the chosen one, or `app` while the chosen one cannot work. */
+            effectiveMethod: string;
+            /** @description The method an administrator chose. */
+            method: string;
+            /** @description Every method there is, in the order the screen lists them. */
             methods: components["schemas"]["AdminTwoFactorMethodDto"][];
             /** Format: int64 */
             version: number;
@@ -3618,9 +3683,12 @@ export interface components {
         AdminTwoFactorSettingsUpdateRequest: {
             /** @description The new value of `기기 등록 필수`; absent keeps it as it is. */
             deviceRequired?: boolean | null;
-            /** @description Every known method with its new value. */
-            methods: components["schemas"]["AdminTwoFactorMethodUpdate"][];
-            /** @description Required (1 to 500 characters) when a method or the device requirement is switched off. */
+            /** @description The method to use (`app`, `email`, `sms`); absent keeps the chosen one. */
+            method?: string | null;
+            /**
+             * @description Required (1 to 500 characters) when the method changes or the device requirement is
+             *     switched off.
+             */
             reason?: string | null;
             /** Format: int64 */
             version: number;
@@ -4597,6 +4665,35 @@ export interface components {
         RecoveryLoginIdResult: {
             loginId: string;
         };
+        /**
+         * @description The one answer to a request for a password reset code or the login ID by mail (ADR-0055
+         *     decision 2). The numbers are fixed, so the answer is the same whether or not anything was
+         *     queued: it says what the page may promise, never that a message exists.
+         */
+        RecoveryMailAccepted: {
+            /**
+             * Format: int64
+             * @description How long a code works once mailed (password reset only).
+             */
+            codeValidMinutes?: number | null;
+            /**
+             * Format: int64
+             * @description The least wait before asking again.
+             */
+            resendAfterSeconds: number;
+        };
+        /** @description The password was changed with a mailed code; every session of the account has ended. */
+        RecoveryPasswordChanged: {
+            /** @description Always `true`. */
+            changed: boolean;
+        };
+        /** @description Sets a new password with the code that was mailed to the address on file. */
+        RecoveryPasswordCodeRequest: {
+            /** @description The six digits from the mail. */
+            code: string;
+            loginId: string;
+            newPassword: string;
+        };
         /** @description Asks to recover a forgotten password with the number-matching second factor. */
         RecoveryPasswordRequest: {
             loginId: string;
@@ -4874,9 +4971,9 @@ export interface components {
             groups?: components["schemas"]["GroupRefDto"][];
             links?: components["schemas"]["SignupLinks"] | null;
             /**
-             * @description Ways the recovery pages can confirm who is asking, in the order `app`, `sms`, `email`:
-             *     only methods that an administrator has on and that can work. `app` is the number
-             *     matching of ADR-0049. The administrator request is always possible and is not listed.
+             * @description How the recovery pages can confirm who is asking: the one method in use, `app` (the number
+             *     matching of ADR-0049), `email` or `sms` (ADR-0055). A list, so that a client which knows
+             *     several keeps working. The administrator request is always possible and is not listed.
              */
             recoveryChannels?: string[];
             /** @description `false` while an administrator has paused new signups. */
@@ -8362,7 +8459,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Methods and whether each is on and available */
+            /** @description The chosen and the applying method, and whether each is available */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8404,7 +8501,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminTwoFactorSettingsDto"];
                 };
             };
-            /** @description Unknown or missing method, or no reason for a switch-off */
+            /** @description Unknown method, or no reason for a change that needs one */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8422,7 +8519,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Version conflict, or a method that is not available */
+            /** @description Version conflict (`version_conflict`), or the method cannot work yet (`verification_method_unavailable`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12289,6 +12386,57 @@ export interface operations {
             };
         };
     };
+    v1_recovery_login_id_mail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryLoginIdRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; the same answer whether or not anything was queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryMailAccepted"];
+                };
+            };
+            /** @description Malformed input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested mail connection (`recovery_mail_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this name or overall */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     v1_recovery_password: {
         parameters: {
             query?: never;
@@ -12406,6 +12554,108 @@ export interface operations {
             };
             /** @description Not approved yet (`two_factor_pending`) or over (`two_factor_expired`) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    v1_recovery_password_mail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; the same answer whether or not anything was queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryMailAccepted"];
+                };
+            };
+            /** @description Malformed input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested mail connection (`recovery_mail_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this ID or overall */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    v1_recovery_password_mail_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryPasswordCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The password was changed and every session ended; sign in with it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryPasswordChanged"];
+                };
+            };
+            /** @description Malformed input or a password the rules refuse (`validation_error`), the new password equals the current one (`validation_error`, the code stays valid), or a code that does not work (`recovery_code_invalid`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested mail connection (`recovery_mail_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this ID or overall */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13619,15 +13869,6 @@ export interface operations {
             };
             /** @description Wrong current password (`invalid_credentials`) or unauthorized */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The method is off (`two_factor_disabled`) */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

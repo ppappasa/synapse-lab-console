@@ -86,3 +86,5 @@ Facts the design rests on:
 - Request spam on the open endpoints until the per-address and per-ID limits exist; recovery stays unbuilt until they do.
 - A recovery request may be filed for someone else's account. It changes nothing until an administrator approves, one open request per account bounds the noise, and approval is a person's check of identity.
 - The "received" answer hides the outcome, so a person may wait for a result that never comes; the page says that an administrator decides and the result is seen by signing in.
+
+**Update (2026-12-21, [ADR-0055](0055-recovery-by-mail.md))**: the mail code step of decision 7 is built on the queue and the verified mark of ADR-0054. A forgotten login ID is mailed to the proven address instead of shown, and found by name (and department), so the searchable address index foreseen here is not needed.

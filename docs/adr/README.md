@@ -50,9 +50,10 @@
 | [0046](0046-product-rename-to-synapse-lab.md) | Rename the product to Synapse Lab and keep the old prefix only in stored-data labels | accepted | 2026-12-17 |
 | [0047](0047-active-inactive-discarded-states.md) | Show users, skills and groups as active, inactive or discarded, and deactivate unused accounts | accepted | 2026-12-17 |
 | [0048](0048-default-terms.md) | Ship default terms as version `2026-12-17-v1`, replacing only the untouched built-in terms | accepted | 2026-12-17 |
-| [0049](0049-app-number-matching-second-factor.md) | Approve sensitive web actions and account recovery by matching a number in the linked client | accepted (amended by [0050](0050-device-required-for-app-sign-in.md)) | 2026-12-18 |
+| [0049](0049-app-number-matching-second-factor.md) | Approve sensitive web actions and account recovery by matching a number in the linked client | accepted (amended by [0050](0050-device-required-for-app-sign-in.md), [0055](0055-recovery-by-mail.md)) | 2026-12-18 |
 | [0050](0050-device-required-for-app-sign-in.md) | The linked client must have a registered device to sign in, and a replaced device is reset by an administrator's decision | accepted | 2026-12-18 |
 | [0051](0051-mail-smtp-connection.md) | Mail is one SMTP connection set up in `설정 > 연동`, sealed, tested before use, and optional | accepted | 2026-12-18 |
 | [0052](0052-open-entrance-limits.md) | Limit open entrances per address, login ID and overall, counted in memory | accepted | 2026-12-18 |
 | [0053](0053-admin-mediated-recovery-request.md) | A forgotten password or login ID is asked of an administrator from the open page, filed after the answer, and decided only by those who may reset passwords | accepted | 2026-12-18 |
 | [0054](0054-mail-queue-and-email-verification.md) | Mail goes through a database queue, and an account's email address is proven by a code on the account screen | accepted | 2026-12-18 |
+| [0055](0055-recovery-by-mail.md) | An installation proves who someone is with one method, and a forgotten password or login ID can be recovered by mail | accepted | 2026-12-21 |

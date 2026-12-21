@@ -105,7 +105,7 @@
 - `signupEnabled`가 `false`면 가입 폼을 열지 않고 접수 중지를 안내한다.
 - `links`는 서버의 열린 화면 주소다. `signup`은 새 가입, `resubmit`은 반려 뒤 다시 신청하는 화면이다. 클라이언트는 로그인 화면 아래에 `signup`을 "가입하기"로 보여 주고, 반려 안내(`account_rejected`)에는 `resubmit`을 "다시 신청하기"로 보여 준다. 값이 `null`(설치 때 `SYNAPSE_LAB_PUBLIC_URL`을 정하지 않음)이면 링크를 보여 주지 않는다. `signupEnabled`가 `false`여도 `resubmit`은 쓸 수 있다.
 - 링크에는 주소와 경로만 있고 아이디·비밀번호·반려 사유·`returnTo`는 담지 않는다. 클라이언트는 **설정된 서버와 origin이 같은** 링크만 **시스템 브라우저**로 열고(내장 웹뷰로 열지 않는다), 다른 origin이면 열지 않는다. `recoveryPassword`·`recoveryLoginId`는 비밀번호 찾기·아이디 찾기 화면이며, 클라이언트는 로그인 화면 아래에 "비밀번호 찾기"·"아이디 찾기"로 보여 준다([ADR-0044](adr/0044-open-account-pages-and-recovery.md)). 찾기 화면은 숫자 네 자리를 보여 주고, 사용자가 클라이언트의 승인 요청 화면에 그 숫자를 입력해 승인한다(7.7).
-- `recoveryChannels`는 서버의 비밀번호·아이디 찾기 화면이 쓸 수 있는 본인 확인 방법이다. 지금은 `["app"]`(앱 숫자 매칭, 7.7)이며, 메일·문자 연동이 생기면 `email`·`sms`가 더해진다. 관리자에게 요청하는 방법은 항상 있고 이 목록에 없다([ADR-0049](adr/0049-app-number-matching-second-factor.md), [ADR-0044](adr/0044-open-account-pages-and-recovery.md)).
+- `recoveryChannels`는 서버의 비밀번호·아이디 찾기 화면이 지금 쓰는 본인 확인 방법 하나다. 관리자가 고른 값에 따라 `["app"]`(앱 숫자 매칭, 7.7) 또는 `["email"]`이며, 문자 연동이 생기면 `sms`가 더해진다([ADR-0055](adr/0055-recovery-by-mail.md)). 클라이언트는 이 값에 따라 링크를 바꾸지 않는다. 관리자에게 요청하는 방법은 항상 있고 이 목록에 없다([ADR-0049](adr/0049-app-number-matching-second-factor.md), [ADR-0044](adr/0044-open-account-pages-and-recovery.md)).
 - `termsText`를 보여 주고 동의를 받은 뒤, 표시한 `termsVersion`을 그대로 보낸다. 동의 여부 자체는 보내지 않는다. 두 값은 관리자가 배포한 약관의 이름과 본문이며, 관리자가 새 약관을 배포하면 바뀐다([ADR-0029](adr/0029-terms-versions.md)). 이미 동의한 사용자에게 다시 동의를 받는 절차는 없다.
 - 입력 칸: 아이디, 비밀번호, 비밀번호 확인, 이름, 부서(선택), 이메일(선택), 전화번호(선택), 사용 목적, 약관 동의. 필수 칸을 채우고 약관에 동의하기 전에는 신청 버튼이 꺼져 있다. 규칙은 5.2의 표를 따른다. **비밀번호 확인은 화면에서만 비교하고 보내지 않는다.**
 - 부서는 사용자가 직접 적는다. 서버는 부서 목록을 내려 주지 않으며, 사용자를 묶는 그룹은 관리자가 서버에서 정한다.
@@ -322,7 +322,7 @@
 
 | 요청 | 응답 |
 |---|---|
-| `GET /two-factor/device` | `200 {"enabled": bool, "required": bool, "registered": bool, "deviceName"?, "registeredAt"?, "resetRequest"?: {"id","requestedAt"}}`. `enabled`는 관리자가 숫자 매칭을 켜 두었는지, `required`는 기기 등록이 필수인지, `resetRequest`는 이 계정의 기기 초기화 요청이 관리자 결재를 기다리는 동안만 있다(요청 사유와 요청한 PC는 주지 않는다). 어느 설치인지는 알려 주지 않는다. "이 기기가 그 기기인가"는 앱이 저장한 `deviceId`가 있는지로 안다 |
+| `GET /two-factor/device` | `200 {"enabled": bool, "required": bool, "registered": bool, "deviceName"?, "registeredAt"?, "resetRequest"?: {"id","requestedAt"}}`. `enabled`는 지금 본인 확인 방법이 숫자 매칭인지(관리자가 다른 방법을 고르면 `false`), `required`는 기기 등록이 필수인지, `resetRequest`는 이 계정의 기기 초기화 요청이 관리자 결재를 기다리는 동안만 있다(요청 사유와 요청한 PC는 주지 않는다). 어느 설치인지는 알려 주지 않는다. "이 기기가 그 기기인가"는 앱이 저장한 `deviceId`가 있는지로 안다 |
 | `POST /two-factor/device` `{"deviceId","deviceName","currentPassword"}` | `201 {"registered": true, "deviceName", "registeredAt"}`. 같은 `deviceId`를 다시 보내면 `200`(멱등) |
 | `POST /two-factor/device/release` `{"deviceId"}` | `204` |
 
@@ -330,7 +330,6 @@
 |---|---|---|
 | 400 | `validation_error` (`details.field`: `deviceId`·`deviceName`) | 형식 오류. 아래 `deviceId` 규칙을 다시 확인한다 |
 | 401 | `invalid_credentials` | 현재 비밀번호 오류. 앱 로그인 잠금 횟수에 센다(6.2와 같다). 자동 재시도하지 않는다 |
-| 403 | `two_factor_disabled` | 관리자가 앱 숫자 매칭을 꺼 두었다. 등록·승인 화면을 막고 "관리자가 2차 인증을 사용하지 않도록 설정했습니다"를 보여 준다. 이미 등록된 `deviceId`는 지우지 않는다(다시 켜지면 그대로 쓴다) |
 | 409 | `two_factor_device_exists` | 이미 다른 기기가 등록되어 있다. **비밀번호가 맞아도 덮어쓰지 않는다.** 이전 설치의 "등록 해제" 또는 관리자 초기화 안내를 보여 준다 |
 | 403 | `two_factor_device_mismatch` | 해제할 때 보낸 `deviceId`가 등록된 것과 다르다 |
 | 429 | `too_many_attempts` | 로그인 잠금. `retryAfterSeconds`를 보여 준다 |
@@ -346,7 +345,7 @@
 **설정에서 등록하는 절차 (`required: false`일 때)**
 
 1. 설정의 "2차 인증 기기" 화면에서 `GET /two-factor/device`로 상태를 본다. `required: true`이면 등록은 로그인 때 이미 끝나 있으므로 "등록됨(이 기기)"과 "등록 해제"만 보여 준다.
-   - `enabled: false` → 등록·승인 기능을 보여 주지 않고 꺼져 있다는 안내만 보여 준다. 대기 요청도 오지 않는다(`pendingTwoFactor`는 0).
+   - `enabled: false` → 승인 기능을 보여 주지 않고 "이 서버는 다른 방법으로 본인 확인을 합니다"를 안내한다. 대기 요청은 오지 않고(`pendingTwoFactor`는 0) 승인·거절은 `403 two_factor_disabled`다. **기기 등록·해제는 방법과 무관하게 그대로 한다**(로그인 요건이다).
    - `registered: false` → "이 기기를 등록" 버튼을 보여 준다.
    - `registered: true`이고 앱에 저장된 `deviceId`가 있다 → "등록됨(이 기기)"과 "등록 해제"를 보여 준다.
    - `registered: true`인데 앱에 `deviceId`가 없다 → "다른 기기가 등록되어 있습니다. 이전 기기에서 해제하거나 관리자에게 초기화를 요청하세요."를 보여 주고 등록 버튼은 막는다.
@@ -404,7 +403,7 @@
 
 - 알림이 오면(또는 `GET /two-factor/device`의 `resetRequest`가 있으면) 설정의 "2차 인증 기기" 화면 맨 위에 "기기 초기화 요청이 접수되었습니다(시각)"와 **"내가 요청하지 않았다"** 버튼을 보여 준다. 누르면 철회를 보내고 `204`이면 안내를 닫는다. 내가 낸 요청(분실로 다른 PC에서 낸 것)은 이 PC가 없거나 쓸 수 없으니 이 화면을 보지 못하는 것이 정상이다.
 - 철회해도 요청한 쪽은 다시 요청할 수 있다. 계속 오면 관리자에게 알리도록 안내한다.
-- 이 알림은 숫자 매칭을 꺼 두어도 온다. 기기 초기화는 기기 등록의 일이다.
+- 이 알림은 본인 확인 방법이 숫자 매칭이 아니어도 온다. 기기 초기화는 기기 등록의 일이다.
 
 **대기 중인 요청과 승인**
 

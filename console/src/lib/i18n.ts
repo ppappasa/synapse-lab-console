@@ -1224,15 +1224,24 @@ export interface ConsoleMessages {
     inactivityModalConfirm: string;
     inactivityLoadFailed: string;
     inactivitySaveFailed: string;
-    twoFactorAppLabel: string;
-    twoFactorAppHelp: string;
-    twoFactorUnavailable: string;
-    twoFactorOffTitle: string;
-    twoFactorOffDesc: string;
-    twoFactorOffConfirm: string;
-    twoFactorOnTitle: string;
-    twoFactorOnDesc: string;
-    twoFactorOnConfirm: string;
+    methodNames: { app: string; email: string; sms: string };
+    methodHelp: { app: string; email: string; sms: string };
+    methodSectionHelp: string;
+    methodInUse: string;
+    methodChosen: string;
+    methodUse: string;
+    methodUseAria: (name: string) => string;
+    methodSoon: string;
+    methodOpenIntegrations: string;
+    methodDevices: (devices: number) => string;
+    methodEmailReady: (verified: number, eligible: number) => string;
+    methodEmailMissing: string;
+    methodSmsMissing: string;
+    methodFallbackNote: (chosen: string, applied: string) => string;
+    methodModalTitle: (name: string) => string;
+    methodModalEmail: (verified: number, eligible: number) => string;
+    methodModalOther: string;
+    methodModalConfirm: string;
     twoFactorDeviceSection: string;
     twoFactorMethodSection: string;
     deviceRequiredLabel: string;
@@ -2537,19 +2546,35 @@ const KO_MESSAGES: ConsoleMessages = {
     inactivityModalConfirm: "변경 확정",
     inactivityLoadFailed: "비활성화 기간을 불러오지 못했습니다.",
     inactivitySaveFailed: "비활성화 기간을 바꾸지 못했습니다.",
-    twoFactorAppLabel: "앱 숫자 매칭",
-    twoFactorAppHelp:
-      "웹에 보이는 4자리 숫자를 연계 클라이언트에서 입력해 본인임을 확인합니다. 본인 정보 변경과 비밀번호·아이디 찾기에 쓰며 로그인에는 쓰지 않습니다. 관리자 계정은 대상이 아닙니다. 숫자는 2분 안에 입력해야 하고, 3번 틀리면 그 요청이 닫히며, 5번 연속 틀리면 15분간 승인할 수 없습니다. (기본값: 켜짐)",
-    twoFactorUnavailable: "먼저 연동 설정이 필요합니다.",
-    twoFactorOffTitle: "앱 숫자 매칭 끄기",
-    twoFactorOffDesc:
-      "끄면 새 인증 요청이 만들어지지 않고 대기 중인 요청이 끝납니다. 등록된 기기는 그대로 남아 다시 켜면 바로 쓸 수 있습니다. 찾기 화면은 관리자 요청만 보여 줍니다.",
-    twoFactorOffConfirm: "끄기",
-    twoFactorOnTitle: "앱 숫자 매칭 켜기",
-    twoFactorOnDesc: "다시 켜면 등록된 기기로 바로 본인 확인을 받을 수 있습니다.",
-    twoFactorOnConfirm: "켜기",
+    methodNames: { app: "앱 숫자 매칭", email: "이메일 코드", sms: "문자 코드" },
+    methodHelp: {
+      app: "웹에 보이는 4자리 숫자를 연계 클라이언트에서 입력해 본인임을 확인합니다. 숫자는 2분 안에 입력해야 하고, 3번 틀리면 그 요청이 닫히며, 5번 연속 틀리면 15분간 승인할 수 없습니다. (기본값)",
+      email: "계정에 인증해 둔 이메일 주소로 6자리 코드를 보냅니다. 아이디 찾기는 그 주소로 아이디를 보냅니다.",
+      sms: "휴대폰 번호로 6자리 코드를 보냅니다.",
+    },
+    methodSectionHelp:
+      "본인 확인이 필요할 때 쓰는 방법 하나를 고릅니다. 지금은 비밀번호·아이디 찾기에 쓰며 로그인에는 쓰지 않습니다. 관리자 계정은 대상이 아니고, 어느 방법이든 관리자에게 요청하는 경로는 남습니다.",
+    methodInUse: "사용 중",
+    methodChosen: "선택됨",
+    methodUse: "이 방법으로 변경",
+    methodUseAria: (name) => `${name}(으)로 변경`,
+    methodSoon: "준비 중",
+    methodOpenIntegrations: "연동 설정 열기",
+    methodDevices: (devices) => `등록 기기 ${devices}대`,
+    methodEmailReady: (verified, eligible) =>
+      `메일 서버 연결됨 · 이메일 인증 ${verified}/${eligible}명`,
+    methodEmailMissing: "메일 서버를 연결하고 시험 발송에 성공해야 고를 수 있습니다.",
+    methodSmsMissing: "SMS 연동이 필요합니다. SMS 연동은 아직 제공하지 않습니다.",
+    methodFallbackNote: (chosen, applied) =>
+      `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요.`,
+    methodModalTitle: (name) => `본인 확인 방법 변경: ${name}`,
+    methodModalEmail: (verified, eligible) =>
+      `이메일 인증을 마친 계정은 ${eligible}명 중 ${verified}명입니다. 나머지는 인증하기 전까지 관리자에게 요청해야 합니다. 대기 중인 앱 확인 요청은 끝나고, 등록된 기기는 그대로 남습니다.`,
+    methodModalOther:
+      "바꾸면 이전 방법으로 대기 중인 확인(메일로 보낸 코드 포함)은 쓸 수 없게 됩니다. 이메일 주소 인증 상태와 등록된 기기는 그대로 남습니다.",
+    methodModalConfirm: "변경",
     twoFactorDeviceSection: "기기",
-    twoFactorMethodSection: "인증 방법",
+    twoFactorMethodSection: "본인 확인 방법",
     deviceRequiredLabel: "기기 등록 필수",
     deviceRequiredHelp: (registered, unregistered) =>
       `연계 클라이언트는 등록된 기기에서만 로그인하고 토큰을 갱신합니다. 기기는 계정마다 1대이고, 처음 로그인할 때 등록 창이 나옵니다. 등록 ${registered}명 / 미등록 ${unregistered}명. (기본값: 켜짐)`,
@@ -2642,6 +2667,7 @@ const KO_MESSAGES: ConsoleMessages = {
         expired: "유효 시간이 지나 보내지 않음",
         not_configured: "메일 연결이 없어 보내지 않음",
         account_changed: "주소가 바뀌어 보내지 않음",
+        method_changed: "본인 확인 방법이 바뀌어 보내지 않음",
       },
     },
     passwordCurrentLabel: "현재 비밀번호",
@@ -2785,7 +2811,7 @@ const KO_MESSAGES: ConsoleMessages = {
         "user.unlock": "사용자 잠금 해제",
         "user.delete": "사용자 삭제",
         "user.password_reset": "비밀번호 초기화",
-        "user.password_recovery": "비밀번호 찾기(앱 확인)",
+        "user.password_recovery": "비밀번호 찾기(앱 확인·메일 코드)",
         "user.login_id_recovery": "아이디 찾기(앱 확인)",
         "user.roles_update": "관리자 역할 변경",
         "user.session_revoke": "사용자 세션 종료",
@@ -2831,6 +2857,7 @@ const KO_MESSAGES: ConsoleMessages = {
         "two_factor.device_reset_rejected": "기기 초기화 요청 반려",
         "two_factor.device_reset_withdrawn": "기기 초기화 요청 철회",
         "user.recovery_requested": "찾기 요청 접수(관리자 도움)",
+        "user.recovery_mail_queued": "찾기 메일 발송 대기열 등록",
         "user.recovery_request_approved": "찾기 요청 승인",
         "user.recovery_request_rejected": "찾기 요청 반려",
         "two_factor.challenge_issued": "2차 인증 요청 발급",
@@ -3989,19 +4016,35 @@ const EN_MESSAGES: ConsoleMessages = {
     inactivityModalConfirm: "Confirm Change",
     inactivityLoadFailed: "Could not load the inactivity period.",
     inactivitySaveFailed: "Could not change the inactivity period.",
-    twoFactorAppLabel: "App number matching",
-    twoFactorAppHelp:
-      "The person types the 4-digit number shown on the web page into the linked client to prove who they are. It is used for changing one's own details and for finding a forgotten password or ID, not for signing in. Administrator accounts are not covered. The number must be entered within 2 minutes, 3 wrong numbers close that request, and 5 wrong in a row block approving for 15 minutes. (Default: on)",
-    twoFactorUnavailable: "Set up the integration first.",
-    twoFactorOffTitle: "Turn Off App Number Matching",
-    twoFactorOffDesc:
-      "No new verification requests are made and the ones waiting end. Registered devices stay, so turning it back on works at once. The find screens show only the administrator route.",
-    twoFactorOffConfirm: "Turn Off",
-    twoFactorOnTitle: "Turn On App Number Matching",
-    twoFactorOnDesc: "Turning it on again lets people with a registered device verify at once.",
-    twoFactorOnConfirm: "Turn On",
+    methodNames: { app: "App number matching", email: "Email code", sms: "Text message code" },
+    methodHelp: {
+      app: "The person types the 4-digit number shown on the web page into the linked client. The number must be entered within 2 minutes, 3 wrong numbers close that request, and 5 wrong in a row block approving for 15 minutes. (Default)",
+      email: "A 6-digit code goes to the address proven on the account. For a forgotten ID, the ID is mailed there.",
+      sms: "A 6-digit code goes to the phone number.",
+    },
+    methodSectionHelp:
+      "Choose the one method used to prove who someone is. Today it is used to find a forgotten password or ID, not to sign in. Administrator accounts are not covered, and asking an administrator stays possible with every method.",
+    methodInUse: "In use",
+    methodChosen: "Chosen",
+    methodUse: "Use this method",
+    methodUseAria: (name) => `Change to ${name}`,
+    methodSoon: "Not yet",
+    methodOpenIntegrations: "Open integration settings",
+    methodDevices: (devices) => `Registered devices: ${devices}`,
+    methodEmailReady: (verified, eligible) =>
+      `Mail server connected · ${verified} of ${eligible} accounts have a proven address`,
+    methodEmailMissing: "Connect a mail server and pass its test send to choose this.",
+    methodSmsMissing: "Needs an SMS integration, which is not offered yet.",
+    methodFallbackNote: (chosen, applied) =>
+      `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test.`,
+    methodModalTitle: (name) => `Change verification method: ${name}`,
+    methodModalEmail: (verified, eligible) =>
+      `${verified} of ${eligible} accounts have proven an email address. The others must ask an administrator until they do. Waiting app requests end; registered devices stay.`,
+    methodModalOther:
+      "Anything waiting under the previous method, including mailed codes, stops working. Proven email addresses and registered devices stay.",
+    methodModalConfirm: "Change",
     twoFactorDeviceSection: "Device",
-    twoFactorMethodSection: "Verification methods",
+    twoFactorMethodSection: "Verification method",
     deviceRequiredLabel: "Require a registered device",
     deviceRequiredHelp: (registered, unregistered) =>
       `The linked client signs in and refreshes its token only from a registered device. One device per account; the registration dialog appears at the first sign-in. ${registered} registered / ${unregistered} not registered. (Default: on)`,
@@ -4094,6 +4137,7 @@ const EN_MESSAGES: ConsoleMessages = {
         expired: "Not sent: its time ran out",
         not_configured: "Not sent: no mail connection",
         account_changed: "Not sent: the address changed",
+        method_changed: "Not sent: the verification method changed",
       },
     },
     passwordCurrentLabel: "Current password",
@@ -4238,7 +4282,7 @@ const EN_MESSAGES: ConsoleMessages = {
         "user.unlock": "Unlocked a user",
         "user.delete": "Deleted a user",
         "user.password_reset": "Reset a password",
-        "user.password_recovery": "Password recovery (app approval)",
+        "user.password_recovery": "Password recovery (app approval or mailed code)",
         "user.login_id_recovery": "Login ID recovery (app approval)",
         "user.roles_update": "Changed admin roles",
         "user.session_revoke": "Ended a user session",
@@ -4284,6 +4328,7 @@ const EN_MESSAGES: ConsoleMessages = {
         "two_factor.device_reset_rejected": "Rejected a device reset request",
         "two_factor.device_reset_withdrawn": "Withdrew a device reset request",
         "user.recovery_requested": "Recovery help requested",
+        "user.recovery_mail_queued": "Recovery mail queued",
         "user.recovery_request_approved": "Approved a recovery request",
         "user.recovery_request_rejected": "Rejected a recovery request",
         "two_factor.challenge_issued": "Issued a second-factor request",

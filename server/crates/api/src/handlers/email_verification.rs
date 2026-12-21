@@ -27,11 +27,11 @@ use crate::mail_outbox::{self, Delivery, Kind, NewMessage};
 use crate::state::AppState;
 
 /// How long a code works.
-const CODE_TTL_SECONDS: i64 = 600;
+pub(super) const CODE_TTL_SECONDS: i64 = 600;
 /// Least time between two codes for one account.
-const RESEND_INTERVAL_SECONDS: i64 = 60;
+pub(super) const RESEND_INTERVAL_SECONDS: i64 = 60;
 /// Wrong tries a code allows. The fifth wrong one deletes it.
-const MAX_WRONG_TRIES: i64 = 5;
+pub(super) const MAX_WRONG_TRIES: i64 = 5;
 
 fn code_mac(
     state: &AppState,
@@ -193,7 +193,7 @@ pub async fn admin_email_verification_request(
             kind: Kind::EmailVerification,
             user_id: &admin.user_id,
             to: &email,
-            code: &code,
+            value: &code,
             ttl_seconds: CODE_TTL_SECONDS,
         },
         now,

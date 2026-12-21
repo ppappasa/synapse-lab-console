@@ -2,6 +2,7 @@
 //! and admin console during standalone server verification.
 
 pub mod fake_smtp;
+pub mod mail_fixtures;
 pub mod skill_fixtures;
 pub mod two_factor_fixtures;
 

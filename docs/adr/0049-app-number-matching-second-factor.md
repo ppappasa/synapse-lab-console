@@ -135,3 +135,5 @@ Implementation is split by issue and is not part of this ADR: (a) device registr
 - **Client rules** for the pending state, the stored ID and every screen are written in [client-integration-auth.md](../client-integration-auth.md) 7.7, which is the document the client is built from.
 
 **Update (2026-12-18, [ADR-0051](0051-mail-smtp-connection.md))**: the mail connection of issue #93 is built (`설정 > 연동`, `GET /admin/api/settings/mail`). Its `available` flag is what the `email` row will read; the row, the code format and the SMS connection are still to come.
+
+**Update (2026-12-21, [ADR-0055](0055-recovery-by-mail.md))**: decision 11 is amended. `설정 > 인증` chooses **one** method (`app` by default, `email`, `sms`) instead of switching each on or off, there is no "off", and the `email` code is typed on the web.

@@ -1,11 +1,12 @@
-//! `설정 > 2차 인증`: the method switch, who may change it and what switching off does
-//! (issue #94, ADR-0049 decision 11; `TEST-2FA-011`), and who can get a challenge at all
-//! (`TEST-2FA-008`).
+//! `설정 > 인증`: the one verification method, who may change it and what leaving `app` does
+//! (issue #94, ADR-0049 decision 11, ADR-0055 decision 1; `TEST-2FA-011`), and who can get a
+//! challenge at all (`TEST-2FA-008`).
 
 use http::StatusCode;
 use serde_json::json;
 use synapse_lab_api::dto::*;
 use synapse_lab_api::two_factor::Purpose;
+use synapse_lab_contract_tests::mail_fixtures::{choose_method, connect_mail};
 use synapse_lab_contract_tests::two_factor_fixtures::*;
 
 const DEVICE_SEED: u8 = 1;
@@ -14,12 +15,20 @@ async fn get_settings(admin: &synapse_lab_contract_tests::TestClient) -> AdminTw
     expect(admin.get(SETTINGS).await, StatusCode::OK).json()
 }
 
-fn put_body(version: i64, app: bool, reason: Option<&str>) -> serde_json::Value {
-    json!({ "version": version, "methods": [{ "method": "app", "enabled": app }], "reason": reason })
+fn put_body(version: i64, method: &str, reason: Option<&str>) -> serde_json::Value {
+    json!({ "version": version, "method": method, "reason": reason })
+}
+
+fn available(settings: &AdminTwoFactorSettingsDto) -> Vec<(&str, bool)> {
+    settings
+        .methods
+        .iter()
+        .map(|m| (m.method.as_str(), m.available))
+        .collect()
 }
 
 #[tokio::test]
-async fn test_2fa_011_only_system_administrators_change_the_switch() {
+async fn test_2fa_011_only_system_administrators_choose_the_method() {
     let w = world().await;
     // An ordinary app user's token never works on the admin API.
     refused(
@@ -38,7 +47,7 @@ async fn test_2fa_011_only_system_administrators_change_the_switch() {
     reauth_with(&user_admin, "BobSkillPass!2026").await;
     refused(
         user_admin
-            .put_json(SETTINGS, &put_body(1, false, Some("no")))
+            .put_json(SETTINGS, &put_body(1, "email", Some("no")))
             .await,
         StatusCode::FORBIDDEN,
         "forbidden",
@@ -46,16 +55,22 @@ async fn test_2fa_011_only_system_administrators_change_the_switch() {
 }
 
 #[tokio::test]
-async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices() {
+async fn test_2fa_011_one_method_applies_and_leaving_app_keeps_registered_devices() {
     let w = world().await;
 
-    // Defaults: `app` is on and available; nobody registered yet.
+    // Defaults: `app` is chosen and applies; mail and text cannot be chosen yet.
     let s = get_settings(&w.admin).await;
     assert_eq!(s.version, 1);
-    assert_eq!(s.methods.len(), 1);
-    let app = &s.methods[0];
-    assert!(app.method == "app" && app.enabled && app.available);
-    assert_eq!(app.registered_devices, Some(0));
+    assert_eq!(
+        (s.method.as_str(), s.effective_method.as_str()),
+        ("app", "app")
+    );
+    assert_eq!(
+        available(&s),
+        [("app", true), ("email", false), ("sms", false)]
+    );
+    assert_eq!(s.methods[0].registered_devices, Some(0));
+    assert_eq!(s.methods[1].verified_accounts, Some(0));
 
     expect(
         register(&w.alice, DEVICE_SEED, ALICE_PASSWORD).await,
@@ -76,38 +91,47 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
     w.server.clock.advance(301);
     refused(
         w.admin
-            .put_json(SETTINGS, &put_body(1, false, Some("pause")))
+            .put_json(SETTINGS, &put_body(1, "email", Some("pause")))
             .await,
         StatusCode::FORBIDDEN,
         "reauth_required",
     );
     reauth(&w.admin).await;
 
-    // Switching off: a reason is required; the list must name every known method once.
-    refused(
-        w.admin.put_json(SETTINGS, &put_body(1, false, None)).await,
-        StatusCode::BAD_REQUEST,
-        "validation_error",
-    );
-    refused(
-        w.admin
-            .put_json(SETTINGS, &put_body(1, false, Some("  ")))
-            .await,
-        StatusCode::BAD_REQUEST,
-        "validation_error",
-    );
-    for methods in [
-        json!([]),
-        json!([{ "method": "app", "enabled": false }, { "method": "sms", "enabled": true }]),
-        json!([{ "method": "sms", "enabled": false }]),
-        json!([{ "method": "app", "enabled": false }, { "method": "app", "enabled": false }]),
-    ] {
+    // A method without its connection cannot be chosen; there is no "off".
+    for method in ["email", "sms"] {
         refused(
             w.admin
-                .put_json(
-                    SETTINGS,
-                    &json!({ "version": 1, "methods": methods, "reason": "pause" }),
-                )
+                .put_json(SETTINGS, &put_body(1, method, Some("pause")))
+                .await,
+            StatusCode::CONFLICT,
+            "verification_method_unavailable",
+        );
+    }
+    for method in ["none", "", "APP"] {
+        refused(
+            w.admin
+                .put_json(SETTINGS, &put_body(1, method, Some("pause")))
+                .await,
+            StatusCode::BAD_REQUEST,
+            "validation_error",
+        );
+    }
+
+    connect_mail(&w).await;
+    reauth(&w.admin).await;
+    // The connection alone changes nothing.
+    let connected = get_settings(&w.admin).await;
+    assert_eq!(connected.effective_method, "app");
+    assert_eq!(
+        available(&connected),
+        [("app", true), ("email", true), ("sms", false)]
+    );
+    // Choosing needs a reason.
+    for reason in [None, Some("  ")] {
+        refused(
+            w.admin
+                .put_json(SETTINGS, &put_body(1, "email", reason))
                 .await,
             StatusCode::BAD_REQUEST,
             "validation_error",
@@ -115,35 +139,37 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
     }
     refused(
         w.admin
-            .put_json(SETTINGS, &put_body(99, false, Some("pause")))
+            .put_json(SETTINGS, &put_body(99, "email", Some("pause")))
             .await,
         StatusCode::CONFLICT,
         "version_conflict",
     );
 
-    // Off with a reason.
-    let off: AdminTwoFactorSettingsDto = expect(
+    let mail: AdminTwoFactorSettingsDto = expect(
         w.admin
             .put_json(
                 SETTINGS,
-                &put_body(1, false, Some("Rolling out the client later")),
+                &put_body(1, "email", Some("Rolling out the client later")),
             )
             .await,
         StatusCode::OK,
     )
     .json();
-    assert_eq!(off.version, 2);
-    assert!(!off.methods[0].enabled);
-    assert_eq!(off.methods[0].registered_devices, Some(1));
+    assert_eq!(mail.version, 2);
+    assert_eq!(
+        (mail.method.as_str(), mail.effective_method.as_str()),
+        ("email", "email")
+    );
+    assert_eq!(mail.methods[0].registered_devices, Some(1));
 
     // Effects: no new challenge, waiting ones ended, the device stays, the client is told.
     let state: TwoFactorDeviceStateResponse =
         expect(w.alice.get(DEVICE).await, StatusCode::OK).json();
     assert!(!state.enabled && state.registered);
-    refused(
+    // Registering is a requirement of sign-in, not of the method: it still works.
+    expect(
         register(&w.bob, 5, "BobSkillPass!2026").await,
-        StatusCode::FORBIDDEN,
-        "two_factor_disabled",
+        StatusCode::CREATED,
     );
     assert_eq!(session_status(&w.alice).await.pending_two_factor, 0);
     w.server.clock.advance(2);
@@ -160,7 +186,7 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
         .issue_two_factor_challenge(&w.alice_id, Purpose::ProfileChange, &["name"], None)
         .await
         .err()
-        .expect("refused while off");
+        .expect("refused while another method applies");
     assert_eq!(
         (err.status, err.body.code.as_str()),
         (StatusCode::FORBIDDEN, "two_factor_disabled")
@@ -173,14 +199,8 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
             .unwrap();
     assert_eq!(status, "EXPIRED");
 
-    // On again: no reason needed, nothing to register again.
-    let on: AdminTwoFactorSettingsDto = expect(
-        w.admin.put_json(SETTINGS, &put_body(2, true, None)).await,
-        StatusCode::OK,
-    )
-    .json();
-    assert_eq!(on.version, 3);
-    assert!(on.methods[0].enabled);
+    // Back to the app: nothing to register again.
+    choose_method(&w, "app").await;
     w.server.clock.advance(31);
     w.server
         .issue_two_factor_challenge(&w.alice_id, Purpose::ProfileChange, &["name"], None)
@@ -189,7 +209,7 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
 
     // Sending the same value again changes nothing: no new version, no audit.
     let same: AdminTwoFactorSettingsDto = expect(
-        w.admin.put_json(SETTINGS, &put_body(3, true, None)).await,
+        w.admin.put_json(SETTINGS, &put_body(3, "app", None)).await,
         StatusCode::OK,
     )
     .json();
@@ -204,9 +224,56 @@ async fn test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices(
     .unwrap();
     assert_eq!(rows.len(), 2);
     assert!(
-        rows[0].contains("Rolling out the client later") && rows[0].contains("\"enabled\":false")
+        rows[0].contains("Rolling out the client later")
+            && rows[0].contains("\"method\":\"email\"")
+            && rows[0].contains("\"previousMethod\":\"app\"")
     );
-    assert!(rows[1].contains("\"enabled\":true"));
+    assert!(rows[1].contains("\"method\":\"app\""));
+}
+
+#[tokio::test]
+async fn test_2fa_011_the_app_applies_while_the_chosen_method_cannot_work() {
+    let w = world().await;
+    connect_mail(&w).await;
+    choose_method(&w, "email").await;
+    reauth(&w.admin).await;
+    expect(
+        w.admin
+            .delete_json(
+                "/admin/api/settings/mail",
+                &json!({ "version": 1, "reason": "Mail server is being replaced" }),
+            )
+            .await,
+        StatusCode::OK,
+    );
+
+    let s = get_settings(&w.admin).await;
+    assert_eq!(
+        (s.method.as_str(), s.effective_method.as_str()),
+        ("email", "app")
+    );
+    expect(
+        register(&w.alice, DEVICE_SEED, ALICE_PASSWORD).await,
+        StatusCode::CREATED,
+    );
+    w.server
+        .issue_two_factor_challenge(&w.alice_id, Purpose::ProfileChange, &["name"], None)
+        .await
+        .expect("the app applies");
+    // The choice may stay while other things on the screen change.
+    let changed: AdminTwoFactorSettingsDto = expect(
+        w.admin
+            .put_json(
+                SETTINGS,
+                &json!({ "version": s.version, "method": "email", "deviceRequired": false,
+                         "reason": "client not ready" }),
+            )
+            .await,
+        StatusCode::OK,
+    )
+    .json();
+    assert_eq!(changed.method, "email");
+    assert!(!changed.device.required);
 }
 
 #[tokio::test]

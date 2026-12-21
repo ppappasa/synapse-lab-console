@@ -221,14 +221,13 @@ fn signup_links(state: &AppState) -> Option<SignupLinks> {
     })
 }
 
-/// The recovery methods that are switched on, in the order `app`, `sms`, `email` (ADR-0049
-/// decision 11). Only the app method exists so far.
+/// The method the recovery pages offer besides the administrator: the one in use, as a list so a
+/// client that knows several keeps working (ADR-0055 decision 1).
 async fn recovery_channels(state: &AppState) -> Result<Vec<String>, ApiError> {
-    let mut channels = Vec::new();
-    if crate::two_factor::load_methods(&state.db).await?.app {
-        channels.push("app".to_owned());
-    }
-    Ok(channels)
+    Ok(vec![crate::verification::effective(state)
+        .await?
+        .as_str()
+        .to_owned()])
 }
 
 /// Submits a new user signup request (`PENDING` until admin approval).

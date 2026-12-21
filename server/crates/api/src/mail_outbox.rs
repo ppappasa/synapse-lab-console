@@ -55,25 +55,34 @@ const WINDOW_SECONDS: i64 = 24 * 3600;
 pub(crate) enum Kind {
     /// The code that proves an account's email address (ADR-0054 decision 3).
     EmailVerification,
+    /// The code that lets someone who forgot a password choose a new one (ADR-0055 decision 3).
+    RecoveryPasswordCode,
+    /// The login ID of an account, mailed to the address on file (ADR-0055 decision 4).
+    RecoveryLoginId,
 }
 
 impl Kind {
     fn as_db_str(self) -> &'static str {
         match self {
             Self::EmailVerification => "EMAIL_VERIFICATION",
+            Self::RecoveryPasswordCode => "RECOVERY_PASSWORD_CODE",
+            Self::RecoveryLoginId => "RECOVERY_LOGIN_ID",
         }
     }
 
     fn parse(raw: &str) -> Option<Self> {
         match raw {
             "EMAIL_VERIFICATION" => Some(Self::EmailVerification),
+            "RECOVERY_PASSWORD_CODE" => Some(Self::RecoveryPasswordCode),
+            "RECOVERY_LOGIN_ID" => Some(Self::RecoveryLoginId),
             _ => None,
         }
     }
 
-    /// Subject and text for `code`. Both languages in one message, since an account has no
-    /// language setting.
-    fn render(self, code: &str, valid_minutes: i64) -> (String, String) {
+    /// Subject and text for `value` (a code, or for a login ID message the ID). Both languages in
+    /// one message, since an account has no language setting.
+    fn render(self, value: &str, valid_minutes: i64) -> (String, String) {
+        let code = value;
         match self {
             Self::EmailVerification => (
                 "Synapse Lab Console email verification code / 이메일 인증 코드".to_owned(),
@@ -85,21 +94,43 @@ impl Kind {
                      {valid_minutes}분 동안 유효합니다. 요청하지 않으셨다면 이 메일을 무시하세요.\n"
                 ),
             ),
+            Self::RecoveryPasswordCode => (
+                "Synapse Lab Console password reset code / 비밀번호 재설정 코드".to_owned(),
+                format!(
+                    "Your Synapse Lab Console password reset code is: {code}\n\
+                     It is valid for {valid_minutes} minutes. If you did not ask for it, ignore \
+                     this message: your password has not been changed.\n\n\
+                     Synapse Lab Console 비밀번호 재설정 코드: {code}\n\
+                     {valid_minutes}분 동안 유효합니다. 요청하지 않으셨다면 이 메일을 무시하세요. \
+                     비밀번호는 바뀌지 않았습니다.\n"
+                ),
+            ),
+            Self::RecoveryLoginId => (
+                "Synapse Lab Console login ID / 로그인 아이디 안내".to_owned(),
+                format!(
+                    "Your Synapse Lab Console login ID is: {value}\n\
+                     If you did not ask for it, you can ignore this message.\n\n\
+                     Synapse Lab Console 로그인 아이디: {value}\n\
+                     요청하지 않으셨다면 이 메일을 무시하세요.\n"
+                ),
+            ),
         }
     }
 }
 
-/// What a row seals: where to send and the code to send.
+/// What a row seals: where to send and the value to put in the text (a code or a login ID).
+/// `code` is the name rows made before ADR-0055 used.
 #[derive(Serialize, Deserialize)]
 struct Envelope {
     to: String,
-    code: String,
+    #[serde(alias = "code")]
+    value: String,
 }
 
 impl Drop for Envelope {
     fn drop(&mut self) {
         self.to.zeroize();
-        self.code.zeroize();
+        self.value.zeroize();
     }
 }
 
@@ -126,7 +157,8 @@ pub(crate) struct NewMessage<'a> {
     pub kind: Kind,
     pub user_id: &'a str,
     pub to: &'a str,
-    pub code: &'a str,
+    /// What the text carries: the six-digit code, or the login ID for [`Kind::RecoveryLoginId`].
+    pub value: &'a str,
     /// Seconds after which the message is no longer worth sending.
     pub ttl_seconds: i64,
 }
@@ -210,7 +242,7 @@ pub(crate) async fn enqueue_tx(
     let envelope = Zeroizing::new(
         serde_json::to_vec(&Envelope {
             to: message.to.to_owned(),
-            code: message.code.to_owned(),
+            value: message.value.to_owned(),
         })
         .map_err(|_| ApiError::internal("encode mail envelope"))?,
     );
@@ -236,7 +268,8 @@ pub(crate) async fn enqueue_tx(
 }
 
 /// Drops what an account has waiting: messages not yet sent are finished as `account_changed`
-/// without ever being sent, and the code waiting to be entered is deleted. Used when the address
+/// without ever being sent, and the codes waiting to be entered (the address proof and the
+/// password recovery) are deleted. Used when the address
 /// changes and when the account is deleted, so a code is never sent to an address the account no
 /// longer has.
 pub(crate) async fn discard_for_user_tx(
@@ -259,6 +292,35 @@ pub(crate) async fn discard_for_user_tx(
         .execute(&mut **tx)
         .await
         .map_err(|_| ApiError::internal("discard email verification"))?;
+    sqlx::query("DELETE FROM verification_codes WHERE user_id = ?")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| ApiError::internal("discard verification codes"))?;
+    Ok(())
+}
+
+/// Drops every mailed verification code and the recovery mail not yet sent, when `email` stops
+/// being the method in use. The proof of an address (`email_verifications`) is not touched.
+pub(crate) async fn discard_verification_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    now: i64,
+) -> Result<(), ApiError> {
+    sqlx::query(
+        r#"UPDATE mail_outbox
+           SET status = 'FAILED', message_sealed = NULL, finished_at = ?, failure = 'method_changed'
+           WHERE kind IN (?, ?) AND status IN ('QUEUED', 'SENDING')"#,
+    )
+    .bind(now)
+    .bind(Kind::RecoveryPasswordCode.as_db_str())
+    .bind(Kind::RecoveryLoginId.as_db_str())
+    .execute(&mut **tx)
+    .await
+    .map_err(|_| ApiError::internal("discard queued recovery mail"))?;
+    sqlx::query("DELETE FROM verification_codes WHERE method = 'email'")
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| ApiError::internal("discard mailed verification codes"))?;
     Ok(())
 }
 
@@ -431,7 +493,7 @@ pub async fn process_due(state: &AppState) -> Result<usize, ApiError> {
         let envelope: Envelope = serde_json::from_slice(&opened)
             .map_err(|_| ApiError::internal("decode mail envelope"))?;
         let valid_minutes = ((job.expires_at - now).max(60) + 59) / 60;
-        let (subject, body) = kind.render(&envelope.code, valid_minutes);
+        let (subject, body) = kind.render(&envelope.value, valid_minutes);
         let outcome = mail::send_message(&config, &envelope.to, &subject, &body).await;
         drop(config);
 
@@ -469,6 +531,11 @@ pub async fn sweep(state: &AppState) -> Result<(), ApiError> {
         .execute(&state.db)
         .await
         .map_err(|_| ApiError::internal("sweep email verifications"))?;
+    sqlx::query("DELETE FROM verification_codes WHERE expires_at < ?")
+        .bind(now - 600)
+        .execute(&state.db)
+        .await
+        .map_err(|_| ApiError::internal("sweep verification codes"))?;
     Ok(())
 }
 
@@ -529,6 +596,38 @@ mod tests {
             limit_reached(Some(0), WINDOW_SECONDS + 5).retry_after_seconds,
             Some(1)
         );
+    }
+
+    #[test]
+    fn the_recovery_texts_carry_the_code_and_the_login_id() {
+        let (subject, body) = Kind::RecoveryPasswordCode.render("654321", 10);
+        assert!(subject.contains("password reset"));
+        assert!(body.contains("654321") && body.contains("10 minutes") && body.contains("10분"));
+        assert!(body.contains("has not been changed"));
+        let (subject, body) = Kind::RecoveryLoginId.render("alice.dev", 10);
+        assert!(subject.contains("login ID"));
+        assert!(body.contains("alice.dev"));
+        // The ID message names no time: an ID does not expire.
+        assert!(!body.contains("minutes"));
+    }
+
+    #[test]
+    fn every_kind_is_found_again_by_the_name_it_is_stored_under() {
+        for kind in [
+            Kind::EmailVerification,
+            Kind::RecoveryPasswordCode,
+            Kind::RecoveryLoginId,
+        ] {
+            assert_eq!(Kind::parse(kind.as_db_str()), Some(kind));
+        }
+        assert_eq!(Kind::parse("SOMETHING_ELSE"), None);
+    }
+
+    #[test]
+    fn rows_sealed_before_the_rename_still_open() {
+        let old: Envelope =
+            serde_json::from_str(r#"{"to":"a@b.example","code":"123456"}"#).unwrap();
+        assert_eq!(old.value, "123456");
     }
 
     #[test]

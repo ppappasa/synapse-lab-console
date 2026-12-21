@@ -579,20 +579,17 @@ export class AdminApiClient {
   }
 
   /**
-   * Sets every method, and `기기 등록 필수` when `deviceRequired` is given, on or off; a reason is
-   * required when anything is switched off (ADR-0049, ADR-0050).
+   * Chooses the verification method and/or switches the device requirement; what is left out
+   * stays. Needs a recent re-authentication, and a reason when the method changes or the
+   * requirement is switched off (ADR-0055, ADR-0050).
    */
   async updateTwoFactorSettings(
     version: number,
-    methods: { method: string; enabled: boolean }[],
-    reason?: string,
-    deviceRequired?: boolean
+    change: { method?: string; deviceRequired?: boolean; reason?: string }
   ): Promise<AdminTwoFactorSettingsDto> {
     return this.request<AdminTwoFactorSettingsDto>("PUT", "/admin/api/settings/two-factor", {
       version,
-      methods,
-      ...(deviceRequired === undefined ? {} : { deviceRequired }),
-      ...(reason ? { reason } : {}),
+      ...change,
     });
   }
 

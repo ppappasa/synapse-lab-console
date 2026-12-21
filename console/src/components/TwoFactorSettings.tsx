@@ -9,27 +9,42 @@ export interface TwoFactorSettingsProps {
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   onError: (failure: Failure) => void;
+  /** Opens `설정 > 연동`, where the connection of a method is set up. */
+  onOpenIntegrations: () => void;
 }
 
-/** What a switch changes: a verification method, or the device requirement of ADR-0050. */
-type Target = "app" | "device";
+/** The methods the server knows; one this console does not know is not drawn. */
+type Method = "app" | "email" | "sms";
+
+/** The change waiting for a password, and for a reason when it needs one. */
+type Asking = { target: "method"; method: Method } | { target: "device"; enabled: boolean };
+
+function isMethod(value: string): value is Method {
+  return value === "app" || value === "email" || value === "sms";
+}
+
+const BUTTON =
+  "btn-outline shrink-0 whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
 
 /**
- * `설정 > 인증`: the `기기` section (`기기 등록 필수`, ADR-0050 decision 9) above the methods that
- * can confirm who someone is (ADR-0049 decision 11). One row per method; today only `app` exists,
- * and text message and email rows join that list with issue #93.
+ * `설정 > 인증`: the `기기` section (`기기 등록 필수`, ADR-0050 decision 9) above the one method that
+ * proves who someone is (ADR-0055 decision 1). An installation uses one method at a time; there
+ * is no "off". The connection of a method is set up in `설정 > 연동`, and while the chosen one
+ * cannot work the server applies `app`, which the screen says.
  *
- * Switching a method on is applied at once; the screen shows what the server confirmed. Switching
- * a method off asks for a reason and the password first, because it ends other people's waiting
- * requests. The device requirement asks for the password both ways and for a reason when it is
- * switched off, because it decides who can sign in at all.
+ * Both changes ask for the password, and for a reason when the method changes or the requirement
+ * is switched off. The screen shows only what the server confirmed.
  */
-export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettingsProps) {
+export function TwoFactorSettings({
+  api,
+  lang = "ko",
+  onError,
+  onOpenIntegrations,
+}: TwoFactorSettingsProps) {
   const t = getMessages(lang);
   const s = t.settings;
   const [settings, setSettings] = useState<AdminTwoFactorSettingsDto | null>(null);
-  /** The choice waiting for a reason and a password, or for the password alone. */
-  const [asking, setAsking] = useState<{ target: Target; enabled: boolean } | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -47,65 +62,39 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
 
   if (!settings) return null;
 
-  /** Every method with its value once `method` is set to `enabled`. */
-  function methodsWith(current: AdminTwoFactorSettingsDto, method: string, enabled: boolean) {
-    return current.methods.map((m) => ({
-      method: m.method,
-      enabled: m.method === method ? enabled : m.enabled,
-    }));
-  }
+  const device = settings.device;
+  const chosen = isMethod(settings.method) ? settings.method : "app";
+  const applied = isMethod(settings.effectiveMethod) ? settings.effectiveMethod : "app";
+  const email = settings.methods.find((m) => m.method === "email");
+  const verified = email?.verifiedAccounts ?? 0;
+  const eligible = email?.eligibleAccounts ?? 0;
 
-  async function change(target: Target, enabled: boolean, reason?: string) {
-    if (!settings) return;
-    setSettings(
-      target === "device"
-        ? await api.updateTwoFactorSettings(
-            settings.version,
-            methodsWith(settings, "app", settings.methods.find((m) => m.method === "app")?.enabled ?? true),
-            reason,
-            enabled
-          )
-        : await api.updateTwoFactorSettings(
-            settings.version,
-            methodsWith(settings, "app", enabled),
-            reason
-          )
-    );
-  }
-
-  async function toggle(target: Target, enabled: boolean) {
+  function ask(next: Asking) {
     if (saving) return;
-    // The device requirement always asks first, and so does any switch-off.
-    if (!enabled || target === "device") {
-      setModalError(null);
-      setAsking({ target, enabled });
-      return;
-    }
-    setSaving(true);
-    try {
-      await change(target, enabled);
-    } catch (e) {
-      if (e instanceof ApiClientError && e.body.code === "reauth_required") {
-        setModalError(null);
-        setAsking({ target, enabled });
-      } else {
-        onError(describeFailure(e, s.twoFactorSaveFailed, lang));
-        if (e instanceof ApiClientError && e.status === 409) await load();
-      }
-    } finally {
-      setSaving(false);
-    }
+    setModalError(null);
+    setAsking(next);
   }
 
   async function confirm(payload: { reason: string; reauthPassword: string }) {
-    if (!asking || saving) return;
+    if (!asking || !settings || saving) return;
     setSaving(true);
     setModalError(null);
     try {
       await api.reauth(payload.reauthPassword);
-      await change(asking.target, asking.enabled, asking.enabled ? undefined : payload.reason);
+      setSettings(
+        await api.updateTwoFactorSettings(
+          settings.version,
+          asking.target === "method"
+            ? { method: asking.method, reason: payload.reason }
+            : {
+                deviceRequired: asking.enabled,
+                reason: asking.enabled ? undefined : payload.reason,
+              }
+        )
+      );
       setAsking(null);
     } catch (e) {
+      // Someone else changed the settings, or the connection stopped working meanwhile.
       if (e instanceof ApiClientError && e.status === 409) {
         setAsking(null);
         onError(describeFailure(e, s.twoFactorSaveFailed, lang));
@@ -118,24 +107,34 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
     }
   }
 
-  const device = settings.device;
-  const modal = asking
-    ? asking.target === "device"
-      ? asking.enabled
+  function modalOf(next: Asking) {
+    if (next.target === "device") {
+      return next.enabled
         ? {
             title: s.deviceRequiredOnTitle,
             description: s.deviceRequiredOnDesc(device.unregisteredAccounts),
             confirm: s.deviceRequiredOnConfirm,
+            destructive: false,
+            requireReason: false,
           }
         : {
             title: s.deviceRequiredOffTitle,
             description: s.deviceRequiredOffDesc,
             confirm: s.deviceRequiredOffConfirm,
-          }
-      : asking.enabled
-        ? { title: s.twoFactorOnTitle, description: s.twoFactorOnDesc, confirm: s.twoFactorOnConfirm }
-        : { title: s.twoFactorOffTitle, description: s.twoFactorOffDesc, confirm: s.twoFactorOffConfirm }
-    : null;
+            destructive: true,
+            requireReason: true,
+          };
+    }
+    return {
+      title: s.methodModalTitle(s.methodNames[next.method]),
+      description:
+        next.method === "email" ? s.methodModalEmail(verified, eligible) : s.methodModalOther,
+      confirm: s.methodModalConfirm,
+      destructive: false,
+      requireReason: true,
+    };
+  }
+  const modal = asking ? modalOf(asking) : null;
 
   return (
     <div data-testid="two-factor-settings" className="space-y-5">
@@ -146,6 +145,15 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
           className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
         >
           {s.deviceRequiredOffNote}
+        </p>
+      )}
+      {chosen !== applied && (
+        <p
+          role="note"
+          data-testid="method-fallback-note"
+          className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
+        >
+          {s.methodFallbackNote(s.methodNames[chosen], s.methodNames[applied])}
         </p>
       )}
 
@@ -170,7 +178,7 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
               checked={device.required}
               labelledBy="two-factor-device-required"
               disabled={saving}
-              onChange={(next) => void toggle("device", next)}
+              onChange={(next) => ask({ target: "device", enabled: next })}
             />
           </div>
         </div>
@@ -183,34 +191,73 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
         >
           {s.twoFactorMethodSection}
         </h3>
-        <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-          {settings.methods.map((method) => {
-            // Only `app` exists today; a method this console does not know is not drawn.
-            if (method.method !== "app") return null;
-            const labelId = `two-factor-${method.method}`;
+        <p className="text-[12px] text-[var(--text-muted)]">{s.methodSectionHelp}</p>
+        <ul className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+          {settings.methods.map((item) => {
+            const method = item.method;
+            if (!isMethod(method)) return null;
+            const state =
+              method === "app"
+                ? s.methodDevices(item.registeredDevices ?? 0)
+                : method === "email"
+                  ? item.available
+                    ? s.methodEmailReady(verified, eligible)
+                    : s.methodEmailMissing
+                  : s.methodSmsMissing;
             return (
-              <div
-                key={method.method}
-                className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]"
+              <li
+                key={method}
+                data-testid={`method-${method}`}
+                className="flex items-start justify-between gap-4 px-4 py-3.5 text-[13px]"
               >
                 <div className="min-w-0">
-                  <p id={labelId} className="font-semibold text-[var(--text-primary)]">
-                    {s.twoFactorAppLabel}
+                  <p className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    {s.methodNames[method]}
+                    {method === applied && (
+                      <span className="rounded-[var(--radius-sm)] border border-[var(--status-ok)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--status-ok)]">
+                        {s.methodInUse}
+                      </span>
+                    )}
+                    {method === chosen && chosen !== applied && (
+                      <span className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--status-warn)]">
+                        {s.methodChosen}
+                      </span>
+                    )}
                   </p>
                   <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                    {method.available ? s.twoFactorAppHelp : s.twoFactorUnavailable}
+                    {s.methodHelp[method]}
                   </p>
+                  <p className="mt-1 text-[12px] text-[var(--text-secondary)]">{state}</p>
+                  {method === "email" && (
+                    <button
+                      type="button"
+                      onClick={onOpenIntegrations}
+                      className="mt-1 text-[12px] underline underline-offset-2 hover:text-[var(--text-primary)]"
+                    >
+                      {s.methodOpenIntegrations}
+                    </button>
+                  )}
                 </div>
-                <ToggleSwitch
-                  checked={method.enabled}
-                  labelledBy={labelId}
-                  disabled={saving || !method.available}
-                  onChange={(next) => void toggle("app", next)}
-                />
-              </div>
+                {method !== chosen &&
+                  (method === "sms" && !item.available ? (
+                    <span className="shrink-0 py-1.5 text-[12px] text-[var(--text-muted)]">
+                      {s.methodSoon}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saving || !item.available}
+                      aria-label={s.methodUseAria(s.methodNames[method])}
+                      onClick={() => ask({ target: "method", method })}
+                      className={BUTTON}
+                    >
+                      {s.methodUse}
+                    </button>
+                  ))}
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
 
       {asking && modal && (
@@ -218,8 +265,8 @@ export function TwoFactorSettings({ api, lang = "ko", onError }: TwoFactorSettin
           title={modal.title}
           description={modal.description}
           confirmLabel={modal.confirm}
-          destructive={!asking.enabled}
-          requireReason={!asking.enabled}
+          destructive={modal.destructive}
+          requireReason={modal.requireReason}
           requireReauth
           submitting={saving}
           errorMessage={modalError}

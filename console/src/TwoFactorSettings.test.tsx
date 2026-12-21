@@ -29,16 +29,27 @@ interface Call {
 }
 
 function fakeServer(
-  options: { enabled?: boolean; reauthNeeded?: boolean; deviceRequired?: boolean } = {}
+  options: {
+    method?: string;
+    mail?: boolean;
+    deviceRequired?: boolean;
+    conflict?: boolean;
+  } = {}
 ) {
   const calls: Call[] = [];
   let version = 1;
-  let enabled = options.enabled ?? true;
+  let chosen = options.method ?? "app";
+  const mail = options.mail ?? false;
   let deviceRequired = options.deviceRequired ?? true;
-  let reauthNeeded = options.reauthNeeded ?? false;
   const settings = () => ({
     version,
-    methods: [{ method: "app", enabled, available: true, registeredDevices: 12 }],
+    method: chosen,
+    effectiveMethod: chosen === "email" && !mail ? "app" : chosen,
+    methods: [
+      { method: "app", available: true, registeredDevices: 12 },
+      { method: "email", available: mail, verifiedAccounts: 8, eligibleAccounts: 15 },
+      { method: "sms", available: false },
+    ],
     device: { required: deviceRequired, registeredAccounts: 12, unregisteredAccounts: 3 },
   });
   const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -48,19 +59,16 @@ function fakeServer(
     calls.push({ method, url, body });
     if (url === "/admin/api/settings/two-factor") {
       if (method === "PUT") {
-        if (reauthNeeded) {
-          return json({ code: "reauth_required", message: "Recent re-authentication required" }, 403);
+        if (options.conflict) {
+          return json({ code: "verification_method_unavailable", message: "x" }, 409);
         }
-        enabled = body.methods[0].enabled;
+        if (body.method) chosen = body.method;
         if (body.deviceRequired !== undefined) deviceRequired = body.deviceRequired;
         version += 1;
       }
       return json(settings());
     }
-    if (url === "/admin/api/auth/reauth") {
-      reauthNeeded = false;
-      return new Response(null, { status: 204 });
-    }
+    if (url === "/admin/api/auth/reauth") return new Response(null, { status: 204 });
     if (url === "/admin/api/auth/session") return json({ idleMinutes: 30, remainingSeconds: 1800 });
     if (url.startsWith("/admin/api/approvals/summary")) {
       return json({ pendingUsers: 0, pendingSkills: 0, pendingSkillDeletions: 0 });
@@ -106,99 +114,82 @@ describe("설정 > 인증", () => {
     }
   });
 
-  it("shows the app method with its explanation under the name", async () => {
-    const api = fakeServer();
+  async function openPage(api: ReturnType<typeof fakeServer>) {
     render(<App client={api.client} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
     openTwoFactor();
+    return screen.findByTestId("two-factor-settings");
+  }
+  const row = (method: string) => screen.getByTestId(`method-${method}`);
+
+  it("lists the three methods, with the app in use and no way to turn verification off", async () => {
+    const page = await openPage(fakeServer());
 
     expect(await screen.findByRole("heading", { name: "인증" })).toBeTruthy();
-    const page = await screen.findByTestId("two-factor-settings");
-    expect(within(page).getByText("앱 숫자 매칭")).toBeTruthy();
-    // The explanation sits under the name; there is no separate explanation button.
-    expect(within(page).getByText(/웹에 보이는 4자리 숫자/)).toBeTruthy();
-    expect(within(page).queryByRole("button", { name: /설명/ })).toBeNull();
-    expect(
-      within(page).getByRole("switch", { name: "앱 숫자 매칭" }).getAttribute("aria-checked")
-    ).toBe("true");
-    // No text message or email row yet (issue #93).
-    expect(within(page).queryByText(/문자|이메일|SMS/i)).toBeNull();
+    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
+    expect(within(row("app")).getByText("등록 기기 12대")).toBeTruthy();
+    expect(within(row("app")).queryByRole("button", { name: /변경/ })).toBeNull();
+    // Mail cannot be chosen before it is set up; text messages are not offered yet.
+    const useEmail = within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" });
+    expect((useEmail as HTMLButtonElement).disabled).toBe(true);
+    expect(within(row("email")).getByText(/시험 발송에 성공해야/)).toBeTruthy();
+    expect(within(row("sms")).getByText("준비 중")).toBeTruthy();
+    expect(within(row("sms")).queryByRole("button")).toBeNull();
+    // The only switch left is the device requirement.
+    expect(within(page).getAllByRole("switch")).toHaveLength(1);
   });
 
-  it("turns off only after a reason and the password, and shows what the server confirmed", async () => {
-    const api = fakeServer();
-    render(<App client={api.client} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
-    openTwoFactor();
-    const toggle = await within(await screen.findByTestId("two-factor-settings")).findByRole(
-      "switch",
-      { name: "앱 숫자 매칭" }
-    );
+  it("changes the method only after a reason and the password", async () => {
+    const api = fakeServer({ mail: true });
+    await openPage(api);
+    expect(within(row("email")).getByText(/이메일 인증 8\/15명/)).toBeTruthy();
 
-    fireEvent.click(toggle);
+    fireEvent.click(within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/등록된 기기는 그대로 남아/)).toBeTruthy();
-    // Nothing was sent, and the switch did not move.
+    expect(within(dialog).getByText(/15명 중 8명/)).toBeTruthy();
     expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    // Both the reason and the password are needed.
-    const confirm = within(dialog).getByRole("button", { name: "끄기" });
+    const confirm = within(dialog).getByRole("button", { name: "변경" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "클라이언트 준비 전" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "메일로 전환" } });
     typePassword(dialog);
     fireEvent.click(confirm);
 
     await waitFor(() =>
       expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
         version: 1,
-        methods: [{ method: "app", enabled: false }],
-        reason: "클라이언트 준비 전",
+        method: "email",
+        reason: "메일로 전환",
       })
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("switch", { name: "앱 숫자 매칭" }).getAttribute("aria-checked")).toBe(
-      "false"
-    );
-  });
-
-  it("turns on at once, asking for the password only when the server wants it", async () => {
-    const api = fakeServer({ enabled: false });
-    render(<App client={api.client} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
-    openTwoFactor();
-    const toggle = await within(await screen.findByTestId("two-factor-settings")).findByRole(
-      "switch",
-      { name: "앱 숫자 매칭" }
-    );
-    fireEvent.click(toggle);
-
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "앱 숫자 매칭" }).getAttribute("aria-checked")).toBe(
-        "true"
-      )
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
-      version: 1,
-      methods: [{ method: "app", enabled: true }],
-    });
-  });
-
-  it("asks for the password when turning on needs a recent sign-in check", async () => {
-    const api = fakeServer({ enabled: false, reauthNeeded: true });
-    render(<App client={api.client} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
-    openTwoFactor();
-    fireEvent.click(
-      await within(await screen.findByTestId("two-factor-settings")).findByRole("switch", {
-        name: "앱 숫자 매칭",
-      })
-    );
-
-    const dialog = await screen.findByRole("dialog");
-    // The switch has not moved while the server has not agreed.
-    const appSwitch = () => screen.getByRole("switch", { name: "앱 숫자 매칭" });
-    expect(appSwitch().getAttribute("aria-checked")).toBe("false");
-    typePassword(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "켜기" }));
-    await waitFor(() => expect(appSwitch().getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(within(row("email")).getByText("사용 중")).toBeTruthy());
+    expect(within(row("app")).queryByText("사용 중")).toBeNull();
     expect(api.calls.some((c) => c.url === "/admin/api/auth/reauth")).toBe(true);
+  });
+
+  it("says that the app applies while the chosen method cannot work, and links to the setup", async () => {
+    await openPage(fakeServer({ method: "email" }));
+
+    expect(screen.getByTestId("method-fallback-note").textContent).toContain("이메일 코드");
+    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
+    expect(within(row("email")).getByText("선택됨")).toBeTruthy();
+    // The app can be chosen outright.
+    expect(within(row("app")).getByRole("button", { name: "앱 숫자 매칭(으)로 변경" })).toBeTruthy();
+
+    fireEvent.click(within(row("email")).getByRole("button", { name: "연동 설정 열기" }));
+    expect(await screen.findByRole("heading", { name: "연동" })).toBeTruthy();
+  });
+
+  it("closes the dialog and reads again when the method stopped being available", async () => {
+    const api = fakeServer({ mail: true, conflict: true });
+    await openPage(api);
+    fireEvent.click(within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "메일로 전환" } });
+    typePassword(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "변경" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText(/시험 발송에 성공해야 고를 수 있습니다\.$/)).toBeTruthy();
+    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
   });
 });
 
@@ -211,7 +202,7 @@ describe("설정 > 인증 > 기기 등록 필수", () => {
     openTwoFactor();
     const page = await screen.findByTestId("two-factor-settings");
     expect(within(page).getByRole("heading", { name: "기기" })).toBeTruthy();
-    expect(within(page).getByRole("heading", { name: "인증 방법" })).toBeTruthy();
+    expect(within(page).getByRole("heading", { name: "본인 확인 방법" })).toBeTruthy();
     expect(within(page).getByText(/등록 12명 \/ 미등록 3명/)).toBeTruthy();
     expect(deviceSwitch().getAttribute("aria-checked")).toBe("true");
     // Nothing to warn about while it is on.
@@ -238,7 +229,6 @@ describe("설정 > 인증 > 기기 등록 필수", () => {
     await waitFor(() =>
       expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
         version: 1,
-        methods: [{ method: "app", enabled: true }],
         deviceRequired: false,
         reason: "클라이언트 배포 전",
       })
@@ -268,7 +258,6 @@ describe("설정 > 인증 > 기기 등록 필수", () => {
     await waitFor(() =>
       expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
         version: 1,
-        methods: [{ method: "app", enabled: true }],
         deviceRequired: true,
       })
     );

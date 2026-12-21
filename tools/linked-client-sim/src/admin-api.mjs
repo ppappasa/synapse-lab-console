@@ -126,15 +126,15 @@ export class AdminApi {
     return this.request("POST", path, { version: item.version, ...(reason ? { reason } : {}) });
   }
 
-  /** 2차 인증 방법 설정(ADR-0049). 끌 때는 사유와 최근 재인증이 필요하다. */
+  /** 본인 확인 방법 설정(ADR-0055). 방법을 바꾸거나 기기 필수를 끌 때는 사유와 최근 재인증이 필요하다. */
   async twoFactorSettings() { return (await this.request("GET", "/settings/two-factor")).json; }
-  async setTwoFactor(enabled, reason) {
+  async chooseVerificationMethod(method, reason) {
     const re = await this.reauth();
     if (re.status !== 204) return re;
     const current = await this.twoFactorSettings();
     return this.request("PUT", "/settings/two-factor", {
       version: current.version,
-      methods: current.methods.map((m) => ({ method: m.method, enabled })),
+      method,
       ...(reason ? { reason } : {}),
     });
   }
@@ -146,7 +146,6 @@ export class AdminApi {
     const current = await this.twoFactorSettings();
     return this.request("PUT", "/settings/two-factor", {
       version: current.version,
-      methods: current.methods.map((m) => ({ method: m.method, enabled: m.enabled })),
       deviceRequired: required,
       ...(reason !== undefined && reason !== null ? { reason } : {}),
     });
