@@ -119,34 +119,52 @@ describe("설정 > 인증", () => {
     openTwoFactor();
     return screen.findByTestId("two-factor-settings");
   }
-  const row = (method: string) => screen.getByTestId(`method-${method}`);
+  const segment = (name: string) =>
+    within(screen.getByRole("group", { name: "본인 확인 방법" })).getByRole("button", {
+      name,
+    }) as HTMLButtonElement;
+  const chosen = (name: string) => segment(name).getAttribute("aria-pressed") === "true";
+  const current = () => screen.getByTestId("method-current");
 
-  it("lists the three methods, with the app in use and no way to turn verification off", async () => {
-    const page = await openPage(fakeServer());
+  it("offers the three methods side by side, and no way to turn verification off", async () => {
+    const api = fakeServer();
+    const page = await openPage(api);
 
     expect(await screen.findByRole("heading", { name: "인증" })).toBeTruthy();
-    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
-    expect(within(row("app")).getByText("등록 기기 12대")).toBeTruthy();
-    expect(within(row("app")).queryByRole("button", { name: /변경/ })).toBeNull();
-    // Mail cannot be chosen before it is set up; text messages are not offered yet.
-    const useEmail = within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" });
-    expect((useEmail as HTMLButtonElement).disabled).toBe(true);
-    expect(within(row("email")).getByText(/시험 발송에 성공해야/)).toBeTruthy();
-    expect(within(row("sms")).getByText("준비 중")).toBeTruthy();
-    expect(within(row("sms")).queryByRole("button")).toBeNull();
-    // The only switch left is the device requirement.
+    expect(chosen("앱 숫자 매칭")).toBe(true);
+    expect(within(current()).getByText("등록 기기 12대")).toBeTruthy();
+    // Mail cannot be chosen before it is set up, nor text messages before they exist: the
+    // segments are off and say why.
+    expect(segment("이메일 코드").disabled).toBe(true);
+    expect(segment("문자 코드").disabled).toBe(true);
+    const why = (name: string) =>
+      document.getElementById(segment(name).getAttribute("aria-describedby")!)!.textContent;
+    expect(why("이메일 코드")).toContain("시험 발송에 성공해야");
+    expect(why("문자 코드")).toContain("SMS 연동이 필요합니다");
+    // Pressing the chosen one asks for nothing.
+    fireEvent.click(segment("앱 숫자 매칭"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The only switch is the device requirement.
     expect(within(page).getAllByRole("switch")).toHaveLength(1);
+  });
+
+  it("keeps the method choosable while no device is required", async () => {
+    await openPage(fakeServer({ mail: true, deviceRequired: false }));
+
+    expect(segment("이메일 코드").disabled).toBe(false);
+    expect(segment("앱 숫자 매칭").disabled).toBe(false);
   });
 
   it("changes the method only after a reason and the password", async () => {
     const api = fakeServer({ mail: true });
     await openPage(api);
-    expect(within(row("email")).getByText(/이메일 인증 8\/15명/)).toBeTruthy();
 
-    fireEvent.click(within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" }));
+    fireEvent.click(segment("이메일 코드"));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/15명 중 8명/)).toBeTruthy();
     expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
+    // The selection has not moved yet.
+    expect(chosen("앱 숫자 매칭")).toBe(true);
     const confirm = within(dialog).getByRole("button", { name: "변경" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "메일로 전환" } });
@@ -160,8 +178,9 @@ describe("설정 > 인증", () => {
         reason: "메일로 전환",
       })
     );
-    await waitFor(() => expect(within(row("email")).getByText("사용 중")).toBeTruthy());
-    expect(within(row("app")).queryByText("사용 중")).toBeNull();
+    await waitFor(() => expect(chosen("이메일 코드")).toBe(true));
+    expect(chosen("앱 숫자 매칭")).toBe(false);
+    expect(within(current()).getByText(/이메일 인증 8\/15명/)).toBeTruthy();
     expect(api.calls.some((c) => c.url === "/admin/api/auth/reauth")).toBe(true);
   });
 
@@ -169,23 +188,24 @@ describe("설정 > 인증", () => {
     await openPage(fakeServer({ method: "email" }));
 
     expect(screen.getByTestId("method-fallback-note").textContent).toContain("이메일 코드");
-    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
-    expect(within(row("email")).getByText("선택됨")).toBeTruthy();
-    // The app already applies, so its button keeps it rather than changes to it.
-    expect(within(row("app")).getByRole("button", { name: "앱 숫자 매칭(으)로 고정" })).toBeTruthy();
-    expect(within(row("app")).queryByRole("button", { name: /변경/ })).toBeNull();
+    expect(chosen("이메일 코드")).toBe(true);
     // Email is chosen already: the line says how it comes back, not how to choose it.
-    expect(within(row("email")).getByText(/다시 적용됩니다/)).toBeTruthy();
-    expect(within(row("email")).queryByText(/고를 수 있습니다/)).toBeNull();
+    expect(within(current()).getByText(/다시 적용됩니다/)).toBeTruthy();
+    expect(within(current()).queryByText(/고를 수 있습니다/)).toBeNull();
+    // Pressing the app, which already applies, keeps it for good.
+    fireEvent.click(segment("앱 숫자 매칭"));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "취소" })
+    );
 
-    fireEvent.click(within(row("email")).getByRole("button", { name: "연동 설정 열기" }));
+    fireEvent.click(within(current()).getByRole("button", { name: "연동 설정 열기" }));
     expect(await screen.findByRole("heading", { name: "연동" })).toBeTruthy();
   });
 
   it("closes the dialog and reads again when the method stopped being available", async () => {
     const api = fakeServer({ mail: true, conflict: true });
     await openPage(api);
-    fireEvent.click(within(row("email")).getByRole("button", { name: "이메일 코드(으)로 변경" }));
+    fireEvent.click(segment("이메일 코드"));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "메일로 전환" } });
     typePassword(dialog);
@@ -193,7 +213,7 @@ describe("설정 > 인증", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText(/시험 발송에 성공해야 고를 수 있습니다\.$/)).toBeTruthy();
-    expect(within(row("app")).getByText("사용 중")).toBeTruthy();
+    expect(chosen("앱 숫자 매칭")).toBe(true);
   });
 });
 

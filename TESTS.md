@@ -3520,14 +3520,14 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection, regression protection
 - Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 1
 - Representative input: Open `설정 > 인증` as `SYSTEM_ADMIN` and as other roles; with and without a mail connection; change to `email`; a `409` on save; a chosen method that cannot work; the device requirement off and on
-- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; three rows with the one in use marked and no switch for a method; `email` cannot be chosen before the connection works and `sms` reads as not yet offered; a change needs a reason and the password and names how many accounts have a proven address; the screen changes only after the server confirms, and a `409` closes the dialog, shows the failure and reads again; a fallback is said and links to `설정 > 연동`, the applying row offers to keep it and the chosen row says how it comes back; the user detail shows the device name and date as plain text and offers a reset only when a device exists and it is not one's own account
+- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; three segments side by side with the chosen one marked and no switch for a method; `email` cannot be chosen before the connection works, `sms` cannot be chosen at all, and each says why; the segments stay choosable while no device is required; a change needs a reason and the password and names how many accounts have a proven address; the screen changes only after the server confirms, and a `409` closes the dialog, shows the failure and reads again; a fallback is said and links to `설정 > 연동`, pressing the applying segment asks to keep it and the chosen method says how it comes back; the user detail shows the device name and date as plain text and offers a reset only when a device exists and it is not one's own account
 - Level: unit
 - Execution group: Consumer contract tests
 - Boundary: jsdom
 - Test file: `console/src/TwoFactorSettings.test.tsx`
 - Test node: `설정 > 인증`, `설정 > 인증 > 기기 등록 필수`, `2차 인증 기기 in the user detail`
 - Command: `cd console && npx vitest run src/TwoFactorSettings.test.tsx`
-- Evidence: Exit 0 — 10 passed (2026-12-21)
+- Evidence: Exit 0 — 11 passed (2026-12-21)
 
 ### TEST-2FA-013 — Sign-In and Refresh Need the Registered Device, and a Temporary Password Never Registers One
 
