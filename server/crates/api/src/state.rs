@@ -35,6 +35,8 @@ pub struct AppState {
     pub two_factor_list_guard: crate::two_factor::ListGuard,
     /// Spacing of the mail connection's test sends (ADR-0051).
     pub mail_test_guard: crate::mail::TestGuard,
+    /// Spacing of the SMS gateway's test sends (ADR-0056).
+    pub sms_test_guard: crate::mail::TestGuard,
     /// Counts of the open entrances: signup, resubmission and both sign-ins (issue #97, ADR-0052).
     pub entry_limiter: crate::entry_limit::EntryLimiter,
     /// Proxies whose `X-Forwarded-For` is believed (`SYNAPSE_LAB_TRUSTED_PROXIES`).
@@ -102,6 +104,7 @@ impl AppState {
             public_origin: OnceLock::new(),
             two_factor_list_guard: crate::two_factor::ListGuard::default(),
             mail_test_guard: crate::mail::TestGuard::default(),
+            sms_test_guard: crate::mail::TestGuard::default(),
             entry_limiter: crate::entry_limit::EntryLimiter::default(),
             trusted_proxies: RwLock::new(crate::client_ip::TrustedProxies::loopback()),
             forwarded_warned_at: AtomicI64::new(i64::MIN),

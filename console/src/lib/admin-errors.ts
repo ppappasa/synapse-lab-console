@@ -60,6 +60,8 @@ const KO_ERROR_BY_CODE: Record<string, string> = {
   group_id_required: "그룹 지정 스킬을 결재하려면 대상 그룹을 지정해야 합니다.",
   not_found: "요청한 대상을 찾을 수 없습니다.",
   mail_not_configured: "메일 연결이 저장되어 있지 않습니다. 먼저 연결을 저장해 주세요.",
+  sms_not_configured: "문자 연동이 저장되어 있지 않습니다. 먼저 연결을 저장해 주세요.",
+  unsupported_number: "게이트웨이의 번호 형식으로 보낼 수 없는 번호입니다. 번호와 번호 형식을 확인해 주세요.",
   mail_unavailable: "이 서버에는 사용할 수 있는 메일 연결이 없습니다. 관리자에게 문의해 주세요.",
   email_not_registered: "이 계정에는 등록된 이메일 주소가 없습니다.",
   email_already_verified: "이미 인증된 이메일 주소입니다.",
@@ -113,6 +115,8 @@ const EN_ERROR_BY_CODE: Record<string, string> = {
   group_id_required: "A target group must be specified when deciding a group-scoped skill.",
   not_found: "Resource not found.",
   mail_not_configured: "The mail connection is not saved. Save the connection first.",
+  sms_not_configured: "The SMS connection is not saved. Save the connection first.",
+  unsupported_number: "The gateway's number format cannot write this number. Check the number and the format.",
   mail_unavailable: "This server has no usable mail connection. Ask an administrator.",
   email_not_registered: "This account has no email address on file.",
   email_already_verified: "The email address is already verified.",
@@ -155,6 +159,15 @@ const KO_FIELD_LABELS: Record<string, string> = {
   fromName: "보내는 이름",
   caPem: "사설 CA 인증서",
   to: "받는 주소",
+  url: "호출 주소",
+  headers: "헤더",
+  bodyFormat: "본문 형식",
+  jsonBody: "본문",
+  formFields: "폼 항목",
+  secrets: "비밀",
+  successPointer: "성공 판정",
+  countryCode: "국가 번호",
+  numberFormat: "번호 형식",
 };
 
 function formatValidationError(

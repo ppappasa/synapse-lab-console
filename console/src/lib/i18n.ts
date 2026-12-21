@@ -1252,6 +1252,74 @@ export interface ConsoleMessages {
     deviceRequiredOnConfirm: string;
     twoFactorLoadFailed: string;
     twoFactorSaveFailed: string;
+    sms: {
+      heading: string;
+      help: string;
+      statusNone: string;
+      statusUntested: string;
+      statusAvailable: string;
+      testedAt: string;
+      urlRow: string;
+      bodyRow: string;
+      headersRow: string;
+      secretsRow: string;
+      secretsSaved: (names: string) => string;
+      numberRow: string;
+      numberText: (format: string, country: string) => string;
+      successRow: string;
+      successText: (pointer: string, values: string) => string;
+      successDefault: string;
+      caRow: string;
+      caSaved: string;
+      register: string;
+      edit: string;
+      test: string;
+      remove: string;
+      registerTitle: string;
+      editTitle: string;
+      editDesc: string;
+      editConfirm: string;
+      urlLabel: string;
+      urlHelp: string;
+      bodyFormatLabel: string;
+      bodyFormats: Record<"JSON" | "FORM", string>;
+      jsonBodyLabel: string;
+      formFieldsLabel: string;
+      headersLabel: string;
+      secretsLabel: string;
+      nameLabel: (row: string, index: number) => string;
+      valueLabel: (row: string, index: number) => string;
+      removeRow: (row: string, index: number) => string;
+      addRow: (row: string) => string;
+      namePlaceholder: string;
+      valuePlaceholder: string;
+      secretKeepPlaceholder: string;
+      secretsNeedHttps: string;
+      secretsRetype: string;
+      slotsLabel: string;
+      slotsHelp: string;
+      numberFormatLabel: string;
+      numberFormats: Record<"NATIONAL" | "INTERNATIONAL" | "INTERNATIONAL_NO_PLUS", string>;
+      countryLabel: string;
+      successPointerLabel: string;
+      successValuesLabel: string;
+      successHelp: string;
+      caLabel: string;
+      caHelp: string;
+      testTitle: string;
+      testDesc: string;
+      testToLabel: string;
+      testConfirm: string;
+      testFailures: Record<string, string>;
+      fieldErrors: Record<string, string>;
+      removeTitle: string;
+      removeDesc: string;
+      removeConfirm: string;
+      loadFailed: string;
+      saveFailed: string;
+      removeFailed: string;
+      testFailed: string;
+    };
     mail: {
       heading: string;
       help: string;
@@ -1272,8 +1340,6 @@ export interface ConsoleMessages {
       edit: string;
       test: string;
       remove: string;
-      smsHeading: string;
-      smsHelp: string;
       editTitle: string;
       registerTitle: string;
       editDesc: string;
@@ -2558,7 +2624,7 @@ const KO_MESSAGES: ConsoleMessages = {
       `메일 서버 연결됨 · 이메일 인증 ${verified}/${eligible}명`,
     methodEmailMissing: "메일 서버를 연결하고 시험 발송에 성공해야 고를 수 있습니다.",
     methodEmailBroken: "메일 서버 연결을 확인하고 시험 발송에 성공하면 다시 적용됩니다.",
-    methodSmsMissing: "SMS 연동이 필요합니다. SMS 연동은 아직 제공하지 않습니다.",
+    methodSmsMissing: "문자 코드로 확인하는 기능은 아직 제공하지 않습니다.",
     methodFallbackNote: (chosen, applied) =>
       `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요. ${applied}을 누르면 그 방법으로 고정할 수 있습니다.`,
     methodModalTitle: (name) => `본인 확인 방법 변경: ${name}`,
@@ -2584,6 +2650,95 @@ const KO_MESSAGES: ConsoleMessages = {
     deviceRequiredOnConfirm: "켜기",
     twoFactorLoadFailed: "2차 인증 설정을 불러오지 못했습니다.",
     twoFactorSaveFailed: "2차 인증 설정을 바꾸지 못했습니다.",
+    sms: {
+      heading: "문자(SMS)",
+      help: "고객사의 문자 발송 API를 등록합니다. 등록하지 않아도 모든 기능은 그대로 동작합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다. 문자를 보내는 기능은 아직 시험 발송뿐입니다.",
+      statusNone: "등록되지 않음",
+      statusUntested: "등록됨, 시험 발송 전",
+      statusAvailable: "사용 가능",
+      testedAt: "마지막 시험 발송 성공",
+      urlRow: "호출 주소",
+      bodyRow: "본문 형식",
+      headersRow: "헤더",
+      secretsRow: "비밀",
+      secretsSaved: (names) => `${names} (저장됨)`,
+      numberRow: "번호 형식",
+      numberText: (format, country) => `${format} · 국가 번호 ${country}`,
+      successRow: "성공 판정",
+      successText: (pointer, values) => `HTTP 2xx이고 응답의 ${pointer} 값이 ${values}`,
+      successDefault: "HTTP 2xx",
+      caRow: "사설 CA",
+      caSaved: "등록됨",
+      register: "문자 연동 등록",
+      edit: "수정",
+      test: "시험 발송",
+      remove: "문자 연동 삭제",
+      registerTitle: "문자 연동 등록",
+      editTitle: "문자 연동 수정",
+      editDesc: "저장하면 시험 발송 결과가 지워지고, 다시 시험 발송에 성공해야 사용 가능 상태가 됩니다.",
+      editConfirm: "저장",
+      urlLabel: "호출 주소",
+      urlHelp: "이 주소로 POST 요청을 보냅니다. 키나 비밀번호는 주소에 넣지 말고 아래 비밀에 입력하세요.",
+      bodyFormatLabel: "본문 형식",
+      bodyFormats: { JSON: "JSON", FORM: "폼" },
+      jsonBodyLabel: "본문 (JSON)",
+      formFieldsLabel: "폼 항목",
+      headersLabel: "헤더 (선택)",
+      secretsLabel: "비밀 (선택)",
+      nameLabel: (row, index) => `${row} ${index} 이름`,
+      valueLabel: (row, index) => `${row} ${index} 값`,
+      removeRow: (row, index) => `${row} ${index} 삭제`,
+      addRow: (row) => `${row} 추가`,
+      namePlaceholder: "이름",
+      valuePlaceholder: "값",
+      secretKeepPlaceholder: "저장된 값 유지 (바꿀 때만 입력)",
+      secretsNeedHttps: "비밀은 https 주소에서만 쓸 수 있습니다.",
+      secretsRetype: "주소의 서버가 바뀌었습니다. 저장된 비밀을 다시 입력해 주세요.",
+      slotsLabel: "자리 표시",
+      slotsHelp: "본문과 헤더의 값에 {to}(받는 번호), {text}(문자 내용), {messageId}(발송 식별자), {secret.이름}(아래 비밀)을 쓰면 보낼 때 채웁니다. 본문에는 {to}와 {text}가 꼭 있어야 합니다. 발신번호처럼 고정인 값은 글자 그대로 적습니다.",
+      numberFormatLabel: "번호 형식",
+      numberFormats: {
+        NATIONAL: "국내 (01012345678)",
+        INTERNATIONAL: "국제 (+821012345678)",
+        INTERNATIONAL_NO_PLUS: "국제, + 없음 (821012345678)",
+      },
+      countryLabel: "국가 번호",
+      successPointerLabel: "결과 코드 위치 (선택)",
+      successValuesLabel: "성공 값 (선택)",
+      successHelp: "비워 두면 HTTP 2xx를 성공으로 봅니다. 게이트웨이가 실패에도 200을 주면 응답 JSON의 위치(예: /result/code)와 성공 값(쉼표로 구분)을 적습니다.",
+      caLabel: "사설 CA 인증서 (선택)",
+      caHelp: "게이트웨이 인증서를 사내 인증기관이 발급했을 때 그 인증서를 PEM 글자로 붙여 넣습니다. 인증서 검증을 끌 수는 없습니다.",
+      testTitle: "시험 발송",
+      testDesc: "저장된 연결로 문자 한 건을 실제로 보냅니다. 요금이 부과될 수 있습니다. 받는 번호는 저장하거나 기록하지 않습니다.",
+      testToLabel: "받는 번호",
+      testConfirm: "보내기",
+      testFailures: {
+        connect_failed: "문자 게이트웨이에 연결하지 못했습니다. 호출 주소를 확인해 주세요.",
+        timeout: "문자 게이트웨이가 시간 안에 응답하지 않았습니다. 문자가 발송됐을 수 있으니 받는 전화를 확인해 주세요.",
+        tls_failed: "암호화 연결을 만들지 못했습니다. 주소와 인증서(사설 CA)를 확인해 주세요.",
+        auth_failed: "게이트웨이가 인증을 거절했습니다. 헤더와 비밀을 확인해 주세요.",
+        rejected: "게이트웨이가 요청을 거절했거나 성공 값이 오지 않았습니다.",
+        send_failed: "문자를 보내지 못했습니다.",
+      },
+      fieldErrors: {
+        url: "호출 주소는 http 또는 https 주소여야 합니다. 비밀을 쓰려면 https여야 합니다.",
+        headers: "헤더 이름과 값을 확인해 주세요. 쓸 수 없는 이름이거나, 겹치거나, 알 수 없는 자리 표시가 있습니다.",
+        jsonBody: "본문은 {to}와 {text}를 담은 JSON 객체여야 하고, 정해진 자리 표시만 값에 쓸 수 있습니다.",
+        formFields: "폼 항목에는 {to}와 {text}가 있어야 하고, 정해진 자리 표시만 값에 쓸 수 있습니다.",
+        secrets: "비밀의 이름(영문·숫자·-·_)과 값을 확인해 주세요. 새 비밀이거나 주소의 서버가 바뀌면 값을 입력해야 합니다.",
+        successPointer: "결과 코드 위치(/로 시작)와 성공 값은 둘 다 적거나 둘 다 비워 주세요.",
+        countryCode: "국가 번호는 1~3자리 숫자입니다. 예: 82",
+        caPem: "사설 CA 인증서를 읽을 수 없습니다. https 주소에서 인증서 PEM만 붙여 넣어 주세요.",
+        to: "받는 번호를 확인해 주세요.",
+      },
+      removeTitle: "문자 연동 삭제",
+      removeDesc: "저장된 게이트웨이 정보와 비밀을 지웁니다.",
+      removeConfirm: "삭제",
+      loadFailed: "문자 연동 설정을 불러오지 못했습니다.",
+      saveFailed: "문자 연동 설정을 저장하지 못했습니다.",
+      removeFailed: "문자 연동을 삭제하지 못했습니다.",
+      testFailed: "시험 발송을 하지 못했습니다.",
+    },
     mail: {
       heading: "메일(SMTP)",
       help: "이 서버가 메일을 보낼 때 쓰는 메일 서버입니다. 등록하지 않아도 모든 기능은 그대로 동작하고, 메일이 필요한 기능은 관리자 요청으로 처리합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다.",
@@ -2608,8 +2763,6 @@ const KO_MESSAGES: ConsoleMessages = {
       edit: "수정",
       test: "시험 발송",
       remove: "메일 연결 삭제",
-      smsHeading: "문자(SMS)",
-      smsHelp: "준비 중입니다. 문자 연동은 메일 다음에 추가됩니다.",
       registerTitle: "메일 서버 등록",
       editTitle: "메일 서버 수정",
       editDesc: "저장하면 시험 발송 결과가 지워지고, 다시 시험 발송에 성공해야 사용 가능 상태가 됩니다.",
@@ -2843,6 +2996,10 @@ const KO_MESSAGES: ConsoleMessages = {
         "settings.mail_update": "메일 연결 변경",
         "settings.mail_delete": "메일 연결 삭제",
         "settings.mail_test": "메일 시험 발송",
+        "settings.sms_create": "문자 연동 등록",
+        "settings.sms_update": "문자 연동 변경",
+        "settings.sms_delete": "문자 연동 삭제",
+        "settings.sms_test": "문자 시험 발송",
         "entry.limit_reached": "접수 제한 한도 도달",
         "two_factor.device_registered": "2차 인증 기기 등록",
         "two_factor.device_released": "2차 인증 기기 해제",
@@ -4025,7 +4182,7 @@ const EN_MESSAGES: ConsoleMessages = {
       `Mail server connected · ${verified} of ${eligible} accounts have a proven address`,
     methodEmailMissing: "Connect a mail server and pass its test send to choose this.",
     methodEmailBroken: "Check the mail connection and pass its test send; this then applies again.",
-    methodSmsMissing: "Needs an SMS integration, which is not offered yet.",
+    methodSmsMissing: "Confirming by text message is not offered yet.",
     methodFallbackNote: (chosen, applied) =>
       `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test, or press ${applied} to keep it.`,
     methodModalTitle: (name) => `Change verification method: ${name}`,
@@ -4051,6 +4208,95 @@ const EN_MESSAGES: ConsoleMessages = {
     deviceRequiredOnConfirm: "Turn On",
     twoFactorLoadFailed: "Could not load the second-factor settings.",
     twoFactorSaveFailed: "Could not change the second-factor settings.",
+    sms: {
+      heading: "Text messages (SMS)",
+      help: "Registers the company's API for sending text messages. Every feature keeps working without it. After saving, a test send has to pass before it counts as available. So far only the test send sends a text.",
+      statusNone: "Not set up",
+      statusUntested: "Saved, not tested yet",
+      statusAvailable: "Available",
+      testedAt: "Last successful test",
+      urlRow: "Address",
+      bodyRow: "Body format",
+      headersRow: "Headers",
+      secretsRow: "Secrets",
+      secretsSaved: (names) => `${names} (saved)`,
+      numberRow: "Number format",
+      numberText: (format, country) => `${format} · country code ${country}`,
+      successRow: "Success rule",
+      successText: (pointer, values) => `HTTP 2xx and ${pointer} of the answer is ${values}`,
+      successDefault: "HTTP 2xx",
+      caRow: "Private CA",
+      caSaved: "Saved",
+      register: "Set up text messages",
+      edit: "Edit",
+      test: "Test send",
+      remove: "Delete the SMS connection",
+      registerTitle: "Set up text messages",
+      editTitle: "Edit the SMS connection",
+      editDesc: "Saving clears the last test result. Another test send has to pass before the connection counts as available.",
+      editConfirm: "Save",
+      urlLabel: "Address",
+      urlHelp: "A POST request goes to this address. Put keys and passwords under secrets, not in the address.",
+      bodyFormatLabel: "Body format",
+      bodyFormats: { JSON: "JSON", FORM: "Form" },
+      jsonBodyLabel: "Body (JSON)",
+      formFieldsLabel: "Form fields",
+      headersLabel: "Headers (optional)",
+      secretsLabel: "Secrets (optional)",
+      nameLabel: (row, index) => `${row} ${index} name`,
+      valueLabel: (row, index) => `${row} ${index} value`,
+      removeRow: (row, index) => `Delete ${row} ${index}`,
+      addRow: (row) => `Add to ${row}`,
+      namePlaceholder: "Name",
+      valuePlaceholder: "Value",
+      secretKeepPlaceholder: "Keeps the saved value (type only to change)",
+      secretsNeedHttps: "Secrets need an https address.",
+      secretsRetype: "The address now points at another server. Type the saved secrets again.",
+      slotsLabel: "Placeholders",
+      slotsHelp: "In body and header values, {to} (the number), {text} (the message), {messageId} (the send's id) and {secret.NAME} (a secret below) are filled when sending. The body must contain {to} and {text}. Write fixed values such as the sender number as they are.",
+      numberFormatLabel: "Number format",
+      numberFormats: {
+        NATIONAL: "National (01012345678)",
+        INTERNATIONAL: "International (+821012345678)",
+        INTERNATIONAL_NO_PLUS: "International, no + (821012345678)",
+      },
+      countryLabel: "Country code",
+      successPointerLabel: "Result code location (optional)",
+      successValuesLabel: "Success values (optional)",
+      successHelp: "Left empty, HTTP 2xx counts as sent. If the gateway answers 200 to a failure, give the location in the JSON answer (for example /result/code) and the success values, separated by commas.",
+      caLabel: "Private CA certificate (optional)",
+      caHelp: "Paste the PEM of your company's certificate authority if it issued the gateway's certificate. Certificate checking cannot be turned off.",
+      testTitle: "Test send",
+      testDesc: "Sends one real text message through the saved connection. It may be billed. The number is not stored or logged.",
+      testToLabel: "Phone number",
+      testConfirm: "Send",
+      testFailures: {
+        connect_failed: "Could not connect to the SMS gateway. Check the address.",
+        timeout: "The SMS gateway did not answer in time. The message may have gone out, so check the phone.",
+        tls_failed: "The encrypted connection could not be made. Check the address and the certificate (private CA).",
+        auth_failed: "The gateway refused the sign-in. Check the headers and secrets.",
+        rejected: "The gateway refused the request, or the success value did not come back.",
+        send_failed: "The message could not be sent.",
+      },
+      fieldErrors: {
+        url: "The address must be http or https. Secrets need https.",
+        headers: "Check the headers: a name that cannot be used, a repeated one, or an unknown placeholder.",
+        jsonBody: "The body must be a JSON object containing {to} and {text}, with only the listed placeholders in values.",
+        formFields: "The fields must contain {to} and {text}, with only the listed placeholders in values.",
+        secrets: "Check secret names (letters, digits, -, _) and values. A new secret, or a changed server, needs the value typed.",
+        successPointer: "Give both the result code location (starting with /) and the success values, or neither.",
+        countryCode: "The country code is 1 to 3 digits, for example 82.",
+        caPem: "The private CA could not be read. Paste only certificate PEM, with an https address.",
+        to: "Check the phone number.",
+      },
+      removeTitle: "Delete the SMS connection",
+      removeDesc: "Deletes the saved gateway and its secrets.",
+      removeConfirm: "Delete",
+      loadFailed: "Could not load the SMS connection settings.",
+      saveFailed: "Could not save the SMS connection settings.",
+      removeFailed: "Could not delete the SMS connection.",
+      testFailed: "Could not run the test send.",
+    },
     mail: {
       heading: "Mail (SMTP)",
       help: "The mail server this server sends mail through. Every feature works without it, and features that need mail go through an administrator request instead. The connection becomes available only after a test send succeeds.",
@@ -4075,8 +4321,6 @@ const EN_MESSAGES: ConsoleMessages = {
       edit: "Edit",
       test: "Send test",
       remove: "Delete mail connection",
-      smsHeading: "Text messages (SMS)",
-      smsHelp: "Not available yet. Text message integration comes after mail.",
       registerTitle: "Set Up Mail Server",
       editTitle: "Edit Mail Server",
       editDesc: "Saving clears the test result; a new test send must pass before the connection is available.",
@@ -4311,6 +4555,10 @@ const EN_MESSAGES: ConsoleMessages = {
         "settings.mail_update": "Changed the mail connection",
         "settings.mail_delete": "Deleted the mail connection",
         "settings.mail_test": "Sent a mail test",
+        "settings.sms_create": "Set up the SMS connection",
+        "settings.sms_update": "Changed the SMS connection",
+        "settings.sms_delete": "Deleted the SMS connection",
+        "settings.sms_test": "Sent an SMS test",
         "entry.limit_reached": "Entry limit reached",
         "two_factor.device_registered": "Registered a second-factor device",
         "two_factor.device_released": "Released a second-factor device",

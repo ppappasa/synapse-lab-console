@@ -3799,6 +3799,141 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-api mail::tests`
 - Evidence: Exit 0 — 7 passed (2026-12-18)
 
+### TEST-SMS-001 — Only the System Administrator Reads or Changes the SMS Gateway
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 1
+- Representative input: Read, save, delete and test as an app user, as `UserAdmin` and as `SYSTEM_ADMIN`
+- Observable expectation: An app token is `401`; `UserAdmin` is `403` on every call; nothing is saved by the refused calls
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_001_only_system_administrators_read_or_change_it`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-002 — Saving the Gateway Needs Re-authentication, a Reason and the Current Version
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 1
+- Representative input: Save after the re-authentication window, with a blank reason, with a stale version, then correctly; save again with the old version
+- Observable expectation: `403 reauth_required`, `400 validation_error`, `409 version_conflict`; the first save is version `1`, configured and not available
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_002_saving_needs_reauth_a_reason_and_the_current_version`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-003 — Every Part of the Described Request Is Checked
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 2, 3, 5, 6
+- Representative input: Addresses with user info or a placeholder, reserved and multi-line headers, unknown placeholders and secret names, a body without `{to}` or `{text}`, half a success rule, a bad country code, number format, CA and secret; a secret with an `http` address
+- Observable expectation: Each is `400 validation_error` naming the part; nothing is saved
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_003_each_part_of_the_request_is_checked`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-004 — Secrets Are Sealed, Never Returned and Bound to the Server
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 3
+- Representative input: Save a secret, read back, keep it while changing the path, change host or port without typing it, type it again, leave it out
+- Observable expectation: No answer or audit row holds a value or the address; the database holds a sealed value; the same scheme, host and port keep it; another server is `400` on `secrets` until it is typed; leaving it out removes it
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_004_secrets_are_sealed_never_returned_and_bound_to_the_server`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-005 — The Gateway Receives the Described Request and a Pass Marks It Tested
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 1, 2, 6, 7
+- Representative input: Test a JSON and a form gateway with numbers as typed, a foreign number under the national format, a stale version, a second test at once
+- Observable expectation: The gateway gets `POST`, the set headers, a body with the converted number, the fixed text and the message id; only a pass sets `testedAt`; a change clears it; `400 unsupported_number`, `429` inside 10 seconds; the audit holds no number
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_005_the_gateway_receives_the_described_request_and_a_pass_marks_it_tested`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-006 — A Failed Test Reports One Fixed Code and Follows Nothing
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 4, 5
+- Representative input: A closed port, a link-local address, `401`, `400`, `500`, a redirect, `https` to a plain server, a gateway slower than 10 seconds
+- Observable expectation: `connect_failed`, `connect_failed`, `auth_failed`, `rejected`, `send_failed`, `send_failed`, `tls_failed`, `timeout`; the redirect target gets nothing; every try is audited as a failure
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_006_a_failed_test_reports_a_fixed_code_and_follows_nothing`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-007 — A Success Rule Is Applied and Deleting Clears Everything
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 1, 5
+- Representative input: A `200` answer whose result code is and is not accepted; delete with a stale version, a blank reason, correctly and again
+- Observable expectation: A wrong value is `rejected`; delete clears the address, body and secrets, keeps counting the version, and a second delete is `404`
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, local fake HTTP gateway
+- Test file: `tests/contract/tests/sms_settings.rs`
+- Test node: `test_sms_007_a_success_rule_is_applied_and_deleting_clears_everything`
+- Command: `cargo test -p synapse-lab-contract-tests --test sms_settings`
+- Evidence: Exit 0 — 7 passed (2026-12-21)
+
+### TEST-SMS-008 — The SMS Section Registers, Tests and Deletes Behind a Reason and the Password
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 1, 3
+- Representative input: Register with a secret, change the server and the scheme with a saved secret, a refused part, a failed and a passed test, delete
+- Observable expectation: Save is held until complete; a saved secret is sent without its value for the same server and asked for again otherwise; an `http` address shows no secret or CA field; refusals are told in the dialog; status follows the server answer
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: jsdom
+- Test file: `console/src/SmsSettings.test.tsx`
+- Test node: `설정 > 연동: 문자`
+- Command: `cd console && npx vitest run src/SmsSettings.test.tsx`
+- Evidence: Exit 0 — 5 passed (2026-12-21)
+
+### TEST-SMS-009 — Numbers, Addresses, Placeholders and Values Are Handled as Fixed
+
+- State: covered
+- Purpose: rule protection, regression protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decisions 2, 4, 6, 7
+- Representative input: Numbers in local and international spellings, addresses of each kind, link-local and private IPs, values holding quotes and placeholders, reserved headers, success answers, the test text
+- Observable expectation: The number is written in the chosen format or refused; only private, loopback and public addresses are connected to; a value never changes the request's shape and is filled once; the test text is one SMS
+- Level: unit
+- Execution group: Default server tests
+- Boundary: Rust unit test, no I/O
+- Test file: `server/crates/api/src/sms.rs`
+- Test node: `sms::tests`
+- Command: `cargo test -p synapse-lab-api sms::tests`
+- Evidence: Exit 0 — 9 passed (2026-12-21)
+
 ### TEST-MAILQ-001 — A Pass Sends the Message and the Finished Row Keeps Only Facts
 
 - State: covered
@@ -4461,7 +4596,7 @@ Use only when automation is genuinely unavailable.
 | P1 | Request body rejections | Malformed JSON returns the `axum` plain-text rejection instead of `{code, message}` | Add a shared JSON extractor mapped to `ApiError` | missing |
 | P1 | Master key rotation | The key file format holds several `kid`s, but no command re-wraps stored keys or registers a new active key | Add a rotation command before first key change | missing |
 | P1 | App number-match second factor (issue #94, ADR-0049) | Device, challenge core, client API, administrator switch and reset, device required for sign-in with its reset request and switch (ADR-0050), console screens and simulator are done (`TEST-2FA-001`–`005`, `009`, `011`–`017` covered; `008` and `010` in progress). Open recovery (`TEST-2FA-006`, `007`, `TEST-RCV-001`–`006`) is covered; `profile_change` waits for issue #82, the `email` and `sms` rows of the switch screen are not built, and the real client is separate | Implement the open recovery endpoints with issue #97 and the `profile_change` issue with issue #82, writing each test first | in progress |
-| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step is covered the same way (`TEST-RCVM-001`–`009`, ADR-0055); the SMS connection is not built, and neither is a simulator scenario for mail (the simulator has no mail server to read from) | Rehearse one real server of each encryption kind in the release rehearsal; SMS in its own ADR, shaped by the customer's gateway API | in progress |
+| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054, ADR-0056) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step is covered the same way (`TEST-RCVM-001`–`009`, ADR-0055); the SMS connection and test send (`TEST-SMS-001`–`009`) are covered against a plain local fake gateway, and a private CA with a sealed secret was checked by hand against a local TLS server (2026-12-21) but by no automated test; no customer gateway has been seen, and text sending beyond the test is not built. There is no simulator scenario for mail (the simulator has no mail server to read from) | Rehearse one real server of each encryption kind in the release rehearsal; compare the first customer gateway with ADR-0056 before installing | in progress |
 | P1 | Open-entrance limits (issue #97, ADR-0052) | The counts are covered with the manual clock and over real HTTP for signup (`S20`). The recovery request limits are set and tested (`TEST-ENTRY-008`); there is no per-account console lock by decision, so a distributed guess against one administrator is slowed only by Argon2id and the password policy; nginx/Docker with `SYNAPSE_LAB_TRUSTED_PROXIES` set has not been run on a real host | Check a real proxy in the release rehearsal | in progress |
 | P2 | Deleted skill ciphertext | Skill deletion (owner, admin, user disposal) marks rows deleted but keeps ciphertext until the background cleanup in `docs/architecture.md` §5 exists | Implement the cleanup job, or remove blobs on skill deletion as artifacts do | missing |
 | P2 | Admin console artifact management | `docs/architecture.md` §8 defers artifact list/delete/retention screens to a later release | Plan with the console roadmap | missing |

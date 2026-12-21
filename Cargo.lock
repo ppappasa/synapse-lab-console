@@ -2166,6 +2166,9 @@ dependencies = [
  "base64",
  "hex",
  "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "lettre",
  "regex",
  "serde",
@@ -2179,10 +2182,12 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
+ "tokio-rustls",
  "tower-http",
  "tracing",
  "tracing-subscriber",
  "utoipa",
+ "webpki-roots",
  "zeroize",
 ]
 

@@ -14,6 +14,7 @@ import {
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { FilterMenu } from "./FilterMenu";
+import { SmsSettings } from "./SmsSettings";
 import { Timestamp } from "./Timestamp";
 
 export interface IntegrationSettingsProps {
@@ -97,7 +98,8 @@ function draftReady(draft: Draft, hasPassword: boolean): boolean {
 }
 
 /**
- * `설정 > 연동`: the mail (SMTP) connection of this installation (issue #93, ADR-0051). Nothing is
+ * `설정 > 연동`: the mail (SMTP) connection of this installation (issue #93, ADR-0051), with the
+ * SMS gateway below it ({@link SmsSettings}). Nothing is
  * required to be set up. A save clears the last test result, and only a connection whose test
  * send passed counts as available. The password is typed here but never comes back; the form
  * shows only that one is saved. Changes, tests and deletions each ask for a reason (where one
@@ -376,17 +378,7 @@ export function IntegrationSettings({
         </div>
       </section>
 
-      <section aria-labelledby="sms-heading" className="space-y-2">
-        <h3
-          id="sms-heading"
-          className="text-[12px] font-semibold text-[var(--text-muted)]"
-        >
-          {m.smsHeading}
-        </h3>
-        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-4 py-3.5 text-[12.5px] text-[var(--text-muted)]">
-          {m.smsHelp}
-        </div>
-      </section>
+      <SmsSettings api={api} lang={lang} onError={onError} />
 
       {dialog === "edit" && (
         <ActionConfirmModal
