@@ -67,6 +67,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
 - **One control per kind of choice** (user decision, 2026-12-10). Reuse the existing component instead of a native or new one, so the same choice looks and behaves the same everywhere:
   - Picking one value from a list (filters, settings values such as the console language, a field's type): `FilterMenu` (`emphasizeChange={false}` for a setting; `disabled` for a read-only view). Never a native `<select>`.
   - Turning something on or off: `ToggleSwitch`.
+  - Picking one of two or three values that should all be in view, including ones that cannot be chosen yet: `SegmentedControl` (설정 > 인증의 본인 확인 방법, the language switch of the login and open screens; user decision, 2026-12-21). Say why a segment is off in text beside it.
   - Explaining a control: `InfoTip`, a `? label` button (question-mark icon and a short label such as `필터 동작`) beside the heading of what it explains. Pressing it opens a light card below with a title and the text; pressing again, Escape or a click elsewhere closes it. No hover bubbles, `title` tooltips or extra legend boxes. The card is drawn on the top layer so no pane cuts it.
   - Deleting one row inside a form: a `Trash2` icon button with an `aria-label`, not a text button.
 

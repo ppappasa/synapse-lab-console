@@ -1227,13 +1227,7 @@ export interface ConsoleMessages {
     methodNames: { app: string; email: string; sms: string };
     methodHelp: { app: string; email: string; sms: string };
     methodSectionHelp: string;
-    methodInUse: string;
-    methodChosen: string;
-    methodUse: string;
-    methodUseAria: (name: string) => string;
-    methodKeep: string;
-    methodKeepAria: (name: string) => string;
-    methodSoon: string;
+    methodPickerLabel: string;
     methodOpenIntegrations: string;
     methodDevices: (devices: number) => string;
     methodEmailReady: (verified: number, eligible: number) => string;
@@ -2557,13 +2551,7 @@ const KO_MESSAGES: ConsoleMessages = {
     },
     methodSectionHelp:
       "본인 확인이 필요할 때 쓰는 방법 하나를 고릅니다. 지금은 비밀번호·아이디 찾기에 쓰며 로그인에는 쓰지 않습니다. 관리자 계정은 대상이 아니고, 어느 방법이든 관리자에게 요청하는 경로는 남습니다.",
-    methodInUse: "사용 중",
-    methodChosen: "선택됨",
-    methodUse: "이 방법으로 변경",
-    methodUseAria: (name) => `${name}(으)로 변경`,
-    methodKeep: "이 방법으로 고정",
-    methodKeepAria: (name) => `${name}(으)로 고정`,
-    methodSoon: "준비 중",
+    methodPickerLabel: "사용할 방법",
     methodOpenIntegrations: "연동 설정 열기",
     methodDevices: (devices) => `등록 기기 ${devices}대`,
     methodEmailReady: (verified, eligible) =>
@@ -2572,7 +2560,7 @@ const KO_MESSAGES: ConsoleMessages = {
     methodEmailBroken: "메일 서버 연결을 확인하고 시험 발송에 성공하면 다시 적용됩니다.",
     methodSmsMissing: "SMS 연동이 필요합니다. SMS 연동은 아직 제공하지 않습니다.",
     methodFallbackNote: (chosen, applied) =>
-      `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요.`,
+      `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요. ${applied}을 누르면 그 방법으로 고정할 수 있습니다.`,
     methodModalTitle: (name) => `본인 확인 방법 변경: ${name}`,
     methodModalEmail: (verified, eligible) =>
       `이메일 인증을 마친 계정은 ${eligible}명 중 ${verified}명입니다. 나머지는 인증하기 전까지 관리자에게 요청해야 합니다. 대기 중인 앱 확인 요청은 끝나고, 등록된 기기는 그대로 남습니다.`,
@@ -4030,13 +4018,7 @@ const EN_MESSAGES: ConsoleMessages = {
     },
     methodSectionHelp:
       "Choose the one method used to prove who someone is. Today it is used to find a forgotten password or ID, not to sign in. Administrator accounts are not covered, and asking an administrator stays possible with every method.",
-    methodInUse: "In use",
-    methodChosen: "Chosen",
-    methodUse: "Use this method",
-    methodUseAria: (name) => `Change to ${name}`,
-    methodKeep: "Keep this method",
-    methodKeepAria: (name) => `Keep ${name}`,
-    methodSoon: "Not yet",
+    methodPickerLabel: "Method to use",
     methodOpenIntegrations: "Open integration settings",
     methodDevices: (devices) => `Registered devices: ${devices}`,
     methodEmailReady: (verified, eligible) =>
@@ -4045,7 +4027,7 @@ const EN_MESSAGES: ConsoleMessages = {
     methodEmailBroken: "Check the mail connection and pass its test send; this then applies again.",
     methodSmsMissing: "Needs an SMS integration, which is not offered yet.",
     methodFallbackNote: (chosen, applied) =>
-      `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test.`,
+      `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test, or press ${applied} to keep it.`,
     methodModalTitle: (name) => `Change verification method: ${name}`,
     methodModalEmail: (verified, eligible) =>
       `${verified} of ${eligible} accounts have proven an email address. The others must ask an administrator until they do. Waiting app requests end; registered devices stay.`,
