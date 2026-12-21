@@ -30,6 +30,8 @@ import {
 import { Timestamp } from "./Timestamp";
 
 export interface HistoryPanelProps {
+  restore?: HistoryPanelView;
+  onView?: (view: HistoryPanelView) => void;
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   /** Target types the signed-in roles may read. */
@@ -118,7 +120,22 @@ const AUDIT_ONLY: ReadonlySet<ApiApprovalAction> = new Set<ApiApprovalAction>([
 const DEFAULT_PERIOD: Period = { kind: "30d" };
 
 
+/** The history screen as it was left, to come back to with back and forward. */
+export interface HistoryPanelView {
+  search: string;
+  filters: {
+    targetType: ApiApprovalTargetType | "";
+    action: ApiApprovalAction | "";
+    q: string;
+    period: Period;
+  };
+  page: number;
+  selected: ApprovalHistoryItemDto | null;
+}
+
 export function HistoryPanel({
+  restore,
+  onView,
   api,
   lang = "ko",
   targets,
@@ -128,16 +145,17 @@ export function HistoryPanel({
   deletableBy,
   onError,
 }: HistoryPanelProps) {
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<{
-    targetType: ApiApprovalTargetType | "";
-    action: ApiApprovalAction | "";
-    q: string;
-    period: Period;
-  }>({ targetType: "", action: "", q: "", period: DEFAULT_PERIOD });
+  // What the screen opened with; later changes of `restore` do not reset it.
+  const [opened] = useState(() => restore);
+  const [search, setSearch] = useState(opened?.search ?? "");
+  const [filters, setFilters] = useState<HistoryPanelView["filters"]>(
+    opened?.filters ?? { targetType: "", action: "", q: "", period: DEFAULT_PERIOD }
+  );
   const [items, setItems] = useState<ApprovalHistoryItemDto[]>([]);
   const pager = useCursorPager();
-  const [selected, setSelected] = useState<ApprovalHistoryItemDto | null>(null);
+  const [selected, setSelected] = useState<ApprovalHistoryItemDto | null>(
+    opened?.selected ?? null
+  );
   const [detail, setDetail] = useState<ApprovalHistoryDetailResponse | null>(null);
   // The target exactly as the administrator saw it when choosing to delete.
   const [deleting, setDeleting] = useState<ApprovalHistoryDetailResponse | null>(null);
@@ -181,9 +199,19 @@ export function HistoryPanel({
     [api, filters, lang, onError, pager.cursorUpTo, pager.loaded, t.history.loadFailed]
   );
 
+  // The first load goes to the page the screen was left on; new filters start at the first.
+  const firstLoad = useRef(loadList);
   useEffect(() => {
-    void loadList();
+    void loadList(loadList === firstLoad.current ? (opened?.page ?? 0) : 0);
   }, [loadList]);
+
+  useEffect(() => {
+    if (opened?.selected) void loadDetail(opened.selected);
+  }, []);
+
+  useEffect(() => {
+    onView?.({ search, filters, page: pager.page, selected });
+  }, [search, filters, pager.page, selected]);
 
   async function loadDetail(item: ApprovalHistoryItemDto) {
     const seq = ++detailSeq.current;

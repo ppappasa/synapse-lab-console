@@ -840,6 +840,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-contract-tests --test stage3_skill_governance`
 - Evidence: Exit 0 — passed (2026-12-01)
 
+### TEST-UI-050 — Browser Back and Forward Move Between Console Screens
+
+- State: covered
+- Purpose: user flow, regression protection
+- Source: issue #113, `docs/design-console.md` §7
+- Representative input: Search, page and open a row of the decision history, go on to the user's detail, then back and forward; walk back over menu and settings moves; open a member and a skill from a group and come back; choose the menu on display again
+- Observable expectation: Back reopens the previous screen with its filters, page and open detail, and forward reopens the screen left; a detail is read from the server again; choosing the screen on display adds no step; `history.state` holds no search text or other record data
+- Level: unit (console)
+- Execution group: Consumer contract tests
+- Boundary: jsdom
+- Test file: `console/src/ScreenHistory.test.tsx`
+- Test node: `Screen history (issue #113)`
+- Command: `npm --prefix console test -- --run ScreenHistory`
+- Evidence: Exit 0 — 4 passed (2026-12-21); the whole console suite (380) passed, and `npm run build` and `check:csp` passed
+
 ### TEST-UI-002 — Console Skill Governance Safety
 
 - State: covered
