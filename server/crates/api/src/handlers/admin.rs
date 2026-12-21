@@ -38,6 +38,7 @@ use crate::lifecycle::{
     deactivate_if_stale, dormant_error, load_inactivity_policy, revoked_for_inactivity,
     touch_activity_tx, InactivityPolicy, INACTIVITY_DAY_PRESETS, INACTIVITY_POLICY_KEY,
 };
+use crate::mail_outbox::Channel;
 use crate::pagination::{
     decode_cursor, encode_cursor, merge_pages, parse_choice, parse_timestamp, Keyed, KeyedPage,
     QueueSearch, PAGE_SIZE,
@@ -821,8 +822,8 @@ pub async fn admin_auth_account(
     load_own_account(&state, &admin.user_id).await.map(Json)
 }
 
-/// `login_id, name, department, contact_sealed, avatar, reauth_locked_until, email_verified_mac`
-/// of the signed-in account.
+/// `login_id, name, department, contact_sealed, avatar, reauth_locked_until, email_verified_mac,
+/// phone_verified_mac` of the signed-in account.
 type OwnAccountRow = (
     String,
     String,
@@ -831,17 +832,18 @@ type OwnAccountRow = (
     String,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 pub(crate) async fn load_own_account(
     state: &AppState,
     user_id: &str,
 ) -> Result<AdminAccountResponse, ApiError> {
-    let (login_id, name, department, sealed, avatar, locked_until, verified_mark): OwnAccountRow =
+    let (login_id, name, department, sealed, avatar, locked_until, email_mark, phone_mark): OwnAccountRow =
         sqlx::query_as(
             "SELECT login_id, name, department, contact_sealed, avatar, reauth_locked_until, \
-                email_verified_mac \
-         FROM users WHERE id = ?",
+                    email_verified_mac, phone_verified_mac \
+             FROM users WHERE id = ?",
         )
         .bind(user_id)
         .fetch_one(&state.db)
@@ -851,13 +853,16 @@ pub(crate) async fn load_own_account(
         contact::open(state, &contact::user_aad(user_id), sealed.as_deref())?.unwrap_or_default();
     let groups = load_user_groups(&state.db, user_id).await?;
     let email_verification =
-        super::email_verification::state_of(state, user_id, &own, verified_mark.as_deref()).await?;
+        super::email_verification::state_of(state, user_id, &own, email_mark.as_deref()).await?;
+    let phone_verification =
+        super::phone_verification::state_of(state, user_id, &own, phone_mark.as_deref()).await?;
     Ok(AdminAccountResponse {
         id: user_id.to_owned(),
         login_id,
         name,
         department,
         email_verification,
+        phone_verification,
         email: own.email.clone(),
         phone: own.phone.clone(),
         avatar,
@@ -977,9 +982,21 @@ pub async fn admin_auth_account_update(
         ));
     }
 
-    if email_change.is_some() {
-        // A code waiting for the old address must not be sent or entered (ADR-0054).
-        crate::mail_outbox::discard_for_user_tx(&mut tx, &admin.user_id, now_unix).await?;
+    // A code waiting for the old address or number must not be sent or entered (ADR-0054,
+    // ADR-0056).
+    for (changed, channel) in [
+        (email_change.is_some(), Channel::Mail),
+        (phone_change.is_some(), Channel::Sms),
+    ] {
+        if changed {
+            crate::mail_outbox::discard_for_user_tx(
+                &mut tx,
+                &admin.user_id,
+                Some(channel),
+                now_unix,
+            )
+            .await?;
+        }
     }
 
     record_audit_tx(
@@ -1884,8 +1901,14 @@ pub async fn admin_user_update(
         ));
     }
 
-    if valid_email.is_some() {
-        crate::mail_outbox::discard_for_user_tx(&mut tx, &user_id, now_unix).await?;
+    for (changed, channel) in [
+        (valid_email.is_some(), Channel::Mail),
+        (valid_phone.is_some(), Channel::Sms),
+    ] {
+        if changed {
+            crate::mail_outbox::discard_for_user_tx(&mut tx, &user_id, Some(channel), now_unix)
+                .await?;
+        }
     }
 
     record_audit_tx(
@@ -2593,6 +2616,8 @@ pub(crate) async fn delete_user_tx(
                contact_sealed = NULL,
                email_verified_mac = NULL,
                email_verified_at = NULL,
+               phone_verified_mac = NULL,
+               phone_verified_at = NULL,
                purpose = NULL,
                requested_group_id = NULL,
                rejection_reason = NULL,
@@ -2614,8 +2639,9 @@ pub(crate) async fn delete_user_tx(
     .await
     .map_err(|_| ApiError::internal("tombstone user"))?;
 
-    // A code waiting for the address and a message not yet sent go with the address (ADR-0054).
-    crate::mail_outbox::discard_for_user_tx(tx, &user_id, now_unix).await?;
+    // A code waiting to be entered and a message not yet sent go with the contact details
+    // (ADR-0054, ADR-0056).
+    crate::mail_outbox::discard_for_user_tx(tx, &user_id, None, now_unix).await?;
 
     // The submitted applications are personal data too; the decision steps themselves stay.
     sqlx::query("DELETE FROM signup_applications WHERE user_id = ?")

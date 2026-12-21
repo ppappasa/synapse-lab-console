@@ -51,6 +51,13 @@ const MAX_POINTER_CHARS: usize = 200;
 const MAX_SUCCESS_VALUES: usize = 10;
 const MAX_SUCCESS_VALUE_CHARS: usize = 100;
 
+/// The most text messages in 24 hours unless the settings say otherwise, and the range that can be
+/// set (ADR-0056 decision 10).
+pub(crate) const DEFAULT_DAILY_LIMIT: i64 = 200;
+const MAX_DAILY_LIMIT: i64 = 10_000;
+/// The home country code used to read a number while no gateway is saved.
+const DEFAULT_COUNTRY_CODE: &str = "82";
+
 /// The text of a test message: one SMS (under 90 bytes in Korean).
 pub(crate) const TEST_TEXT: &str = "[Synapse Lab] 문자 연결 시험입니다.";
 
@@ -76,6 +83,10 @@ pub(crate) enum SmsFailure {
     AuthFailed,
     /// Another `4xx`, or the success rule did not hold.
     Rejected,
+    /// `429`: the gateway took nothing now. Reported as `rejected`, like any `4xx`.
+    Throttled,
+    /// `503`: the gateway took nothing now. Reported as `send_failed`.
+    Unavailable,
     /// Any other answer.
     Other,
 }
@@ -87,9 +98,18 @@ impl SmsFailure {
             Self::Timeout => "timeout",
             Self::TlsFailed => "tls_failed",
             Self::AuthFailed => "auth_failed",
-            Self::Rejected => "rejected",
-            Self::Other => "send_failed",
+            Self::Rejected | Self::Throttled => "rejected",
+            Self::Other | Self::Unavailable => "send_failed",
         }
+    }
+
+    /// Whether the message certainly did not go out, which is the only case it may be sent again
+    /// (ADR-0056 decision 9): a repeated text is billed and arrives twice.
+    pub(crate) fn certainly_unsent(self) -> bool {
+        matches!(
+            self,
+            Self::ConnectFailed | Self::TlsFailed | Self::Throttled | Self::Unavailable
+        )
     }
 }
 
@@ -579,6 +599,13 @@ pub(crate) fn validate_success_rule(
     }
 }
 
+pub(crate) fn validate_daily_limit(value: i64) -> Result<i64, ApiError> {
+    if !(1..=MAX_DAILY_LIMIT).contains(&value) {
+        return Err(field_error("dailyLimit", "the daily limit is 1 to 10000"));
+    }
+    Ok(value)
+}
+
 pub(crate) fn validate_country_code(raw: &str) -> Result<String, ApiError> {
     let code = raw.trim().trim_start_matches('+');
     if code.is_empty()
@@ -610,6 +637,8 @@ pub(crate) struct StoredSms {
     pub ca_pem: Option<String>,
     pub tested_at: Option<String>,
     pub updated_at: Option<String>,
+    /// The most text messages in 24 hours.
+    pub daily_limit: i64,
 }
 
 impl StoredSms {
@@ -620,6 +649,22 @@ impl StoredSms {
     /// Saved and passed a test send as it is now.
     pub(crate) fn is_available(&self) -> bool {
         self.is_configured() && self.tested_at.is_some()
+    }
+
+    /// The form a number is known by across spellings: for the proof of a number and the count of
+    /// sends to it. `None` for a number that cannot be read as one.
+    pub(crate) fn international(&self, number: &str) -> Option<String> {
+        let country_code = self.country_code.as_deref().unwrap_or(DEFAULT_COUNTRY_CODE);
+        convert_number(number, country_code, NumberFormat::International)
+    }
+
+    /// `number` as the saved gateway wants it, or `None` if it cannot be written that way.
+    pub(crate) fn gateway_number(&self, number: &str) -> Option<String> {
+        convert_number(
+            number,
+            self.country_code.as_deref()?,
+            NumberFormat::parse(self.number_format.as_deref()?)?,
+        )
     }
 
     pub(crate) fn form_fields(&self) -> Result<Vec<SmsNameValue>, ApiError> {
@@ -648,6 +693,7 @@ type SmsRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    i64,
 );
 
 pub(crate) async fn load<'e, E>(executor: E) -> Result<StoredSms, ApiError>
@@ -656,7 +702,8 @@ where
 {
     let row: SmsRow = sqlx::query_as(
         r#"SELECT version, url, headers, body_format, body, secrets_sealed, success_pointer,
-                  success_values, country_code, number_format, ca_pem, tested_at, updated_at
+                  success_values, country_code, number_format, ca_pem, tested_at, updated_at,
+                  daily_limit
            FROM sms_settings WHERE id = 1"#,
     )
     .fetch_one(executor)
@@ -691,6 +738,7 @@ where
         ca_pem: row.10,
         tested_at: row.11,
         updated_at: row.12,
+        daily_limit: row.13,
     })
 }
 
@@ -896,6 +944,12 @@ where
         let status = response.status();
         if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
             return Err(SmsFailure::AuthFailed);
+        }
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Err(SmsFailure::Throttled);
+        }
+        if status == StatusCode::SERVICE_UNAVAILABLE {
+            return Err(SmsFailure::Unavailable);
         }
         if status.is_client_error() {
             return Err(SmsFailure::Rejected);
@@ -1152,6 +1206,20 @@ mod tests {
         for bad in ["", "0", "1234", "8a"] {
             assert!(validate_country_code(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn only_what_certainly_did_not_go_out_may_be_sent_again() {
+        use SmsFailure::*;
+        for failure in [ConnectFailed, TlsFailed, Throttled, Unavailable] {
+            assert!(failure.certainly_unsent(), "{failure:?}");
+        }
+        for failure in [Timeout, AuthFailed, Rejected, Other] {
+            assert!(!failure.certainly_unsent(), "{failure:?}");
+        }
+        // The codes an administrator sees do not change with the retry rule.
+        assert_eq!(Throttled.code(), "rejected");
+        assert_eq!(Unavailable.code(), "send_failed");
     }
 
     #[test]

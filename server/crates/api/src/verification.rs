@@ -97,6 +97,8 @@ pub(crate) struct NewCode<'a> {
     pub destination_mac: &'a str,
     pub code: &'a str,
     pub ttl_seconds: i64,
+    /// The queued message the code went out in.
+    pub outbox_id: Option<&'a str>,
 }
 
 /// Stores a code, replacing the account's earlier one for the same purpose. Only a keyed hash is
@@ -115,12 +117,13 @@ pub(crate) async fn save_code_tx(
     sqlx::query(
         r#"INSERT INTO verification_codes
            (user_id, purpose, method, code_mac, destination_mac, wrong_count, created_at,
-            expires_at)
-           VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+            expires_at, outbox_id)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
            ON CONFLICT(user_id, purpose) DO UPDATE SET
              method = excluded.method, code_mac = excluded.code_mac,
              destination_mac = excluded.destination_mac, wrong_count = 0,
-             created_at = excluded.created_at, expires_at = excluded.expires_at"#,
+             created_at = excluded.created_at, expires_at = excluded.expires_at,
+             outbox_id = excluded.outbox_id"#,
     )
     .bind(new.user_id)
     .bind(new.purpose.as_str())
@@ -129,6 +132,7 @@ pub(crate) async fn save_code_tx(
     .bind(new.destination_mac)
     .bind(now)
     .bind(now + new.ttl_seconds)
+    .bind(new.outbox_id)
     .execute(&mut **tx)
     .await
     .map_err(|_| ApiError::internal("save verification code"))?;
@@ -162,15 +166,26 @@ pub(crate) struct CodeAttempt<'a> {
     pub max_wrong: i64,
 }
 
-/// Whether the code is the right one. A wrong try is counted and a code that can no longer work is
-/// deleted, so **the caller commits also when this answers `false`**. A right code stays until the
+/// What a typed code came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodeCheck {
+    Right,
+    /// Wrong, expired, used up or never sent; `remaining` tries while the code still works.
+    Refused {
+        remaining: Option<i64>,
+    },
+}
+
+/// Checks a typed code. A wrong try is counted and a code that can no longer work is deleted, so
+/// **the caller commits also when this answers `Refused`**. A right code stays until the
 /// caller uses it up with [`delete_code_tx`].
 pub(crate) async fn check_code_tx(
     tx: &mut Transaction<'_, Sqlite>,
     state: &AppState,
     attempt: &CodeAttempt<'_>,
     now: i64,
-) -> Result<bool, ApiError> {
+) -> Result<CodeCheck, ApiError> {
+    const GONE: CodeCheck = CodeCheck::Refused { remaining: None };
     let row: Option<(String, String, i64, i64)> = sqlx::query_as(
         "SELECT code_mac, destination_mac, wrong_count, expires_at \
          FROM verification_codes WHERE user_id = ? AND purpose = ?",
@@ -181,12 +196,12 @@ pub(crate) async fn check_code_tx(
     .await
     .map_err(|_| ApiError::internal("read verification code"))?;
     let Some((stored, destination_mac, wrong, expires_at)) = row else {
-        return Ok(false);
+        return Ok(GONE);
     };
     if expires_at <= now || attempt.destination_mac != Some(destination_mac.as_str()) {
         // Expired, or sent to somewhere the account no longer has or no longer proves.
         delete_code_tx(tx, attempt.user_id, attempt.purpose).await?;
-        return Ok(false);
+        return Ok(GONE);
     }
     if verify_hmac_sha256_hex(
         state.hmac_secret.as_ref(),
@@ -198,9 +213,10 @@ pub(crate) async fn check_code_tx(
         ),
         &stored,
     ) {
-        return Ok(true);
+        return Ok(CodeCheck::Right);
     }
-    if wrong + 1 >= attempt.max_wrong {
+    let remaining = attempt.max_wrong - wrong - 1;
+    if remaining <= 0 {
         delete_code_tx(tx, attempt.user_id, attempt.purpose).await?;
     } else {
         sqlx::query(
@@ -213,7 +229,41 @@ pub(crate) async fn check_code_tx(
         .await
         .map_err(|_| ApiError::internal("count wrong verification code"))?;
     }
-    Ok(false)
+    Ok(CodeCheck::Refused {
+        remaining: (remaining > 0).then_some(remaining),
+    })
+}
+
+/// The code an account is waiting to enter for one purpose, as the account screen needs it.
+pub(crate) struct Waiting {
+    pub destination_mac: String,
+    pub outbox_id: Option<String>,
+    pub created_at: i64,
+    pub expires_at: i64,
+}
+
+pub(crate) async fn waiting_code(
+    db: &sqlx::SqlitePool,
+    user_id: &str,
+    purpose: Purpose,
+) -> Result<Option<Waiting>, ApiError> {
+    let row: Option<(String, Option<String>, i64, i64)> = sqlx::query_as(
+        "SELECT destination_mac, outbox_id, created_at, expires_at \
+         FROM verification_codes WHERE user_id = ? AND purpose = ?",
+    )
+    .bind(user_id)
+    .bind(purpose.as_str())
+    .fetch_optional(db)
+    .await
+    .map_err(|_| ApiError::internal("read waiting verification code"))?;
+    Ok(row.map(
+        |(destination_mac, outbox_id, created_at, expires_at)| Waiting {
+            destination_mac,
+            outbox_id,
+            created_at,
+            expires_at,
+        },
+    ))
 }
 
 pub(crate) async fn delete_code_tx(

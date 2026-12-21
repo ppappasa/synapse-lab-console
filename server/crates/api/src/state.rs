@@ -48,6 +48,8 @@ pub struct AppState {
     recovery_requests_in_flight: AtomicUsize,
     /// Wakes the task that sends queued mail when a message is added (ADR-0054).
     pub(crate) mail_outbox_wake: tokio::sync::Notify,
+    /// The same for text messages (ADR-0056).
+    pub(crate) sms_outbox_wake: tokio::sync::Notify,
 }
 
 /// Ends the count of one recovery request being filed.
@@ -110,6 +112,7 @@ impl AppState {
             forwarded_warned_at: AtomicI64::new(i64::MIN),
             recovery_requests_in_flight: AtomicUsize::new(0),
             mail_outbox_wake: tokio::sync::Notify::new(),
+            sms_outbox_wake: tokio::sync::Notify::new(),
         })
     }
 
@@ -141,6 +144,11 @@ impl AppState {
     /// transaction that queued it has committed.
     pub(crate) fn wake_mail_outbox(&self) {
         self.mail_outbox_wake.notify_one();
+    }
+
+    /// The same for a queued text message.
+    pub(crate) fn wake_sms_outbox(&self) {
+        self.sms_outbox_wake.notify_one();
     }
 
     /// Replaces the list of trusted proxies (default: loopback only).

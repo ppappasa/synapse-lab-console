@@ -15,7 +15,7 @@ use crate::dto::*;
 use crate::error::ApiError;
 use crate::extract::ApiJson;
 use crate::mail::{self, MailFailure, Security, StoredMail};
-use crate::mail_outbox;
+use crate::mail_outbox::{self, Channel};
 use crate::state::AppState;
 
 /// Least time between two test sends, so the form cannot be used to flood a mailbox.
@@ -23,7 +23,7 @@ const TEST_MIN_INTERVAL_SECONDS: i64 = 10;
 
 async fn dto(state: &AppState, stored: &StoredMail) -> Result<AdminMailSettingsDto, ApiError> {
     let configured = stored.is_configured();
-    let outbox = mail_outbox::summary(&state.db, state.clock.now_unix()).await?;
+    let outbox = mail_outbox::summary(&state.db, Channel::Mail, state.clock.now_unix()).await?;
     Ok(AdminMailSettingsDto {
         version: stored.version,
         configured,
@@ -38,7 +38,7 @@ async fn dto(state: &AppState, stored: &StoredMail) -> Result<AdminMailSettingsD
         ca_pem: stored.ca_pem.clone(),
         tested_at: stored.tested_at.clone(),
         updated_at: stored.updated_at.clone(),
-        outbox: AdminMailOutboxDto {
+        outbox: AdminOutboxDto {
             queued: outbox.queued,
             sent_last_24_hours: outbox.sent_last_24h,
             failed_last_24_hours: outbox.failed_last_24h,

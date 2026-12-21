@@ -23,7 +23,7 @@ use crate::dto::*;
 use crate::error::ApiError;
 use crate::extract::ApiJson;
 use crate::mail;
-use crate::mail_outbox::{self, Delivery, Kind, NewMessage};
+use crate::mail_outbox::{self, Channel, Delivery, Kind, NewMessage};
 use crate::state::AppState;
 
 /// How long a code works.
@@ -46,7 +46,7 @@ fn code_mac(
     .map_err(|_| ApiError::internal("hmac email code"))
 }
 
-fn invalid_code(remaining: Option<i64>) -> ApiError {
+pub(super) fn invalid_code(remaining: Option<i64>) -> ApiError {
     let err = ApiError::bad_request(
         "verification_code_invalid",
         "The code is wrong or has expired",
@@ -63,7 +63,7 @@ pub(crate) async fn state_of(
     user_id: &str,
     contact: &Contact,
     stored_mark: Option<&str>,
-) -> Result<AccountEmailVerificationDto, ApiError> {
+) -> Result<AccountContactVerificationDto, ApiError> {
     let verified = contact::email_is_verified(state, user_id, contact, stored_mark);
     let usable_mail = mail::load(&state.db).await?.is_available();
     let available = usable_mail && contact.email.is_some();
@@ -85,7 +85,7 @@ pub(crate) async fn state_of(
                         Some(id) => mail_outbox::delivery_of(&state.db, id).await?,
                         None => None,
                     };
-                    pending = Some(EmailVerificationPendingDto {
+                    pending = Some(ContactVerificationPendingDto {
                         delivery: match delivery.unwrap_or(Delivery::Queued) {
                             Delivery::Queued => "QUEUED",
                             Delivery::Sent => "SENT",
@@ -100,7 +100,7 @@ pub(crate) async fn state_of(
             }
         }
     }
-    Ok(AccountEmailVerificationDto {
+    Ok(AccountContactVerificationDto {
         verified,
         available,
         pending,
@@ -116,7 +116,7 @@ pub(crate) async fn state_of(
     path = "/admin/api/auth/account/email-verification",
     tag = "admin-auth",
     responses(
-        (status = 202, description = "The code was queued for the address on file", body = EmailVerificationRequestResponse),
+        (status = 202, description = "The code was queued for the address on file", body = ContactVerificationRequestResponse),
         (status = 401, description = "Admin session missing or expired", body = ErrorBody),
         (status = 403, description = "Missing or invalid CSRF token", body = ErrorBody),
         (status = 409, description = "`email_not_registered`, `email_already_verified` or `mail_unavailable` (no tested mail connection)", body = ErrorBody),
@@ -126,7 +126,7 @@ pub(crate) async fn state_of(
 pub async fn admin_email_verification_request(
     State(state): State<Arc<AppState>>,
     admin: AdminAuth,
-) -> Result<(StatusCode, Json<EmailVerificationRequestResponse>), ApiError> {
+) -> Result<(StatusCode, Json<ContactVerificationRequestResponse>), ApiError> {
     let now = state.clock.now_unix();
     let mut tx = state
         .db
@@ -182,7 +182,15 @@ pub async fn admin_email_verification_request(
         }
     }
     let recipient = mail_outbox::recipient_mac(&state, &email)?;
-    mail_outbox::check_send_limits_tx(&mut tx, &admin.user_id, &recipient, now).await?;
+    mail_outbox::check_send_limits_tx(
+        &mut tx,
+        Channel::Mail,
+        &admin.user_id,
+        &recipient,
+        mail_outbox::MAIL_OVERALL_DAILY,
+        now,
+    )
+    .await?;
 
     let code = generate_six_digit_code();
     let address_mac = contact::email_mac(&state, &admin.user_id, &email)?;
@@ -193,6 +201,7 @@ pub async fn admin_email_verification_request(
             kind: Kind::EmailVerification,
             user_id: &admin.user_id,
             to: &email,
+            recipient_mac: &recipient,
             value: &code,
             ttl_seconds: CODE_TTL_SECONDS,
         },
@@ -235,7 +244,7 @@ pub async fn admin_email_verification_request(
     state.wake_mail_outbox();
     Ok((
         StatusCode::ACCEPTED,
-        Json(EmailVerificationRequestResponse {
+        Json(ContactVerificationRequestResponse {
             expires_at: format_unix_utc(now + CODE_TTL_SECONDS),
             resend_after_seconds: RESEND_INTERVAL_SECONDS as u64,
         }),
@@ -249,7 +258,7 @@ pub async fn admin_email_verification_request(
     post,
     path = "/admin/api/auth/account/email-verification/confirm",
     tag = "admin-auth",
-    request_body = EmailVerificationConfirmRequest,
+    request_body = ContactVerificationConfirmRequest,
     responses(
         (status = 200, description = "Verified; the account as it now stands", body = AdminAccountResponse),
         (status = 400, description = "The code is not six digits (`validation_error`), or wrong, expired or used up (`verification_code_invalid`, `details.remainingAttempts` while tries are left)", body = ErrorBody),
@@ -260,7 +269,7 @@ pub async fn admin_email_verification_request(
 pub async fn admin_email_verification_confirm(
     State(state): State<Arc<AppState>>,
     admin: AdminAuth,
-    ApiJson(req): ApiJson<EmailVerificationConfirmRequest>,
+    ApiJson(req): ApiJson<ContactVerificationConfirmRequest>,
 ) -> Result<Json<AdminAccountResponse>, ApiError> {
     let code = req.code.trim();
     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {

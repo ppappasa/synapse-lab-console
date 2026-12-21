@@ -54,6 +54,8 @@ pub enum Purpose {
     ProfileChange,
     PasswordRecovery,
     LoginIdRecovery,
+    /// Proving a phone number on the account screen (ADR-0056); only ever a sent code.
+    PhoneVerification,
 }
 
 impl Purpose {
@@ -62,6 +64,7 @@ impl Purpose {
             Purpose::ProfileChange => "profile_change",
             Purpose::PasswordRecovery => "password_recovery",
             Purpose::LoginIdRecovery => "login_id_recovery",
+            Purpose::PhoneVerification => "phone_verification",
         }
     }
 }

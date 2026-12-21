@@ -11,6 +11,7 @@ pub mod email_verification;
 pub mod groups;
 pub mod mail_settings;
 pub mod notifications;
+pub mod phone_verification;
 pub mod reactivation;
 pub mod recovery;
 pub mod recovery_mail;

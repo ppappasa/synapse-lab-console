@@ -20,7 +20,10 @@ import { getMessages, permissionLabels, type ConsoleLanguage } from "../lib/i18n
 import { Avatar } from "./Avatar";
 import { AvatarPickerDialog } from "./AvatarPickerDialog";
 import { BusyButton } from "./BusyButton";
-import { EmailVerificationDialog } from "./EmailVerificationDialog";
+import {
+  ContactVerificationDialog,
+  type ContactChannel,
+} from "./ContactVerificationDialog";
 import { HoverTip } from "./HoverTip";
 import { PasswordChangeDialog } from "./PasswordChangeDialog";
 import { ProfileEditDialog } from "./ProfileEditDialog";
@@ -68,7 +71,7 @@ export function AccountSettings({
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [verifyingEmail, setVerifyingEmail] = useState(false);
+  const [verifying, setVerifying] = useState<ContactChannel | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   // When the lock on the password checks ends, as a time on this browser's clock (ADR-0033); the
   // buttons that would ask for the current password are off until then.
@@ -171,6 +174,52 @@ export function AccountSettings({
     );
   }
 
+  /** A contact detail with whether it is proven, and the way to prove it (ADR-0054, ADR-0056). */
+  function contactDetail(channel: ContactChannel, shown: AdminAccountResponse) {
+    const email = channel === "email";
+    const label = email ? a.emailLabel : a.phoneLabel;
+    const value = email ? shown.email : shown.phone;
+    const proof = email ? shown.emailVerification : shown.phoneVerification;
+    const words = email ? a.emailVerification : a.phoneVerification;
+    return (
+      <div className="grid grid-cols-[84px_1fr] items-center gap-2 py-2">
+        <dt className="text-[12px] text-[var(--text-muted)]">{label}</dt>
+        <dd className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-[var(--text-primary)]">
+          {value ? (
+            <>
+              <span data-testid={`account-${channel}`} className="min-w-0 break-all">
+                {value}
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span
+                  data-testid={`${channel}-verification-state`}
+                  className={`text-[11.5px] ${
+                    proof.verified
+                      ? "font-semibold text-[var(--status-ok)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {proof.verified ? words.verified : words.unverified}
+                </span>
+                {!proof.verified && proof.available && (
+                  <button
+                    type="button"
+                    onClick={() => setVerifying(channel)}
+                    className={SECONDARY_BUTTON}
+                  >
+                    {words.verifyButton}
+                  </button>
+                )}
+              </span>
+            </>
+          ) : (
+            <span className="text-[var(--text-muted)]">{a.notRegistered}</span>
+          )}
+        </dd>
+      </div>
+    );
+  }
+
   return (
     <div data-testid="account-page" className="grid grid-cols-2 gap-x-12">
       <section aria-labelledby="account-profile-title" className="min-w-0">
@@ -242,45 +291,8 @@ export function AccountSettings({
 
             <dl>
               {detail(a.nameLabel, account.name)}
-              <div className="grid grid-cols-[84px_1fr] items-center gap-2 py-2">
-                <dt className="text-[12px] text-[var(--text-muted)]">{a.emailLabel}</dt>
-                <dd className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] text-[var(--text-primary)]">
-                  {account.email ? (
-                    <>
-                      <span data-testid="account-email" className="min-w-0 break-all">
-                        {account.email}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <span
-                          data-testid="email-verification-state"
-                          className={`text-[11.5px] ${
-                            account.emailVerification.verified
-                              ? "font-semibold text-[var(--status-ok)]"
-                              : "text-[var(--text-muted)]"
-                          }`}
-                        >
-                          {account.emailVerification.verified
-                            ? a.emailVerification.verified
-                            : a.emailVerification.unverified}
-                        </span>
-                        {!account.emailVerification.verified &&
-                          account.emailVerification.available && (
-                            <button
-                              type="button"
-                              onClick={() => setVerifyingEmail(true)}
-                              className={SECONDARY_BUTTON}
-                            >
-                              {a.emailVerification.verifyButton}
-                            </button>
-                          )}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-[var(--text-muted)]">{a.notRegistered}</span>
-                  )}
-                </dd>
-              </div>
-              {detail(a.phoneLabel, account.phone)}
+              {contactDetail("email", account)}
+              {contactDetail("phone", account)}
               {detail(a.departmentLabel, account.department)}
               <div className="grid grid-cols-[84px_1fr] items-center gap-2 py-2">
                 <dt className="text-[12px] text-[var(--text-muted)]">
@@ -544,19 +556,20 @@ export function AccountSettings({
           onClose={() => setEditing(false)}
         />
       )}
-      {verifyingEmail && account && (
-        <EmailVerificationDialog
+      {verifying && account && (
+        <ContactVerificationDialog
           api={api}
+          channel={verifying}
           account={account}
           lang={lang}
           onError={onError}
           onVerified={(verified) => {
             setAccount(verified);
-            setVerifyingEmail(false);
+            setVerifying(null);
             void refreshActivity();
           }}
           onClose={() => {
-            setVerifyingEmail(false);
+            setVerifying(null);
             // A code may have been asked for: the page shows where it stands now.
             api.getAccount().then(setAccount, () => undefined);
           }}

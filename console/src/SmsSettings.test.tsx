@@ -22,6 +22,9 @@ const EMPTY: AdminSmsSettingsDto = {
   formFields: [],
   secretNames: [],
   successValues: [],
+  dailyLimit: 200,
+  messagesLast24Hours: 0,
+  outbox: { queued: 0, sentLast24Hours: 0, failedLast24Hours: 0 },
 };
 
 const SAVED: AdminSmsSettingsDto = {
@@ -73,6 +76,8 @@ function fakeServer(
         );
       sms = {
         ...EMPTY,
+        messagesLast24Hours: sms.messagesLast24Hours,
+        outbox: sms.outbox,
         version: sms.version + 1,
         configured: true,
         url: body.url,
@@ -83,6 +88,7 @@ function fakeServer(
         secretNames: body.secrets.map((s: { name: string }) => s.name),
         countryCode: body.countryCode,
         numberFormat: body.numberFormat,
+        dailyLimit: body.dailyLimit,
       };
     }
     if (method === "DELETE") sms = { ...EMPTY, version: sms.version + 1 };
@@ -232,5 +238,37 @@ describe("설정 > 연동: 문자", () => {
     expect(within(section).getByTestId("sms-status").textContent).toBe(
       "등록되지 않음"
     );
+  });
+
+  it("shows the limit beside the last day's texts and saves another", async () => {
+    const api = fakeServer({
+      ...SAVED,
+      dailyLimit: 50,
+      messagesLast24Hours: 7,
+      outbox: {
+        queued: 1,
+        sentLast24Hours: 5,
+        failedLast24Hours: 1,
+        lastFailure: "interrupted",
+      },
+    });
+    const section = await show(api);
+    const summary = within(section).getByTestId("sms-summary").textContent;
+    expect(summary).toContain("24시간에 50건 (최근 24시간 7건)");
+    expect(summary).toContain("대기 1건 · 최근 24시간 성공 5건 · 실패 1건");
+    expect(summary).toContain("발송됐을 수 있음");
+
+    fireEvent.click(within(section).getByRole("button", { name: "수정" }));
+    const dialog = await screen.findByRole("dialog");
+    type(dialog, "#action-reason-input", "more");
+    typePassword(dialog);
+    for (const bad of ["", "0", "10001"]) {
+      type(dialog, "#sms-limit", bad);
+      expect(button(dialog, "저장").disabled).toBe(true);
+    }
+    type(dialog, "#sms-limit", "3a00");
+    fireEvent.click(button(dialog, "저장"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.calls.find((c) => c.method === "PUT")?.body?.dailyLimit).toBe(300);
   });
 });

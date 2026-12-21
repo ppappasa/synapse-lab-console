@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import {
   ApiClientError,
-  type AccountEmailVerificationDto,
+  type AccountContactVerificationDto,
   type AdminAccountResponse,
   type AdminApiClient,
 } from "../lib/api-client";
@@ -12,13 +12,17 @@ import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { BusyButton } from "./BusyButton";
 
-export interface EmailVerificationDialogProps {
+/** Which contact detail is being proven. */
+export type ContactChannel = "email" | "phone";
+
+export interface ContactVerificationDialogProps {
   api: AdminApiClient;
-  /** The account as the page last loaded it: its address and where a code stands. */
+  channel: ContactChannel;
+  /** The account as the page last loaded it: the address or number and where a code stands. */
   account: AdminAccountResponse;
   lang?: ConsoleLanguage;
   onError: (failure: Failure) => void;
-  /** The server confirmed the code; the account comes back with the address verified. */
+  /** The server confirmed the code; the account comes back with the detail verified. */
   onVerified: (account: AdminAccountResponse) => void;
   onClose: () => void;
 }
@@ -30,29 +34,34 @@ const FIELD_CLASS =
 const POLL_MS = 3000;
 const POLL_LIMIT = 20;
 
+const stateOf = (account: AdminAccountResponse, channel: ContactChannel) =>
+  channel === "email" ? account.emailVerification : account.phoneVerification;
+
 /**
- * Proves the account's email address (issue #93, ADR-0054). The page asks the server to mail a
- * six-digit code to the address on file and shows what the server says about it: queued, accepted
- * by the mail server, or failed. Nothing here says "sent" before the server does. The code is
- * typed by hand (digits only) and checked by the server, which counts the wrong tries; the dialog
- * closes only when the server confirmed. The address is shown as plain text.
+ * Proves the account's email address or phone number (issue #93, ADR-0054, ADR-0056). The page
+ * asks the server to send a six-digit code to what is on file and shows what the server says about
+ * it: queued, accepted by the mail server or SMS gateway, or failed. Nothing here says "sent"
+ * before the server does. The code is typed by hand (digits only) and checked by the server, which
+ * counts the wrong tries; the dialog closes only when the server confirmed. The address or number
+ * is shown as plain text.
  */
-export function EmailVerificationDialog({
+export function ContactVerificationDialog({
   api,
+  channel,
   account,
   lang = "ko",
   onError,
   onVerified,
   onClose,
-}: EmailVerificationDialogProps) {
+}: ContactVerificationDialogProps) {
   const t = getMessages(lang);
-  const v = t.account.emailVerification;
-  const [state, setState] = useState<AccountEmailVerificationDto>(account.emailVerification);
+  const v = channel === "email" ? t.account.emailVerification : t.account.phoneVerification;
+  const destination = (channel === "email" ? account.email : account.phone) ?? "";
+  const initial = stateOf(account, channel);
+  const [state, setState] = useState<AccountContactVerificationDto>(initial);
   /** When another code may be asked for, on this browser's clock. */
   const [resendAt, setResendAt] = useState<number | null>(
-    account.emailVerification.pending
-      ? Date.now() + account.emailVerification.pending.resendAfterSeconds * 1000
-      : null,
+    initial.pending ? Date.now() + initial.pending.resendAfterSeconds * 1000 : null,
   );
   const [now, setNow] = useState(() => Date.now());
   const [code, setCode] = useState("");
@@ -84,15 +93,16 @@ export function EmailVerificationDialog({
 
   const reload = useCallback(async () => {
     const fresh = await api.getAccount();
-    setState(fresh.emailVerification);
-    if (fresh.emailVerification.pending) {
-      setResendAt(Date.now() + fresh.emailVerification.pending.resendAfterSeconds * 1000);
+    const next = stateOf(fresh, channel);
+    setState(next);
+    if (next.pending) {
+      setResendAt(Date.now() + next.pending.resendAfterSeconds * 1000);
       setNow(Date.now());
     } else {
       setResendAt(null);
     }
     return fresh;
-  }, [api]);
+  }, [api, channel]);
 
   // While the code is still being sent, ask the server how it went.
   useEffect(() => {
@@ -122,7 +132,9 @@ export function EmailVerificationDialog({
     setSending(true);
     setCodeError(null);
     try {
-      await api.requestEmailVerification();
+      await (channel === "email"
+        ? api.requestEmailVerification()
+        : api.requestPhoneVerification());
       setCode("");
       await reload();
     } catch (e) {
@@ -139,7 +151,9 @@ export function EmailVerificationDialog({
     setChecking(true);
     setCodeError(null);
     try {
-      const verified = await api.confirmEmailVerification(code);
+      const verified = await (channel === "email"
+        ? api.confirmEmailVerification(code)
+        : api.confirmPhoneVerification(code));
       onVerified(verified);
     } catch (e) {
       if (e instanceof ApiClientError && e.body.code === "verification_code_invalid") {
@@ -171,13 +185,13 @@ export function EmailVerificationDialog({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="email-verification-title"
+      aria-labelledby={`${channel}-verification-title`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
     >
       <div className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2
-            id="email-verification-title"
+            id={`${channel}-verification-title`}
             className="text-[15px] font-semibold text-[var(--text-primary)]"
           >
             {v.title}
@@ -194,7 +208,7 @@ export function EmailVerificationDialog({
           </button>
         </div>
         <p className="mb-4 break-words text-[12.5px] leading-[1.6] text-[var(--text-muted)]">
-          {v.desc(account.email ?? "")}
+          {v.desc(destination)}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +222,7 @@ export function EmailVerificationDialog({
             {sendLabel}
           </BusyButton>
           {waitSeconds > 0 && (
-            <span data-testid="email-resend-wait" className="text-[12px] text-[var(--text-muted)]">
+            <span data-testid={`${channel}-resend-wait`} className="text-[12px] text-[var(--text-muted)]">
               {v.resendWait(waitSeconds)}
             </span>
           )}
@@ -217,7 +231,7 @@ export function EmailVerificationDialog({
         {deliveryText && (
           <p
             role="status"
-            data-testid="email-delivery"
+            data-testid={`${channel}-delivery`}
             data-delivery={delivery ?? undefined}
             className={`mt-3 text-[12.5px] leading-[1.6] ${
               delivery === "FAILED" ? "text-[var(--status-danger)]" : "text-[var(--text-soft)]"
@@ -230,14 +244,14 @@ export function EmailVerificationDialog({
         {pending && delivery !== "FAILED" && (
           <div className="mt-4">
             <label
-              htmlFor="email-code"
+              htmlFor={`${channel}-code`}
               className="block text-[12px] font-semibold text-[var(--text-primary)]"
             >
               {v.codeLabel}
             </label>
             <div className="mt-1.5 flex items-center gap-2">
               <input
-                id="email-code"
+                id={`${channel}-code`}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 autoComplete="one-time-code"
@@ -250,7 +264,7 @@ export function EmailVerificationDialog({
                 }}
                 onKeyDown={onEnter}
                 aria-invalid={codeError ? true : undefined}
-                aria-describedby={codeError ? "email-code-error" : undefined}
+                aria-describedby={codeError ? `${channel}-code-error` : undefined}
                 disabled={checking}
                 className={FIELD_CLASS}
               />
@@ -266,7 +280,7 @@ export function EmailVerificationDialog({
             </div>
             {codeError && (
               <p
-                id="email-code-error"
+                id={`${channel}-code-error`}
                 role="alert"
                 className="mt-1.5 text-[12px] text-[var(--status-danger)]"
               >

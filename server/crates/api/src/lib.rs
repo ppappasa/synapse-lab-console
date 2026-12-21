@@ -44,9 +44,9 @@ use crate::error::ApiError;
 use crate::handlers::{
     admin, admin_skill_deletions, admin_skills, admin_terms, admin_user_deletions, approvals,
     artifacts, delegates, device_reset, email_verification, groups, mail_settings, notifications,
-    reactivation, recovery, recovery_mail, recovery_request, secret_scan_rules, skill_contribution,
-    skill_deletion, skill_files, skills, sms_settings, two_factor as two_factor_routes, user_auth,
-    user_deletion,
+    phone_verification, reactivation, recovery, recovery_mail, recovery_request, secret_scan_rules,
+    skill_contribution, skill_deletion, skill_files, skills, sms_settings,
+    two_factor as two_factor_routes, user_auth, user_deletion,
 };
 pub use crate::state::{bootstrap_system_admin, AppState};
 
@@ -285,6 +285,14 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/admin/api/auth/account/email-verification/confirm",
             post(email_verification::admin_email_verification_confirm),
+        )
+        .route(
+            "/admin/api/auth/account/phone-verification",
+            post(phone_verification::admin_phone_verification_request),
+        )
+        .route(
+            "/admin/api/auth/account/phone-verification/confirm",
+            post(phone_verification::admin_phone_verification_confirm),
         )
         .route(
             "/admin/api/auth/avatar",

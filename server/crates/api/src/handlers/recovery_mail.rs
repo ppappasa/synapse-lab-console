@@ -36,10 +36,10 @@ use crate::dto::*;
 use crate::entry_limit::{refuse, Entry};
 use crate::error::ApiError;
 use crate::extract::ApiJson;
-use crate::mail_outbox::{self, Kind, NewMessage};
+use crate::mail_outbox::{self, Channel, Kind, NewMessage};
 use crate::state::AppState;
 use crate::two_factor::Purpose;
-use crate::verification::{self, CodeAttempt, Method, NewCode};
+use crate::verification::{self, CodeAttempt, CodeCheck, Method, NewCode};
 
 fn invalid_code() -> ApiError {
     ApiError::bad_request(
@@ -139,7 +139,16 @@ async fn queue_password_code(state: &AppState, login_id: &str, name: &str) -> Re
         return Ok(());
     }
     let recipient = mail_outbox::recipient_mac(state, &address)?;
-    match mail_outbox::check_send_limits_tx(&mut tx, &user_id, &recipient, now).await {
+    match mail_outbox::check_send_limits_tx(
+        &mut tx,
+        Channel::Mail,
+        &user_id,
+        &recipient,
+        mail_outbox::MAIL_OVERALL_DAILY,
+        now,
+    )
+    .await
+    {
         Ok(()) => {}
         Err(err) if is_send_limit(&err) => return Ok(()),
         Err(err) => return Err(err),
@@ -154,6 +163,7 @@ async fn queue_password_code(state: &AppState, login_id: &str, name: &str) -> Re
             kind: Kind::RecoveryPasswordCode,
             user_id: &user_id,
             to: &address,
+            recipient_mac: &recipient,
             value: &code,
             ttl_seconds: CODE_TTL_SECONDS,
         },
@@ -170,6 +180,7 @@ async fn queue_password_code(state: &AppState, login_id: &str, name: &str) -> Re
             destination_mac: &address_mac,
             code: &code,
             ttl_seconds: CODE_TTL_SECONDS,
+            outbox_id: None,
         },
         now,
     )
@@ -250,7 +261,16 @@ async fn queue_login_id(
         return Ok(());
     }
     let recipient = mail_outbox::recipient_mac(state, &address)?;
-    match mail_outbox::check_send_limits_tx(&mut tx, &user_id, &recipient, now).await {
+    match mail_outbox::check_send_limits_tx(
+        &mut tx,
+        Channel::Mail,
+        &user_id,
+        &recipient,
+        mail_outbox::MAIL_OVERALL_DAILY,
+        now,
+    )
+    .await
+    {
         Ok(()) => {}
         Err(err) if is_send_limit(&err) => return Ok(()),
         Err(err) => return Err(err),
@@ -262,6 +282,7 @@ async fn queue_login_id(
             kind: Kind::RecoveryLoginId,
             user_id: &user_id,
             to: &address,
+            recipient_mac: &recipient,
             value: &login_id,
             ttl_seconds: CODE_TTL_SECONDS,
         },
@@ -469,7 +490,7 @@ pub async fn v1_recovery_password_mail_confirm(
     } else {
         None
     };
-    let right = verification::check_code_tx(
+    let checked = verification::check_code_tx(
         &mut tx,
         &state,
         &CodeAttempt {
@@ -482,7 +503,7 @@ pub async fn v1_recovery_password_mail_confirm(
         now,
     )
     .await?;
-    if !right {
+    if checked != CodeCheck::Right {
         // A wrong try counts although it is refused, so the writing is committed.
         tx.commit()
             .await

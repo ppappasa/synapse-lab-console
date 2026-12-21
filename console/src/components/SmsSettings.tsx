@@ -58,6 +58,8 @@ interface Draft {
   /** Comma-separated. */
   successValues: string;
   caPem: string;
+  /** The overall limit of texts in 24 hours, as typed. */
+  dailyLimit: string;
 }
 
 type Dialog = "edit" | "test" | "remove";
@@ -88,12 +90,13 @@ function emptyDraft(): Draft {
     successPointer: "",
     successValues: "",
     caPem: "",
+    dailyLimit: "200",
   };
 }
 
 function draftOf(saved: AdminSmsSettingsDto): Draft {
   const empty = emptyDraft();
-  if (!saved.configured) return empty;
+  if (!saved.configured) return { ...empty, dailyLimit: String(saved.dailyLimit) };
   return {
     url: saved.url ?? "",
     bodyFormat: BODY_FORMATS.find((v) => v === saved.bodyFormat) ?? "JSON",
@@ -111,6 +114,7 @@ function draftOf(saved: AdminSmsSettingsDto): Draft {
     successPointer: saved.successPointer ?? "",
     successValues: saved.successValues.join(", "),
     caPem: saved.caPem ?? "",
+    dailyLimit: String(saved.dailyLimit),
   };
 }
 
@@ -159,6 +163,8 @@ function draftReady(draft: Draft, saved: AdminSmsSettingsDto): boolean {
     body &&
     secrets &&
     /^[1-9]\d{0,2}$/.test(draft.countryCode) &&
+    /^[1-9]\d{0,4}$/.test(draft.dailyLimit) &&
+    Number(draft.dailyLimit) <= 10000 &&
     (draft.successPointer.trim() !== "") ===
       (successValues(draft.successValues).length > 0)
   );
@@ -191,6 +197,7 @@ function requestOf(
       : {}),
     countryCode: draft.countryCode,
     numberFormat: draft.numberFormat,
+    dailyLimit: Number(draft.dailyLimit),
     ...(!plain && draft.caPem.trim() ? { caPem: draft.caPem.trim() } : {}),
     reason,
   };
@@ -534,8 +541,13 @@ function Summary({
       : m.successDefault,
   ]);
   if (saved.caPem) rows.push([m.caRow, m.caSaved]);
+  rows.push([m.limitRow, m.limitText(saved.dailyLimit, saved.messagesLast24Hours)]);
   if (saved.testedAt)
     rows.push([m.testedAt, <Timestamp value={saved.testedAt} />]);
+  const { queued, sentLast24Hours, failedLast24Hours, lastFailure } = saved.outbox;
+  rows.push([m.outboxRow, m.outboxText(queued, sentLast24Hours, failedLast24Hours)]);
+  if (lastFailure)
+    rows.push([m.outboxLastFailure, m.outboxFailures[lastFailure] ?? lastFailure]);
 
   return (
     <dl
@@ -844,6 +856,24 @@ function SmsForm({
           </div>
         </div>
         <p className={HELP}>{m.successHelp}</p>
+      </div>
+
+      <div>
+        <label htmlFor="sms-limit" className={LABEL}>
+          {m.dailyLimitLabel}
+        </label>
+        <input
+          id="sms-limit"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={5}
+          value={draft.dailyLimit}
+          disabled={disabled}
+          onChange={(e) => set({ dailyLimit: e.target.value.replace(/\D/g, "") })}
+          className={`${INPUT} w-28`}
+        />
+        <p className={HELP}>{m.dailyLimitHelp}</p>
       </div>
 
       {!plain && (

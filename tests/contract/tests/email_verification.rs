@@ -103,7 +103,7 @@ async fn test_verify_001_asking_needs_usable_mail_an_address_and_an_unproven_one
         "email_not_registered",
     );
 
-    let resp: EmailVerificationRequestResponse = expect(
+    let resp: ContactVerificationRequestResponse = expect(
         alice.post_json(REQUEST, &json!({})).await,
         StatusCode::ACCEPTED,
     )

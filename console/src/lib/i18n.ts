@@ -229,6 +229,29 @@ export function countLabel(count: number, unitKo: string, unitEn: string, lang: 
   return lang === "en" ? `${count} ${unitEn}` : `${count}${unitKo}`;
 }
 
+/** The strings of one contact proof: the account row and its dialog. */
+export interface ContactVerificationText {
+  verified: string;
+  unverified: string;
+  verifyButton: string;
+  title: string;
+  desc: (address: string) => string;
+  sendButton: string;
+  resendButton: string;
+  resendWait: (seconds: number) => string;
+  queued: string;
+  sent: string;
+  failed: string;
+  codeLabel: string;
+  confirmButton: string;
+  close: string;
+  wrongCode: (left: number) => string;
+  wrongCodeNoneLeft: string;
+  requestFailed: string;
+  confirmFailed: string;
+  loadFailed: string;
+}
+
 export interface ConsoleMessages {
   common: {
     brandName: string;
@@ -1319,6 +1342,15 @@ export interface ConsoleMessages {
       saveFailed: string;
       removeFailed: string;
       testFailed: string;
+      dailyLimitLabel: string;
+      dailyLimitHelp: string;
+      limitRow: string;
+      limitText: (limit: number, used: number) => string;
+      /** What the text queue has done (ADR-0056). */
+      outboxRow: string;
+      outboxText: (queued: number, sent: number, failed: number) => string;
+      outboxLastFailure: string;
+      outboxFailures: Record<string, string>;
     };
     mail: {
       heading: string;
@@ -1435,27 +1467,9 @@ export interface ConsoleMessages {
     passwordDialogTitle: string;
     passwordSessionsEndNote: string;
     /** The proof of the email address on file (issue #93, ADR-0054). */
-    emailVerification: {
-      verified: string;
-      unverified: string;
-      verifyButton: string;
-      title: string;
-      desc: (address: string) => string;
-      sendButton: string;
-      resendButton: string;
-      resendWait: (seconds: number) => string;
-      queued: string;
-      sent: string;
-      failed: string;
-      codeLabel: string;
-      confirmButton: string;
-      close: string;
-      wrongCode: (left: number) => string;
-      wrongCodeNoneLeft: string;
-      requestFailed: string;
-      confirmFailed: string;
-      loadFailed: string;
-    };
+    emailVerification: ContactVerificationText;
+    /** The proof of the phone number on file (ADR-0056). */
+    phoneVerification: ContactVerificationText;
     permissionsTitle: string;
     permissionsNone: string;
     groupsTitle: string;
@@ -2652,7 +2666,7 @@ const KO_MESSAGES: ConsoleMessages = {
     twoFactorSaveFailed: "2차 인증 설정을 바꾸지 못했습니다.",
     sms: {
       heading: "문자(SMS)",
-      help: "고객사의 문자 발송 API를 등록합니다. 등록하지 않아도 모든 기능은 그대로 동작합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다. 문자를 보내는 기능은 아직 시험 발송뿐입니다.",
+      help: "고객사의 문자 발송 API를 등록합니다. 등록하지 않아도 모든 기능은 그대로 동작합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다. 지금은 시험 발송과 설정 > 계정의 전화번호 인증에 씁니다.",
       statusNone: "등록되지 않음",
       statusUntested: "등록됨, 시험 발송 전",
       statusAvailable: "사용 가능",
@@ -2675,7 +2689,7 @@ const KO_MESSAGES: ConsoleMessages = {
       remove: "문자 연동 삭제",
       registerTitle: "문자 연동 등록",
       editTitle: "문자 연동 수정",
-      editDesc: "저장하면 시험 발송 결과가 지워지고, 다시 시험 발송에 성공해야 사용 가능 상태가 됩니다.",
+      editDesc: "저장하면 시험 발송 결과가 지워지고, 다시 시험 발송에 성공해야 사용 가능 상태가 됩니다. 하루 발송 상한만 바꾸면 결과는 남습니다.",
       editConfirm: "저장",
       urlLabel: "호출 주소",
       urlHelp: "이 주소로 POST 요청을 보냅니다. 키나 비밀번호는 주소에 넣지 말고 아래 비밀에 입력하세요.",
@@ -2730,6 +2744,7 @@ const KO_MESSAGES: ConsoleMessages = {
         countryCode: "국가 번호는 1~3자리 숫자입니다. 예: 82",
         caPem: "사설 CA 인증서를 읽을 수 없습니다. https 주소에서 인증서 PEM만 붙여 넣어 주세요.",
         to: "받는 번호를 확인해 주세요.",
+        dailyLimit: "하루 발송 상한은 1부터 10,000까지입니다.",
       },
       removeTitle: "문자 연동 삭제",
       removeDesc: "저장된 게이트웨이 정보와 비밀을 지웁니다.",
@@ -2738,6 +2753,27 @@ const KO_MESSAGES: ConsoleMessages = {
       saveFailed: "문자 연동 설정을 저장하지 못했습니다.",
       removeFailed: "문자 연동을 삭제하지 못했습니다.",
       testFailed: "시험 발송을 하지 못했습니다.",
+      dailyLimitLabel: "하루 전체 발송 상한",
+      dailyLimitHelp: "최근 24시간에 보내는 문자의 최대 건수입니다(1~10,000). 시험 발송은 세지 않습니다. 계정마다, 번호마다 5건 제한은 따로 있습니다.",
+      limitRow: "발송 상한",
+      limitText: (limit, used) => `24시간에 ${limit}건 (최근 24시간 ${used}건)`,
+      outboxRow: "발송 현황",
+      outboxText: (queued, sent, failed) =>
+        `대기 ${queued}건 · 최근 24시간 성공 ${sent}건 · 실패 ${failed}건`,
+      outboxLastFailure: "마지막 실패 원인",
+      outboxFailures: {
+        connect_failed: "게이트웨이에 연결하지 못함",
+        timeout: "게이트웨이가 시간 안에 응답하지 않음 (발송됐을 수 있음)",
+        tls_failed: "암호화 연결을 만들지 못함",
+        auth_failed: "게이트웨이가 인증을 거절함",
+        rejected: "게이트웨이가 요청을 거절함",
+        send_failed: "보내지 못함",
+        interrupted: "보내는 중 서버가 멈춤 (발송됐을 수 있음)",
+        unsupported_number: "번호 형식으로 쓸 수 없어 보내지 않음",
+        expired: "유효 시간이 지나 보내지 않음",
+        not_configured: "문자 연동이 없어 보내지 않음",
+        account_changed: "번호가 바뀌어 보내지 않음",
+      },
     },
     mail: {
       heading: "메일(SMTP)",
@@ -2898,6 +2934,28 @@ const KO_MESSAGES: ConsoleMessages = {
       confirmFailed: "인증 코드를 확인하지 못했습니다.",
       loadFailed: "인증 상태를 불러오지 못했습니다.",
     },
+    phoneVerification: {
+      verified: "인증됨",
+      unverified: "인증 안 됨",
+      verifyButton: "인증하기",
+      title: "전화번호 인증",
+      desc: (number) =>
+        `${number} 번호로 6자리 인증 코드를 문자로 보냅니다. 코드는 10분 동안만 유효하고, 5번 틀리면 새로 받아야 합니다. 전화번호를 바꾸면 인증은 다시 받아야 합니다.`,
+      sendButton: "코드 보내기",
+      resendButton: "다시 보내기",
+      resendWait: (seconds) => `${seconds}초 뒤에 다시 보낼 수 있습니다.`,
+      queued: "코드 발송을 요청했습니다. 문자 게이트웨이로 보내는 중입니다.",
+      sent: "문자 게이트웨이가 코드를 받았습니다. 휴대전화를 확인해 주세요. 오지 않으면 잠시 뒤 다시 보내 주세요.",
+      failed: "코드를 보내지 못했습니다. 잠시 뒤 다시 보내고, 계속되면 관리자에게 알려 주세요.",
+      codeLabel: "인증 코드 (6자리)",
+      confirmButton: "확인",
+      close: "닫기",
+      wrongCode: (left) => `코드가 맞지 않거나 만료되었습니다. 남은 시도 ${left}번`,
+      wrongCodeNoneLeft: "코드가 맞지 않거나 만료되었습니다. 코드를 다시 받아 주세요.",
+      requestFailed: "인증 코드를 요청하지 못했습니다.",
+      confirmFailed: "인증 코드를 확인하지 못했습니다.",
+      loadFailed: "인증 상태를 불러오지 못했습니다.",
+    },
     permissionsTitle: "부여된 권한",
     permissionsNone: "부여된 권한이 없습니다.",
     groupsTitle: "속한 그룹",
@@ -2942,6 +3000,9 @@ const KO_MESSAGES: ConsoleMessages = {
         "account.email_verification_request": "이메일 인증 코드 요청",
         "account.email_verified": "이메일 인증 완료",
         "account.email_verification_failed": "이메일 인증 코드 확인 실패",
+        "account.phone_verification_request": "전화번호 인증 코드 요청",
+        "account.phone_verified": "전화번호 인증 완료",
+        "account.phone_verification_failed": "전화번호 인증 코드 확인 실패",
         "auth.login": "로그인",
         "auth.logout": "로그아웃",
         "auth.password_change": "비밀번호 변경",
@@ -4210,7 +4271,7 @@ const EN_MESSAGES: ConsoleMessages = {
     twoFactorSaveFailed: "Could not change the second-factor settings.",
     sms: {
       heading: "Text messages (SMS)",
-      help: "Registers the company's API for sending text messages. Every feature keeps working without it. After saving, a test send has to pass before it counts as available. So far only the test send sends a text.",
+      help: "Registers the company's API for sending text messages. Every feature keeps working without it. After saving, a test send has to pass before it counts as available. It is used by the test send and by phone number verification under Settings > Account.",
       statusNone: "Not set up",
       statusUntested: "Saved, not tested yet",
       statusAvailable: "Available",
@@ -4233,7 +4294,7 @@ const EN_MESSAGES: ConsoleMessages = {
       remove: "Delete the SMS connection",
       registerTitle: "Set up text messages",
       editTitle: "Edit the SMS connection",
-      editDesc: "Saving clears the last test result. Another test send has to pass before the connection counts as available.",
+      editDesc: "Saving clears the last test result. Another test send has to pass before the connection counts as available. Changing only the daily limit keeps the result.",
       editConfirm: "Save",
       urlLabel: "Address",
       urlHelp: "A POST request goes to this address. Put keys and passwords under secrets, not in the address.",
@@ -4288,6 +4349,7 @@ const EN_MESSAGES: ConsoleMessages = {
         countryCode: "The country code is 1 to 3 digits, for example 82.",
         caPem: "The private CA could not be read. Paste only certificate PEM, with an https address.",
         to: "Check the phone number.",
+        dailyLimit: "The daily limit is 1 to 10,000.",
       },
       removeTitle: "Delete the SMS connection",
       removeDesc: "Deletes the saved gateway and its secrets.",
@@ -4296,6 +4358,27 @@ const EN_MESSAGES: ConsoleMessages = {
       saveFailed: "Could not save the SMS connection settings.",
       removeFailed: "Could not delete the SMS connection.",
       testFailed: "Could not run the test send.",
+      dailyLimitLabel: "Overall daily limit",
+      dailyLimitHelp: "The most text messages in any 24 hours (1 to 10,000). Test sends are not counted. The limits of 5 per account and 5 per number apply besides.",
+      limitRow: "Send limit",
+      limitText: (limit, used) => `${limit} in 24 hours (${used} in the last 24 hours)`,
+      outboxRow: "Sending",
+      outboxText: (queued, sent, failed) =>
+        `${queued} waiting · last 24 hours: ${sent} sent, ${failed} failed`,
+      outboxLastFailure: "Last failure",
+      outboxFailures: {
+        connect_failed: "Could not reach the gateway",
+        timeout: "The gateway did not answer in time (it may have been sent)",
+        tls_failed: "Could not make the encrypted connection",
+        auth_failed: "The gateway refused the sign-in",
+        rejected: "The gateway refused the request",
+        send_failed: "Could not send",
+        interrupted: "The server stopped while sending (it may have been sent)",
+        unsupported_number: "Not sent: the number format cannot write the number",
+        expired: "Not sent: its time ran out",
+        not_configured: "Not sent: no SMS connection",
+        account_changed: "Not sent: the number changed",
+      },
     },
     mail: {
       heading: "Mail (SMTP)",
@@ -4456,6 +4539,28 @@ const EN_MESSAGES: ConsoleMessages = {
       confirmFailed: "Could not check the verification code.",
       loadFailed: "Could not load the verification state.",
     },
+    phoneVerification: {
+      verified: "Verified",
+      unverified: "Not verified",
+      verifyButton: "Verify",
+      title: "Verify Phone Number",
+      desc: (number) =>
+        `A six-digit code is texted to ${number}. It is valid for 10 minutes and five wrong tries use it up. If you change the phone number, you have to verify it again.`,
+      sendButton: "Send code",
+      resendButton: "Send again",
+      resendWait: (seconds) => `You can send it again in ${seconds} seconds.`,
+      queued: "The code was queued and is being sent to the SMS gateway.",
+      sent: "The SMS gateway accepted the code. Check your phone; if it does not arrive, send it again in a moment.",
+      failed: "The code could not be sent. Send it again in a moment, and tell an administrator if this keeps happening.",
+      codeLabel: "Verification code (6 digits)",
+      confirmButton: "Verify",
+      close: "Close",
+      wrongCode: (left) => `The code is wrong or has expired. ${left} tries left.`,
+      wrongCodeNoneLeft: "The code is wrong or has expired. Ask for a new code.",
+      requestFailed: "Could not ask for a verification code.",
+      confirmFailed: "Could not check the verification code.",
+      loadFailed: "Could not load the verification state.",
+    },
     permissionsTitle: "Permissions",
     permissionsNone: "No permissions granted.",
     groupsTitle: "Groups",
@@ -4501,6 +4606,9 @@ const EN_MESSAGES: ConsoleMessages = {
         "account.email_verification_request": "Asked for an email verification code",
         "account.email_verified": "Verified the email address",
         "account.email_verification_failed": "Email code check failed",
+        "account.phone_verification_request": "Asked for a phone verification code",
+        "account.phone_verified": "Verified the phone number",
+        "account.phone_verification_failed": "Phone code check failed",
         "auth.login": "Signed in",
         "auth.logout": "Signed out",
         "auth.password_change": "Changed own password",

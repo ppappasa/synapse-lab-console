@@ -1063,7 +1063,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmailVerificationRequestResponse"
+                  "$ref": "#/components/schemas/ContactVerificationRequestResponse"
                 }
               }
             }
@@ -1123,7 +1123,131 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailVerificationConfirmRequest"
+                "$ref": "#/components/schemas/ContactVerificationConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified; the account as it now stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The code is not six digits (`validation_error`), or wrong, expired or used up (`verification_code_invalid`, `details.remainingAttempts` while tries are left)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Admin session missing or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/auth/account/phone-verification": {
+      "post": {
+        "tags": [
+          "admin-auth"
+        ],
+        "summary": "Queues a six-digit code for the phone number on file. Answers at once: it says the code was",
+        "description": "queued, not that it arrived. A new request replaces the code before it, and is refused for a\nminute after the last one and beyond the daily send limits.",
+        "operationId": "admin_phone_verification_request",
+        "responses": {
+          "202": {
+            "description": "The code was queued for the number on file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactVerificationRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Admin session missing or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`phone_not_registered`, `phone_already_verified`, `sms_unavailable` (no tested SMS gateway) or `unsupported_number` (the gateway's number format cannot write the number)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A code was asked for a minute ago, or a daily send limit is reached (`too_many_attempts`, `Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/auth/account/phone-verification/confirm": {
+      "post": {
+        "tags": [
+          "admin-auth"
+        ],
+        "summary": "Checks the code and marks the number on file as verified. A wrong code, an expired one and one",
+        "description": "meant for another number all answer the same `400 verification_code_invalid`; the fifth wrong\ntry deletes the code, so a new one has to be asked for.",
+        "operationId": "admin_phone_verification_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactVerificationConfirmRequest"
               }
             }
           },
@@ -3960,7 +4084,7 @@
           "admin-system"
         ],
         "summary": "Saves the SMS gateway. Needs a recent re-authentication and a reason. The saved test result is",
-        "description": "cleared, so the gateway counts as available only after a new test send. A saved secret is kept\nonly while the scheme, host and port stay the same.",
+        "description": "cleared, so the gateway counts as available only after a new test send, unless only the daily\nlimit changed. A saved secret is kept only while the scheme, host and port stay the same.",
         "operationId": "admin_sms_settings_update",
         "requestBody": {
           "content": {
@@ -11277,9 +11401,9 @@
   },
   "components": {
     "schemas": {
-      "AccountEmailVerificationDto": {
+      "AccountContactVerificationDto": {
         "type": "object",
-        "description": "The proof of an account's own email address, as the account screen needs it (ADR-0054).",
+        "description": "The proof of an account's own email address or phone number, as the account screen needs it\n(ADR-0054, ADR-0056).",
         "required": [
           "verified",
           "available"
@@ -11287,19 +11411,19 @@
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "A code can be asked for: an address is on file and the mail connection is usable."
+            "description": "A code can be asked for: an address or number is on file and its connection (mail or SMS)\nis usable."
           },
           "pending": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/EmailVerificationPendingDto"
+                "$ref": "#/components/schemas/ContactVerificationPendingDto"
               }
             ],
             "nullable": true
           },
           "verified": {
             "type": "boolean",
-            "description": "The address on file now is the one a code was entered for. Any change of the address drops\nthis."
+            "description": "The address or number on file now is the one a code was entered for. Any change of it drops\nthis."
           }
         }
       },
@@ -11330,7 +11454,8 @@
           "name",
           "avatar",
           "groups",
-          "emailVerification"
+          "emailVerification",
+          "phoneVerification"
         ],
         "properties": {
           "avatar": {
@@ -11348,7 +11473,7 @@
             "nullable": true
           },
           "emailVerification": {
-            "$ref": "#/components/schemas/AccountEmailVerificationDto"
+            "$ref": "#/components/schemas/AccountContactVerificationDto"
           },
           "groups": {
             "type": "array",
@@ -11377,6 +11502,9 @@
             "type": "string",
             "description": "Absent for accounts made before the phone number was collected, or by `bootstrap-admin`.",
             "nullable": true
+          },
+          "phoneVerification": {
+            "$ref": "#/components/schemas/AccountContactVerificationDto"
           }
         }
       },
@@ -11710,35 +11838,6 @@
           }
         }
       },
-      "AdminMailOutboxDto": {
-        "type": "object",
-        "description": "What the mail queue holds and has done in the last 24 hours.",
-        "required": [
-          "queued",
-          "sentLast24Hours",
-          "failedLast24Hours"
-        ],
-        "properties": {
-          "failedLast24Hours": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "lastFailure": {
-            "type": "string",
-            "description": "The fixed code of the latest failure (`connect_failed`, `timeout`, `tls_failed`,\n`auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`).",
-            "nullable": true
-          },
-          "queued": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Messages waiting to be sent or being retried."
-          },
-          "sentLast24Hours": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "AdminMailSettingsDeleteRequest": {
         "type": "object",
         "description": "Removes the mail connection (`DELETE /admin/api/settings/mail`).",
@@ -11797,7 +11896,7 @@
             "nullable": true
           },
           "outbox": {
-            "$ref": "#/components/schemas/AdminMailOutboxDto"
+            "$ref": "#/components/schemas/AdminOutboxDto"
           },
           "port": {
             "type": "integer",
@@ -11976,6 +12075,35 @@
             "items": {
               "$ref": "#/components/schemas/ApiAdminRole"
             }
+          }
+        }
+      },
+      "AdminOutboxDto": {
+        "type": "object",
+        "description": "What the send queue of one channel holds and has done in the last 24 hours.",
+        "required": [
+          "queued",
+          "sentLast24Hours",
+          "failedLast24Hours"
+        ],
+        "properties": {
+          "failedLast24Hours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastFailure": {
+            "type": "string",
+            "description": "The fixed code of the latest failure (`connect_failed`, `timeout`, `tls_failed`,\n`auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`,\n`method_changed`; for text messages also `unsupported_number` and `interrupted`).",
+            "nullable": true
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages waiting to be sent or being retried."
+          },
+          "sentLast24Hours": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -13396,7 +13524,10 @@
           "headers",
           "formFields",
           "secretNames",
-          "successValues"
+          "successValues",
+          "dailyLimit",
+          "messagesLast24Hours",
+          "outbox"
         ],
         "properties": {
           "available": {
@@ -13422,6 +13553,11 @@
             "description": "Home country code without `+`.",
             "nullable": true
           },
+          "dailyLimit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most text messages in any 24 hours (1 to 10,000; 200 unless changed). Test sends are\nnot counted."
+          },
           "formFields": {
             "type": "array",
             "items": {
@@ -13440,10 +13576,18 @@
             "description": "The body template when `bodyFormat` is `JSON`.",
             "nullable": true
           },
+          "messagesLast24Hours": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages of the last 24 hours that count against `dailyLimit`, failed ones too."
+          },
           "numberFormat": {
             "type": "string",
             "description": "`NATIONAL`, `INTERNATIONAL` or `INTERNATIONAL_NO_PLUS`.",
             "nullable": true
+          },
+          "outbox": {
+            "$ref": "#/components/schemas/AdminOutboxDto"
           },
           "secretNames": {
             "type": "array",
@@ -13505,6 +13649,12 @@
           },
           "countryCode": {
             "type": "string"
+          },
+          "dailyLimit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "1 to 10,000. Absent keeps the saved limit. A change of this field alone keeps the result of\nthe last test send.",
+            "nullable": true
           },
           "formFields": {
             "type": "array",
@@ -15390,6 +15540,61 @@
           }
         }
       },
+      "ContactVerificationConfirmRequest": {
+        "type": "object",
+        "description": "The six-digit code from the mail or text message.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ContactVerificationPendingDto": {
+        "type": "object",
+        "description": "A code that was sent (or is being sent) to the address or number on file.",
+        "required": [
+          "delivery",
+          "expiresAt",
+          "resendAfterSeconds"
+        ],
+        "properties": {
+          "delivery": {
+            "type": "string",
+            "description": "`QUEUED` (not sent yet or being retried), `SENT` (the mail server or SMS gateway accepted\nit) or `FAILED` (it could not be sent; ask again later or tell an administrator)."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the code stops working."
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until another code may be asked for; `0` when it may be asked for now.",
+            "minimum": 0
+          }
+        }
+      },
+      "ContactVerificationRequestResponse": {
+        "type": "object",
+        "description": "A code was queued for the address or number on file. Nothing says whether it was sent yet.",
+        "required": [
+          "expiresAt",
+          "resendAfterSeconds"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "string"
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "DelegateCreateRequest": {
         "type": "object",
         "required": [
@@ -15518,61 +15723,6 @@
           "registrationToken": {
             "type": "string",
             "description": "The one-time token from `device_mismatch`."
-          }
-        }
-      },
-      "EmailVerificationConfirmRequest": {
-        "type": "object",
-        "description": "The six-digit code from the mail.",
-        "required": [
-          "code"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          }
-        }
-      },
-      "EmailVerificationPendingDto": {
-        "type": "object",
-        "description": "A code that was sent (or is being sent) to the address on file.",
-        "required": [
-          "delivery",
-          "expiresAt",
-          "resendAfterSeconds"
-        ],
-        "properties": {
-          "delivery": {
-            "type": "string",
-            "description": "`QUEUED` (not sent yet or being retried), `SENT` (the mail server accepted it) or `FAILED`\n(it could not be sent; ask again later or tell an administrator)."
-          },
-          "expiresAt": {
-            "type": "string",
-            "description": "When the code stops working."
-          },
-          "resendAfterSeconds": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Seconds until another code may be asked for; `0` when it may be asked for now.",
-            "minimum": 0
-          }
-        }
-      },
-      "EmailVerificationRequestResponse": {
-        "type": "object",
-        "description": "A code was queued for the address on file. Nothing says whether it was sent yet.",
-        "required": [
-          "expiresAt",
-          "resendAfterSeconds"
-        ],
-        "properties": {
-          "expiresAt": {
-            "type": "string"
-          },
-          "resendAfterSeconds": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
           }
         }
       },

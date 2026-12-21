@@ -194,6 +194,7 @@ async fn serve() -> anyhow::Result<()> {
     info!(%bind_addr, "synapse-lab-console listening");
     // Started only once the server is certain to run, so a failed start deletes nothing.
     let mailer = mail_outbox::spawn(state.clone());
+    let texter = mail_outbox::spawn_sms(state.clone());
     let cleanup = retention::spawn(state);
     // The peer address is what the per-address limits count (issue #97).
     axum::serve(
@@ -204,6 +205,7 @@ async fn serve() -> anyhow::Result<()> {
     .await?;
     cleanup.abort();
     mailer.abort();
+    texter.abort();
     info!("synapse-lab-console stopped");
     Ok(())
 }

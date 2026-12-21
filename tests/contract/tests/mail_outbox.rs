@@ -154,7 +154,7 @@ async fn test_mailq_002_a_failed_try_waits_longer_each_time_and_a_late_message_i
     assert!(pending_after.is_none(), "the code itself has run out too");
 }
 
-async fn account_pending(client: &TestClient) -> Option<EmailVerificationPendingDto> {
+async fn account_pending(client: &TestClient) -> Option<ContactVerificationPendingDto> {
     expect(client.get(ACCOUNT).await, StatusCode::OK)
         .json::<AdminAccountResponse>()
         .email_verification
