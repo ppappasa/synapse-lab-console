@@ -26,7 +26,20 @@ import { ConditionalStatusBanner, HeaderSummaryPill } from "./SummaryHeaderStrip
 import { Timestamp } from "./Timestamp";
 import { ListToolbar, ToolbarSearch } from "./ToolbarSearch";
 
+/** The group screen as it was left, to come back to with back and forward. */
+export interface GroupsPanelView {
+  view: ViewFilter;
+  leaderFilter: LeaderFilter;
+  statusFilter: StatusFilter;
+  search: string;
+  query: string;
+  page: number;
+  selectedId: string | null;
+}
+
 export interface GroupsPanelProps {
+  restore?: GroupsPanelView;
+  onView?: (view: GroupsPanelView) => void;
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   /** `SYSTEM_ADMIN` or `USER_ADMIN` can directly create/delete groups and assign initial leaders. */
@@ -77,6 +90,8 @@ export function GroupsPanel({
   canReadGroupFlow,
   canManageSkills = false,
   initialGroupId,
+  restore,
+  onView,
   onOpenUser,
   onOpenSkill,
   onChanged,
@@ -85,17 +100,19 @@ export function GroupsPanel({
   const t = getMessages(lang);
   const g = t.groups;
 
-  const [view, setView] = useState<ViewFilter>(isGroupAdmin ? "all" : "mine");
-  const [leaderFilter, setLeaderFilter] = useState<LeaderFilter>("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  // What the screen opened with; later changes of `restore` do not reset it.
+  const [opened] = useState(() => restore);
+  const [view, setView] = useState<ViewFilter>(opened?.view ?? (isGroupAdmin ? "all" : "mine"));
+  const [leaderFilter, setLeaderFilter] = useState<LeaderFilter>(opened?.leaderFilter ?? "");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(opened?.statusFilter ?? "");
+  const [search, setSearch] = useState(opened?.search ?? "");
+  const [query, setQuery] = useState(opened?.query ?? "");
 
   const [groups, setGroups] = useState<GroupSummaryDto[]>([]);
   const [requests, setRequests] = useState<GroupRequestDto[]>([]);
   const [summary, setSummary] = useState<GroupSummaryCountsResponse | null>(null);
   const pager = useCursorPager();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(opened?.selectedId ?? null);
   const [detail, setDetail] = useState<GroupDetailResponse | null>(null);
 
   // Inline leader / member editing state inside the inspector
@@ -189,9 +206,15 @@ export function GroupsPanel({
     [api, view, leaderFilter, statusFilter, query, lang, onError, pager.cursorUpTo, pager.loaded, g.loadFailed, g.requestsLoadFailed]
   );
 
+  // The first load goes to the page the screen was left on; new filters start at the first.
+  const firstLoad = useRef(loadList);
   useEffect(() => {
-    void loadList();
+    void loadList(loadList === firstLoad.current ? (opened?.page ?? 0) : 0);
   }, [loadList]);
+
+  useEffect(() => {
+    onView?.({ view, leaderFilter, statusFilter, search, query, page: pager.page, selectedId });
+  }, [view, leaderFilter, statusFilter, search, query, pager.page, selectedId]);
 
   const loadDetail = useCallback(
     async (groupId: string, groupName?: string) => {
@@ -220,6 +243,10 @@ export function GroupsPanel({
       void loadDetail(initialGroupId);
     }
   }, [initialGroupId, loadDetail]);
+
+  useEffect(() => {
+    if (opened?.selectedId) void loadDetail(opened.selectedId);
+  }, []);
 
   function selectGroup(group: GroupSummaryDto) {
     setSelectedId(group.id);

@@ -52,6 +52,7 @@ import {
 } from "./lib/preferences";
 import { localDayBoundary, periodRange, type Period } from "./lib/datetime";
 import { useIdleSignOut } from "./lib/idle-sign-out";
+import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
@@ -79,8 +80,8 @@ import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
 import { GroupRequestDetail } from "./components/GroupRequestDetail";
-import { GroupsPanel } from "./components/GroupsPanel";
-import { HistoryPanel } from "./components/HistoryPanel";
+import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
+import { HistoryPanel, type HistoryPanelView } from "./components/HistoryPanel";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./components/ResizableSplit";
 import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/SummaryHeaderStrip";
 import { ResizeHandle } from "./components/ResizeHandle";
@@ -98,7 +99,7 @@ import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
 import { InspectorPane } from "./components/InspectorPane";
 import { SkillReviewPanel } from "./components/SkillReviewPanel";
-import { SkillsPanel } from "./components/SkillsPanel";
+import { SkillsPanel, type SkillsPanelView } from "./components/SkillsPanel";
 import { TempPasswordDialog } from "./components/TempPasswordDialog";
 import { UserDeletionDetail, UserDeletionList } from "./components/UserDeletionList";
 import { Timestamp } from "./components/Timestamp";
@@ -117,6 +118,30 @@ type NavTab =
   | "settings"
   | "audit";
 type NavGroupKey = "inbox" | "content" | "operations";
+
+/** What a browser history entry names: the screen, and where the settings close to. */
+interface ScreenState {
+  tab: NavTab;
+  section: SettingsSection;
+  returnTab: NavTab;
+}
+
+/** The user list as it was left, to come back to with back and forward. */
+interface UsersView {
+  statusFilter: string;
+  skillAccessFilter: "" | "allowed" | "blocked";
+  userSearch: string;
+  userQuery: string;
+  page: number;
+  selected: { id: string; loginId: string } | null;
+}
+
+/** Each panel's own view, as it last reported it. */
+interface PanelViews {
+  history?: HistoryPanelView;
+  groups?: GroupsPanelView;
+  skills?: SkillsPanelView;
+}
 
 const ALL_TIME: Period = { kind: "all" };
 /** Audit logs pile up, so the screen opens on the last 30 days, like the decision history. */
@@ -479,6 +504,78 @@ function Console({
   >(null);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  // Browser back and forward (issue #113).
+  const panelViews = useRef<PanelViews>({});
+  /** The view the last back or forward brought, for the screen it landed on. */
+  const [returned, setReturned] = useState<{ tab: NavTab; view: unknown } | null>(null);
+  /** Bumped by back and forward, so the panel on screen starts again from the returned view. */
+  const [visit, setVisit] = useState(0);
+  /** The user list page to open on the next load of that screen. */
+  const userReturnPage = useRef(0);
+  const returnedView = <V,>(of: NavTab) =>
+    returned?.tab === of ? (returned.view as V | undefined) : undefined;
+
+  const pushScreen = useScreenHistory<ScreenState>({
+    active: admin !== null,
+    screen: { tab, section: activeSettings, returnTab },
+    capture: () => {
+      if (tab !== "users") return panelViews.current[tab as keyof PanelViews];
+      const view: UsersView = {
+        statusFilter,
+        skillAccessFilter,
+        userSearch,
+        userQuery,
+        page: usersPager.page,
+        selected: selectedUser && { id: selectedUser.id, loginId: selectedUser.loginId },
+      };
+      return view;
+    },
+    onReturn: (screen, view) => {
+      // A dialog belongs to the screen that opened it; one still sending stays to report.
+      if (!submitting) {
+        setModalAction(null);
+        setBulkDeletionConfirm(false);
+      }
+      setLinkedSkillId(undefined);
+      setLinkedGroupId(undefined);
+      setScrolledSettings(null);
+      setSettingsSection(screen.section);
+      setReturnTab(screen.returnTab);
+      setTab(screen.tab);
+      setReturned({ tab: screen.tab, view });
+      setVisit((n) => n + 1);
+      if (screen.tab !== "users" || !view) return;
+      const users = view as UsersView;
+      // Only arriving from another screen reloads the list, which then takes the page.
+      if (tab !== "users") {
+        userReturnPage.current = users.page;
+        usersPager.restart();
+      }
+      setStatusFilter(users.statusFilter);
+      setSkillAccessFilter(users.skillAccessFilter);
+      setUserSearch(users.userSearch);
+      setUserQuery(users.userQuery);
+      setSelectedUser(null);
+      if (users.selected) {
+        openUserDetail(
+          users.selected.id,
+          t.common.detailLoadFailed(users.selected.loginId),
+          setSelectedUser
+        );
+      }
+    },
+  });
+
+  /** Moves to another screen, leaving the one on display one step back in the browser history. */
+  function navigate(next: NavTab, section: SettingsSection = activeSettings, back = returnTab) {
+    if (next === tab && (next !== "settings" || section === activeSettings)) return;
+    pushScreen({ tab: next, section, returnTab: back });
+    setReturned(null);
+    setSettingsSection(section);
+    setReturnTab(back);
+    setTab(next);
+  }
+
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     writeStoredTheme(theme);
@@ -817,7 +914,11 @@ function Console({
     if (!admin) return;
     try {
       if (tab === "pending") await loadPending();
-      if (tab === "users") await loadUsers();
+      if (tab === "users") {
+        const page = userReturnPage.current;
+        userReturnPage.current = 0;
+        await loadUsers(page);
+      }
       if (tab === "audit") await loadAudits();
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
@@ -1314,10 +1415,8 @@ function Console({
 
 
   function openSettings(section?: SettingsSection) {
-    if (section) setSettingsSection(section);
-    if (tab !== "settings") setReturnTab(tab);
     setScrolledSettings(null);
-    setTab("settings");
+    navigate("settings", section, tab === "settings" ? returnTab : tab);
   }
 
   async function signOut() {
@@ -1332,7 +1431,7 @@ function Console({
 
   // The rail's way back and the sheet's X both return to the screen the settings were opened from.
   function closeSettings() {
-    setTab(returnTab);
+    navigate(returnTab);
   }
 
   const shellStyle = {
@@ -1390,7 +1489,7 @@ function Console({
             active={activeSettings}
             collapsed={railIcons}
             lang={language}
-            onSelect={setSettingsSection}
+            onSelect={(section) => navigate("settings", section)}
             onBack={closeSettings}
           />
         ) : !railOpen ? (
@@ -1474,7 +1573,7 @@ function Console({
                         onClick={() => {
                           setLinkedSkillId(undefined);
                           setLinkedGroupId(undefined);
-                          setTab(id);
+                          navigate(id);
                         }}
                         title={description}
                         aria-label={waiting > 0 ? description : undefined}
@@ -2247,6 +2346,9 @@ function Console({
 
           {tab === "history" && (
             <HistoryPanel
+              key={visit}
+              restore={returnedView<HistoryPanelView>("history")}
+              onView={(view) => (panelViews.current.history = view)}
               api={api}
               lang={language}
               targets={historyTargets}
@@ -2254,13 +2356,13 @@ function Console({
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
                       setLinkedSkillId(skillId);
-                      setTab("skills");
+                      navigate("skills");
                     }
                   : undefined
               }
               onOpenGroup={(groupId) => {
                 setLinkedGroupId(groupId);
-                setTab("groups");
+                navigate("groups");
               }}
               onError={setFailure}
               deletableBy={isSystemAdmin ? admin.id : undefined}
@@ -2268,7 +2370,7 @@ function Console({
                 canManageUsers
                   ? (userId) => {
                       setSelectedUser(null);
-                      setTab("users");
+                      navigate("users");
                       openUserDetail(
                         userId,
                         t.common.screenLoadFailed(t.rail.tabs.users),
@@ -2769,6 +2871,9 @@ function Console({
 
           {tab === "groups" && (
             <GroupsPanel
+              key={visit}
+              restore={returnedView<GroupsPanelView>("groups")}
+              onView={(view) => (panelViews.current.groups = view)}
               api={api}
               lang={language}
               isGroupAdmin={canManageUsers}
@@ -2780,7 +2885,7 @@ function Console({
                 canManageUsers
                   ? (userId) => {
                       setSelectedUser(null);
-                      setTab("users");
+                      navigate("users");
                       openUserDetail(
                         userId,
                         t.common.screenLoadFailed(t.rail.tabs.users),
@@ -2793,7 +2898,7 @@ function Console({
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
                       setLinkedSkillId(skillId);
-                      setTab("skills");
+                      navigate("skills");
                     }
                   : undefined
               }
@@ -2812,6 +2917,9 @@ function Console({
 
           {tab === "skills" && (
             <SkillsPanel
+              key={visit}
+              restore={returnedView<SkillsPanelView>("skills")}
+              onView={(view) => (panelViews.current.skills = view)}
               api={api}
               lang={language}
               initialSkillId={linkedSkillId}
@@ -2918,7 +3026,7 @@ function Console({
                       api={api}
                       lang={language}
                       onError={setFailure}
-                      onOpenIntegrations={() => setSettingsSection("integrations")}
+                      onOpenIntegrations={() => navigate("settings", "integrations")}
                     />
                   )}
 

@@ -38,6 +38,8 @@ export interface SkillsPanelProps {
   lang?: ConsoleLanguage;
   /** A skill to show on arrival, for links from other screens. */
   initialSkillId?: string;
+  restore?: SkillsPanelView;
+  onView?: (view: SkillsPanelView) => void;
   /** True for `SYSTEM_ADMIN` / `SKILL_ADMIN`; false for group leaders (scope-only view). */
   canManageAll?: boolean;
   /** Groups led by the signed-in user, for leader-scoped deployment toggles. */
@@ -121,21 +123,33 @@ function failedTitle(action: SkillAction, t: ConsoleMessages): string {
   }
 }
 
+/** The skill screen as it was left, to come back to with back and forward. */
+export interface SkillsPanelView {
+  search: string;
+  filters: { q: string; status: string };
+  page: number;
+  selectedId: string | null;
+}
+
 export function SkillsPanel({
   api,
   lang = "ko",
   initialSkillId,
+  restore,
+  onView,
   canManageAll = true,
   leaderGroups = [],
   onError,
 }: SkillsPanelProps) {
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({ q: "", status: "ACTIVE" });
+  // What the screen opened with; later changes of `restore` do not reset it.
+  const [opened] = useState(() => restore);
+  const [search, setSearch] = useState(opened?.search ?? "");
+  const [filters, setFilters] = useState(opened?.filters ?? { q: "", status: "ACTIVE" });
   const [skills, setSkills] = useState<AdminSkillSummaryDto[]>([]);
   const pager = useCursorPager();
   const [counts, setCounts] = useState<AdminSkillCountsResponse | null>(null);
   // The chosen skill opens the detail at once; its content follows when it arrives.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(opened?.selectedId ?? null);
   const [detail, setDetail] = useState<AdminSkillDetailResponse | null>(null);
   const [file, setFile] = useState<{ versionId: string; data: AdminSkillFileContentResponse } | null>(
     null
@@ -183,9 +197,19 @@ export function SkillsPanel({
     [api, filters, lang, onError, pager.cursorUpTo, pager.loaded, t.skills.listLoadFailed]
   );
 
+  // The first load goes to the page the screen was left on; new filters start at the first.
+  const firstLoad = useRef(loadList);
   useEffect(() => {
-    void loadList();
+    void loadList(loadList === firstLoad.current ? (opened?.page ?? 0) : 0);
   }, [loadList]);
+
+  useEffect(() => {
+    if (opened?.selectedId) void loadDetail(opened.selectedId);
+  }, []);
+
+  useEffect(() => {
+    onView?.({ search, filters, page: pager.page, selectedId });
+  }, [search, filters, pager.page, selectedId]);
 
   useEffect(() => {
     if (initialSkillId) {

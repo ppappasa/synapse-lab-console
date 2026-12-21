@@ -78,12 +78,18 @@ export function useCursorPager() {
     return res.items.length > 0 || at === 0;
   }, []);
 
+  /** Forgets the cursors reached, for a jump to a page under filters they were not reached by. */
+  const restart = useCallback(() => {
+    marks.current = [{ cursor: undefined, offset: 0 }];
+  }, []);
+
   const offset = marks.current[view.page]?.offset ?? 0;
   return {
     page: view.page,
     cursorFor,
     cursorUpTo,
     loaded,
+    restart,
     total: view.total,
     pageCount: Math.ceil(view.total / PAGE_SIZE),
     from: view.count ? offset + 1 : 0,
