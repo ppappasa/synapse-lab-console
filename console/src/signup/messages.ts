@@ -258,7 +258,12 @@ export type { Messages as SignupMessages };
 export interface RecoveryMessages {
   language: string;
   title: Record<"password" | "loginId", string>;
+  /** Under the title when only an administrator can help. */
   subtitle: string;
+  /** Under the title when the page offers a way the person can finish alone. */
+  subtitleSelf: string;
+  /** Heads the administrator note shown while such a way has no request button of its own. */
+  alsoHeading: string;
   heading: string;
   body: Record<"password" | "loginId", string>;
   toLogin: string;
@@ -315,7 +320,6 @@ export interface RecoveryMessages {
     doneHeading: Record<"password" | "loginId", string>;
     doneBody: Record<"password" | "loginId", string>;
     once: string;
-    adminAlso: string;
     required: string;
     errors: Record<string, string>;
     fallbackError: string;
@@ -327,6 +331,8 @@ const recoveryKo: RecoveryMessages = {
   language: "언어",
   title: { password: "Synapse Lab 비밀번호 찾기", loginId: "Synapse Lab 아이디 찾기" },
   subtitle: "관리자가 본인을 확인한 뒤 알려 드립니다.",
+  subtitleSelf: "본인을 확인한 뒤 진행합니다.",
+  alsoHeading: "관리자에게 요청할 수도 있습니다",
   heading: "지금은 관리자에게 요청해 주세요",
   body: {
     password:
@@ -420,7 +426,6 @@ const recoveryKo: RecoveryMessages = {
       loginId: "이 아이디로 로그인하세요.",
     },
     once: "이 화면을 닫거나 새로 고치면 다시 볼 수 없습니다.",
-    adminAlso: "클라이언트를 쓸 수 없다면 아래처럼 관리자에게 요청할 수 있습니다.",
     required: "모두 입력해 주세요.",
     errors: {
       validation_error: "입력을 확인해 주세요.",
@@ -436,6 +441,8 @@ const recoveryEn: RecoveryMessages = {
   language: "Language",
   title: { password: "Synapse Lab password help", loginId: "Synapse Lab ID help" },
   subtitle: "An administrator checks who you are and tells you.",
+  subtitleSelf: "We check who you are first.",
+  alsoHeading: "You can also ask an administrator",
   heading: "For now, ask an administrator",
   body: {
     password:
@@ -530,7 +537,6 @@ const recoveryEn: RecoveryMessages = {
       loginId: "Sign in with this ID.",
     },
     once: "You cannot see this again once you close or reload this page.",
-    adminAlso: "If you cannot use the client, you can ask an administrator as follows.",
     required: "Fill in every box.",
     errors: {
       validation_error: "Check what you typed.",

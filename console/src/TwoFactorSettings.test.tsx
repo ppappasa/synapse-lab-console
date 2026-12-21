@@ -171,8 +171,12 @@ describe("설정 > 인증", () => {
     expect(screen.getByTestId("method-fallback-note").textContent).toContain("이메일 코드");
     expect(within(row("app")).getByText("사용 중")).toBeTruthy();
     expect(within(row("email")).getByText("선택됨")).toBeTruthy();
-    // The app can be chosen outright.
-    expect(within(row("app")).getByRole("button", { name: "앱 숫자 매칭(으)로 변경" })).toBeTruthy();
+    // The app already applies, so its button keeps it rather than changes to it.
+    expect(within(row("app")).getByRole("button", { name: "앱 숫자 매칭(으)로 고정" })).toBeTruthy();
+    expect(within(row("app")).queryByRole("button", { name: /변경/ })).toBeNull();
+    // Email is chosen already: the line says how it comes back, not how to choose it.
+    expect(within(row("email")).getByText(/다시 적용됩니다/)).toBeTruthy();
+    expect(within(row("email")).queryByText(/고를 수 있습니다/)).toBeNull();
 
     fireEvent.click(within(row("email")).getByRole("button", { name: "연동 설정 열기" }));
     expect(await screen.findByRole("heading", { name: "연동" })).toBeTruthy();

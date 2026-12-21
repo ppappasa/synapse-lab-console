@@ -202,8 +202,13 @@ export function TwoFactorSettings({
                 : method === "email"
                   ? item.available
                     ? s.methodEmailReady(verified, eligible)
-                    : s.methodEmailMissing
+                    : method === chosen
+                      ? s.methodEmailBroken
+                      : s.methodEmailMissing
                   : s.methodSmsMissing;
+            // While the chosen method cannot work, choosing the one that applies keeps it for good.
+            const keeps = method === applied && chosen !== applied;
+            const name = s.methodNames[method];
             return (
               <li
                 key={method}
@@ -247,11 +252,11 @@ export function TwoFactorSettings({
                     <button
                       type="button"
                       disabled={saving || !item.available}
-                      aria-label={s.methodUseAria(s.methodNames[method])}
+                      aria-label={keeps ? s.methodKeepAria(name) : s.methodUseAria(name)}
                       onClick={() => ask({ target: "method", method })}
                       className={BUTTON}
                     >
-                      {s.methodUse}
+                      {keeps ? s.methodKeep : s.methodUse}
                     </button>
                   ))}
               </li>

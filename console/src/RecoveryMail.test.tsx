@@ -45,6 +45,10 @@ describe("Recovery by mail on the open pages (ADR-0055)", () => {
     render(<RecoveryPage kind="password" language="ko" client={withMail.api} />);
     expect(await screen.findByRole("button", { name: "메일로 코드 받기" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "관리자에게 요청" })).toBeTruthy();
+    // With a way of one's own the page does not read as if only an administrator could help.
+    expect(screen.getByText("본인을 확인한 뒤 진행합니다.")).toBeTruthy();
+    expect(screen.queryByText("지금은 관리자에게 요청해 주세요")).toBeNull();
+    expect(screen.queryByText("관리자가 본인을 확인한 뒤 알려 드립니다.")).toBeNull();
     // No box for an address: the code goes to the one on file.
     expect(screen.queryByLabelText(/이메일|메일 주소/)).toBeNull();
   });

@@ -338,10 +338,18 @@ export function RecoveryPage({
       ? Math.max(0, Math.ceil((Date.parse(step.challenge.expiresAt) - now) / 1000))
       : 0;
 
+  // A way the person can finish alone, beside the administrator.
+  const offersSelf = offersApp || offersEmail;
+  // Alone, the administrator note is the page's answer. Beside another way it is shown only where
+  // that way has no request button: while the number waits and after it expired (ADR-0049).
+  const showsAdminNote = offersSelf
+    ? step.name === "waiting" || step.name === "expired"
+    : !["done", "sent", "mailSent", "mailChanged"].includes(step.name);
+
   return (
     <PageShell
       title={t.title[kind]}
-      subtitle={t.subtitle}
+      subtitle={offersSelf ? t.subtitleSelf : t.subtitle}
       language={language}
       languageLabel={t.language}
       onLanguage={chooseLanguage}
@@ -559,15 +567,13 @@ export function RecoveryPage({
         </section>
       )}
 
-      {step.name !== "done" &&
-        step.name !== "sent" &&
-        step.name !== "mailSent" &&
-        step.name !== "mailChanged" && (
+      {showsAdminNote && (
         <div role="status" className="flex items-start gap-3">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <div>
-            <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.heading}</h2>
-            {offersApp && <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">{t.app.adminAlso}</p>}
+            <h2 className="text-[14px] font-bold text-[var(--text-primary)]">
+              {offersSelf ? t.alsoHeading : t.heading}
+            </h2>
             <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">{t.body[kind]}</p>
           </div>
         </div>

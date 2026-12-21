@@ -1231,11 +1231,14 @@ export interface ConsoleMessages {
     methodChosen: string;
     methodUse: string;
     methodUseAria: (name: string) => string;
+    methodKeep: string;
+    methodKeepAria: (name: string) => string;
     methodSoon: string;
     methodOpenIntegrations: string;
     methodDevices: (devices: number) => string;
     methodEmailReady: (verified: number, eligible: number) => string;
     methodEmailMissing: string;
+    methodEmailBroken: string;
     methodSmsMissing: string;
     methodFallbackNote: (chosen: string, applied: string) => string;
     methodModalTitle: (name: string) => string;
@@ -2558,12 +2561,15 @@ const KO_MESSAGES: ConsoleMessages = {
     methodChosen: "선택됨",
     methodUse: "이 방법으로 변경",
     methodUseAria: (name) => `${name}(으)로 변경`,
+    methodKeep: "이 방법으로 고정",
+    methodKeepAria: (name) => `${name}(으)로 고정`,
     methodSoon: "준비 중",
     methodOpenIntegrations: "연동 설정 열기",
     methodDevices: (devices) => `등록 기기 ${devices}대`,
     methodEmailReady: (verified, eligible) =>
       `메일 서버 연결됨 · 이메일 인증 ${verified}/${eligible}명`,
     methodEmailMissing: "메일 서버를 연결하고 시험 발송에 성공해야 고를 수 있습니다.",
+    methodEmailBroken: "메일 서버 연결을 확인하고 시험 발송에 성공하면 다시 적용됩니다.",
     methodSmsMissing: "SMS 연동이 필요합니다. SMS 연동은 아직 제공하지 않습니다.",
     methodFallbackNote: (chosen, applied) =>
       `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요.`,
@@ -4028,12 +4034,15 @@ const EN_MESSAGES: ConsoleMessages = {
     methodChosen: "Chosen",
     methodUse: "Use this method",
     methodUseAria: (name) => `Change to ${name}`,
+    methodKeep: "Keep this method",
+    methodKeepAria: (name) => `Keep ${name}`,
     methodSoon: "Not yet",
     methodOpenIntegrations: "Open integration settings",
     methodDevices: (devices) => `Registered devices: ${devices}`,
     methodEmailReady: (verified, eligible) =>
       `Mail server connected · ${verified} of ${eligible} accounts have a proven address`,
     methodEmailMissing: "Connect a mail server and pass its test send to choose this.",
+    methodEmailBroken: "Check the mail connection and pass its test send; this then applies again.",
     methodSmsMissing: "Needs an SMS integration, which is not offered yet.",
     methodFallbackNote: (chosen, applied) =>
       `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test.`,
