@@ -140,7 +140,7 @@ describe("설정 > 인증", () => {
     const why = (name: string) =>
       document.getElementById(segment(name).getAttribute("aria-describedby")!)!.textContent;
     expect(why("이메일 코드")).toContain("시험 발송에 성공해야");
-    expect(why("문자 코드")).toContain("SMS 연동이 필요합니다");
+    expect(why("문자 코드")).toContain("문자 코드로 확인하는 기능은 아직 제공하지 않습니다");
     // Pressing the chosen one asks for nothing.
     fireEvent.click(segment("앱 숫자 매칭"));
     expect(screen.queryByRole("dialog")).toBeNull();

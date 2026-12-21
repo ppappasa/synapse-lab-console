@@ -68,6 +68,10 @@ export type AdminTwoFactorSettingsDto = components["schemas"]["AdminTwoFactorSet
 export type AdminMailSettingsDto = components["schemas"]["AdminMailSettingsDto"];
 export type AdminMailSettingsUpdateRequest = components["schemas"]["AdminMailSettingsUpdateRequest"];
 export type AdminMailTestResponse = components["schemas"]["AdminMailTestResponse"];
+export type AdminSmsSettingsDto = components["schemas"]["AdminSmsSettingsDto"];
+export type AdminSmsSettingsUpdateRequest =
+  components["schemas"]["AdminSmsSettingsUpdateRequest"];
+export type AdminSmsTestResponse = components["schemas"]["AdminSmsTestResponse"];
 export type AccountEmailVerificationDto = components["schemas"]["AccountEmailVerificationDto"];
 export type EmailVerificationRequestResponse =
   components["schemas"]["EmailVerificationRequestResponse"];
@@ -613,6 +617,31 @@ export class AdminApiClient {
   /** Sends one test message through the saved connection to `to`. */
   async testMailSettings(version: number, to: string): Promise<AdminMailTestResponse> {
     return this.request<AdminMailTestResponse>("POST", "/admin/api/settings/mail/test", {
+      version,
+      to,
+    });
+  }
+
+  /** The SMS gateway; no secret value is ever part of the answer (ADR-0056). */
+  async getSmsSettings(): Promise<AdminSmsSettingsDto> {
+    return this.request<AdminSmsSettingsDto>("GET", "/admin/api/settings/sms");
+  }
+
+  /** Saves the SMS gateway; needs a recent re-authentication and a reason. */
+  async saveSmsSettings(body: AdminSmsSettingsUpdateRequest): Promise<AdminSmsSettingsDto> {
+    return this.request<AdminSmsSettingsDto>("PUT", "/admin/api/settings/sms", body);
+  }
+
+  async deleteSmsSettings(version: number, reason: string): Promise<AdminSmsSettingsDto> {
+    return this.request<AdminSmsSettingsDto>("DELETE", "/admin/api/settings/sms", {
+      version,
+      reason,
+    });
+  }
+
+  /** Sends one real test message through the saved gateway. */
+  async testSmsSettings(version: number, to: string): Promise<AdminSmsTestResponse> {
+    return this.request<AdminSmsTestResponse>("POST", "/admin/api/settings/sms/test", {
       version,
       to,
     });

@@ -3925,6 +3925,238 @@
         }
       }
     },
+    "/admin/api/settings/sms": {
+      "get": {
+        "tags": [
+          "admin-system"
+        ],
+        "summary": "Reads the SMS gateway. No secret value is part of the answer.",
+        "operationId": "admin_sms_settings_get",
+        "responses": {
+          "200": {
+            "description": "The saved gateway, or an empty one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSmsSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires SystemAdmin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin-system"
+        ],
+        "summary": "Saves the SMS gateway. Needs a recent re-authentication and a reason. The saved test result is",
+        "description": "cleared, so the gateway counts as available only after a new test send. A saved secret is kept\nonly while the scheme, host and port stay the same.",
+        "operationId": "admin_sms_settings_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsSettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSmsSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires SystemAdmin and recent reauth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin-system"
+        ],
+        "summary": "Removes the SMS gateway, including the sealed secrets.",
+        "operationId": "admin_sms_settings_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsSettingsDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSmsSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Reason missing or too long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires SystemAdmin and recent reauth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing is saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api/settings/sms/test": {
+      "post": {
+        "tags": [
+          "admin-system"
+        ],
+        "summary": "Sends one real test message through the saved gateway. A pass marks the settings as tested. The",
+        "description": "number is not stored or logged; the audit record holds only the result.",
+        "operationId": "admin_sms_settings_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSmsTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The test ran; `ok` says whether it passed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSmsTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a phone number, or one the gateway's number format cannot write (`unsupported_number`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires SystemAdmin and recent reauth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not set up, or the version changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A test was sent a moment ago",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/api/settings/two-factor": {
       "get": {
         "tags": [
@@ -13136,6 +13368,236 @@
           }
         }
       },
+      "AdminSmsSettingsDeleteRequest": {
+        "type": "object",
+        "description": "Removes the SMS gateway (`DELETE /admin/api/settings/sms`).",
+        "required": [
+          "version",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "1 to 500 characters."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminSmsSettingsDto": {
+        "type": "object",
+        "description": "The SMS gateway as the settings screen sees it. Secret values are never returned:\n`secretNames` says only which are saved (ADR-0056).",
+        "required": [
+          "version",
+          "configured",
+          "available",
+          "headers",
+          "formFields",
+          "secretNames",
+          "successValues"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Saved and its last test send passed."
+          },
+          "bodyFormat": {
+            "type": "string",
+            "description": "`JSON` or `FORM`.",
+            "nullable": true
+          },
+          "caPem": {
+            "type": "string",
+            "description": "The private CA certificates (PEM, public data), when one is saved.",
+            "nullable": true
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether a gateway is saved."
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "Home country code without `+`.",
+            "nullable": true
+          },
+          "formFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsNameValue"
+            },
+            "description": "The body template when `bodyFormat` is `FORM`."
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsNameValue"
+            }
+          },
+          "jsonBody": {
+            "type": "string",
+            "description": "The body template when `bodyFormat` is `JSON`.",
+            "nullable": true
+          },
+          "numberFormat": {
+            "type": "string",
+            "description": "`NATIONAL`, `INTERNATIONAL` or `INTERNATIONAL_NO_PLUS`.",
+            "nullable": true
+          },
+          "secretNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "successPointer": {
+            "type": "string",
+            "description": "JSON pointer into the gateway's answer that has to hold one of `successValues`.",
+            "nullable": true
+          },
+          "successValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "testedAt": {
+            "type": "string",
+            "description": "When the settings as they are now last passed a test send.",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optimistic lock; `0` while nothing has ever been saved. Counts on across a delete."
+          }
+        }
+      },
+      "AdminSmsSettingsUpdateRequest": {
+        "type": "object",
+        "description": "Saves the SMS gateway (`PUT /admin/api/settings/sms`). Every field replaces the saved one; only\nthe value of a secret may be left out to keep it.",
+        "required": [
+          "version",
+          "url",
+          "bodyFormat",
+          "countryCode",
+          "numberFormat",
+          "reason"
+        ],
+        "properties": {
+          "bodyFormat": {
+            "type": "string",
+            "description": "`JSON` or `FORM`."
+          },
+          "caPem": {
+            "type": "string",
+            "description": "PEM text of a private CA that signed the gateway's certificate; absent or empty for none.",
+            "nullable": true
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "formFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsNameValue"
+            },
+            "description": "Required for `FORM`."
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsNameValue"
+            }
+          },
+          "jsonBody": {
+            "type": "string",
+            "description": "A JSON object. Required for `JSON`.",
+            "nullable": true
+          },
+          "numberFormat": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "1 to 500 characters."
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsSecretInput"
+            },
+            "description": "Every secret to keep or set; a saved name left out is removed. `http` takes none."
+          },
+          "successPointer": {
+            "type": "string",
+            "nullable": true
+          },
+          "successValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "`https` or `http`; no user info and no placeholder."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminSmsTestRequest": {
+        "type": "object",
+        "description": "Sends one real test message through the saved gateway.",
+        "required": [
+          "version",
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "The phone number the test goes to. Never stored or logged."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The saved version being tested; a newer save is `409 version_conflict`."
+          }
+        }
+      },
+      "AdminSmsTestResponse": {
+        "type": "object",
+        "description": "The result of a test send. A failed send is `ok: false` with one fixed code, never the\ngateway's own answer.",
+        "required": [
+          "ok",
+          "settings"
+        ],
+        "properties": {
+          "failure": {
+            "type": "string",
+            "description": "`connect_failed`, `timeout`, `tls_failed`, `auth_failed`, `rejected` or `send_failed`.",
+            "nullable": true
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AdminSmsSettingsDto"
+          }
+        }
+      },
       "AdminStateTransitionRequest": {
         "type": "object",
         "required": [
@@ -17595,6 +18057,39 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "SmsNameValue": {
+        "type": "object",
+        "description": "A name and a value of the SMS request: a header or a form field. Values hold placeholders\n(`{to}`, `{text}`, `{messageId}`, `{secret.NAME}`), never a secret itself (ADR-0056).",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "SmsSecretInput": {
+        "type": "object",
+        "description": "A named secret of the SMS gateway as typed. Write-only: no answer carries a value.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "description": "Absent keeps the saved value of this name. Required for a new name, and for every name when\nthe scheme, host or port of the address changes.",
+            "nullable": true
           }
         }
       },

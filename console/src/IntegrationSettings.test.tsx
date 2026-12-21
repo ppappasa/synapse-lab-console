@@ -103,6 +103,17 @@ function fakeServer(initial: Partial<Mail> = {}, testFails?: string) {
         }
         return json({ outbox: NO_MAIL_SENT, ...mail });
       }
+      if (url === "/admin/api/settings/sms") {
+        return json({
+          version: 0,
+          configured: false,
+          available: false,
+          headers: [],
+          formFields: [],
+          secretNames: [],
+          successValues: [],
+        });
+      }
       if (url === "/admin/api/settings/mail/test") {
         if (testFails)
           return json({ ok: false, failure: testFails, settings: { outbox: NO_MAIL_SENT, ...mail } });
@@ -183,10 +194,10 @@ describe("설정 > 연동", () => {
     expect(within(page).getByTestId("mail-status").textContent).toBe(
       "등록되지 않음",
     );
+    const mail = within(page).getByRole("region", { name: "메일(SMTP)" });
     expect(
-      within(page).getByText(/등록하지 않아도 모든 기능은 그대로 동작/),
+      within(mail).getByText(/등록하지 않아도 모든 기능은 그대로 동작/),
     ).toBeTruthy();
-    expect(within(page).getByText(/문자 연동은 메일 다음에 추가/)).toBeTruthy();
     expect(
       within(page).getByRole("button", { name: "메일 서버 등록" }),
     ).toBeTruthy();

@@ -20,6 +20,7 @@ pub mod skill_contribution;
 pub mod skill_deletion;
 pub mod skill_files;
 pub mod skills;
+pub mod sms_settings;
 pub mod two_factor;
 pub mod user_auth;
 pub mod user_deletion;

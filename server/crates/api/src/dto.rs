@@ -3472,6 +3472,135 @@ pub struct AdminMailTestResponse {
     pub settings: AdminMailSettingsDto,
 }
 
+/// A name and a value of the SMS request: a header or a form field. Values hold placeholders
+/// (`{to}`, `{text}`, `{messageId}`, `{secret.NAME}`), never a secret itself (ADR-0056).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SmsNameValue {
+    pub name: String,
+    pub value: String,
+}
+
+/// A named secret of the SMS gateway as typed. Write-only: no answer carries a value.
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SmsSecretInput {
+    pub name: String,
+    /// Absent keeps the saved value of this name. Required for a new name, and for every name when
+    /// the scheme, host or port of the address changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+
+/// The SMS gateway as the settings screen sees it. Secret values are never returned:
+/// `secretNames` says only which are saved (ADR-0056).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSmsSettingsDto {
+    /// Optimistic lock; `0` while nothing has ever been saved. Counts on across a delete.
+    pub version: i64,
+    /// Whether a gateway is saved.
+    pub configured: bool,
+    /// Saved and its last test send passed.
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    pub headers: Vec<SmsNameValue>,
+    /// `JSON` or `FORM`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_format: Option<String>,
+    /// The body template when `bodyFormat` is `JSON`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub json_body: Option<String>,
+    /// The body template when `bodyFormat` is `FORM`.
+    pub form_fields: Vec<SmsNameValue>,
+    pub secret_names: Vec<String>,
+    /// JSON pointer into the gateway's answer that has to hold one of `successValues`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success_pointer: Option<String>,
+    pub success_values: Vec<String>,
+    /// Home country code without `+`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country_code: Option<String>,
+    /// `NATIONAL`, `INTERNATIONAL` or `INTERNATIONAL_NO_PLUS`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_format: Option<String>,
+    /// The private CA certificates (PEM, public data), when one is saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_pem: Option<String>,
+    /// When the settings as they are now last passed a test send.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tested_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+}
+
+/// Saves the SMS gateway (`PUT /admin/api/settings/sms`). Every field replaces the saved one; only
+/// the value of a secret may be left out to keep it.
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSmsSettingsUpdateRequest {
+    pub version: i64,
+    /// `https` or `http`; no user info and no placeholder.
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<SmsNameValue>,
+    /// `JSON` or `FORM`.
+    pub body_format: String,
+    /// A JSON object. Required for `JSON`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub json_body: Option<String>,
+    /// Required for `FORM`.
+    #[serde(default)]
+    pub form_fields: Vec<SmsNameValue>,
+    /// Every secret to keep or set; a saved name left out is removed. `http` takes none.
+    #[serde(default)]
+    pub secrets: Vec<SmsSecretInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success_pointer: Option<String>,
+    #[serde(default)]
+    pub success_values: Vec<String>,
+    pub country_code: String,
+    pub number_format: String,
+    /// PEM text of a private CA that signed the gateway's certificate; absent or empty for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_pem: Option<String>,
+    /// 1 to 500 characters.
+    pub reason: String,
+}
+
+/// Removes the SMS gateway (`DELETE /admin/api/settings/sms`).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSmsSettingsDeleteRequest {
+    pub version: i64,
+    /// 1 to 500 characters.
+    pub reason: String,
+}
+
+/// Sends one real test message through the saved gateway.
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSmsTestRequest {
+    /// The saved version being tested; a newer save is `409 version_conflict`.
+    pub version: i64,
+    /// The phone number the test goes to. Never stored or logged.
+    pub to: String,
+}
+
+/// The result of a test send. A failed send is `ok: false` with one fixed code, never the
+/// gateway's own answer.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSmsTestResponse {
+    pub ok: bool,
+    /// `connect_failed`, `timeout`, `tls_failed`, `auth_failed`, `rejected` or `send_failed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    /// The new settings state after the test (passed tests set `testedAt`).
+    pub settings: AdminSmsSettingsDto,
+}
+
 /// Asks to recover a forgotten password with the number-matching second factor.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]

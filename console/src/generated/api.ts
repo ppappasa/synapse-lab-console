@@ -887,6 +887,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/settings/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads the SMS gateway. No secret value is part of the answer. */
+        get: operations["admin_sms_settings_get"];
+        /**
+         * Saves the SMS gateway. Needs a recent re-authentication and a reason. The saved test result is
+         * @description cleared, so the gateway counts as available only after a new test send. A saved secret is kept
+         *     only while the scheme, host and port stay the same.
+         */
+        put: operations["admin_sms_settings_update"];
+        post?: never;
+        /** Removes the SMS gateway, including the sealed secrets. */
+        delete: operations["admin_sms_settings_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/settings/sms/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends one real test message through the saved gateway. A pass marks the settings as tested. The
+         * @description number is not stored or logged; the audit record holds only the result.
+         */
+        post: operations["admin_sms_settings_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/settings/two-factor": {
         parameters: {
             query?: never;
@@ -3612,6 +3655,96 @@ export interface components {
              */
             versionNumber?: number | null;
         };
+        /** @description Removes the SMS gateway (`DELETE /admin/api/settings/sms`). */
+        AdminSmsSettingsDeleteRequest: {
+            /** @description 1 to 500 characters. */
+            reason: string;
+            /** Format: int64 */
+            version: number;
+        };
+        /**
+         * @description The SMS gateway as the settings screen sees it. Secret values are never returned:
+         *     `secretNames` says only which are saved (ADR-0056).
+         */
+        AdminSmsSettingsDto: {
+            /** @description Saved and its last test send passed. */
+            available: boolean;
+            /** @description `JSON` or `FORM`. */
+            bodyFormat?: string | null;
+            /** @description The private CA certificates (PEM, public data), when one is saved. */
+            caPem?: string | null;
+            /** @description Whether a gateway is saved. */
+            configured: boolean;
+            /** @description Home country code without `+`. */
+            countryCode?: string | null;
+            /** @description The body template when `bodyFormat` is `FORM`. */
+            formFields: components["schemas"]["SmsNameValue"][];
+            headers: components["schemas"]["SmsNameValue"][];
+            /** @description The body template when `bodyFormat` is `JSON`. */
+            jsonBody?: string | null;
+            /** @description `NATIONAL`, `INTERNATIONAL` or `INTERNATIONAL_NO_PLUS`. */
+            numberFormat?: string | null;
+            secretNames: string[];
+            /** @description JSON pointer into the gateway's answer that has to hold one of `successValues`. */
+            successPointer?: string | null;
+            successValues: string[];
+            /** @description When the settings as they are now last passed a test send. */
+            testedAt?: string | null;
+            updatedAt?: string | null;
+            url?: string | null;
+            /**
+             * Format: int64
+             * @description Optimistic lock; `0` while nothing has ever been saved. Counts on across a delete.
+             */
+            version: number;
+        };
+        /**
+         * @description Saves the SMS gateway (`PUT /admin/api/settings/sms`). Every field replaces the saved one; only
+         *     the value of a secret may be left out to keep it.
+         */
+        AdminSmsSettingsUpdateRequest: {
+            /** @description `JSON` or `FORM`. */
+            bodyFormat: string;
+            /** @description PEM text of a private CA that signed the gateway's certificate; absent or empty for none. */
+            caPem?: string | null;
+            countryCode: string;
+            /** @description Required for `FORM`. */
+            formFields?: components["schemas"]["SmsNameValue"][];
+            headers?: components["schemas"]["SmsNameValue"][];
+            /** @description A JSON object. Required for `JSON`. */
+            jsonBody?: string | null;
+            numberFormat: string;
+            /** @description 1 to 500 characters. */
+            reason: string;
+            /** @description Every secret to keep or set; a saved name left out is removed. `http` takes none. */
+            secrets?: components["schemas"]["SmsSecretInput"][];
+            successPointer?: string | null;
+            successValues?: string[];
+            /** @description `https` or `http`; no user info and no placeholder. */
+            url: string;
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description Sends one real test message through the saved gateway. */
+        AdminSmsTestRequest: {
+            /** @description The phone number the test goes to. Never stored or logged. */
+            to: string;
+            /**
+             * Format: int64
+             * @description The saved version being tested; a newer save is `409 version_conflict`.
+             */
+            version: number;
+        };
+        /**
+         * @description The result of a test send. A failed send is `ok: false` with one fixed code, never the
+         *     gateway's own answer.
+         */
+        AdminSmsTestResponse: {
+            /** @description `connect_failed`, `timeout`, `tls_failed`, `auth_failed`, `rejected` or `send_failed`. */
+            failure?: string | null;
+            ok: boolean;
+            settings: components["schemas"]["AdminSmsSettingsDto"];
+        };
         AdminStateTransitionRequest: {
             reason?: string | null;
             /** Format: int64 */
@@ -5259,6 +5392,23 @@ export interface components {
             status: components["schemas"]["ApiSkillVersionGroupReviewStatus"];
             /** Format: int64 */
             version: number;
+        };
+        /**
+         * @description A name and a value of the SMS request: a header or a form field. Values hold placeholders
+         *     (`{to}`, `{text}`, `{messageId}`, `{secret.NAME}`), never a secret itself (ADR-0056).
+         */
+        SmsNameValue: {
+            name: string;
+            value: string;
+        };
+        /** @description A named secret of the SMS gateway as typed. Write-only: no answer carries a value. */
+        SmsSecretInput: {
+            name: string;
+            /**
+             * @description Absent keeps the saved value of this name. Required for a new name, and for every name when
+             *     the scheme, host or port of the address changes.
+             */
+            value?: string | null;
         };
         /** @description Adds terms as unpublished (`SYSTEM_ADMIN`). */
         TermsCreateRequest: {
@@ -8413,6 +8563,206 @@ export interface operations {
                 };
             };
             /** @description The recipient is not an email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Requires SystemAdmin and recent reauth */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not set up, or the version changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A test was sent a moment ago */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_sms_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved gateway, or an empty one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSmsSettingsDto"];
+                };
+            };
+            /** @description Requires SystemAdmin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_sms_settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSmsSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSmsSettingsDto"];
+                };
+            };
+            /** @description A field is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Requires SystemAdmin and recent reauth */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_sms_settings_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSmsSettingsDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSmsSettingsDto"];
+                };
+            };
+            /** @description Reason missing or too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Requires SystemAdmin and recent reauth */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nothing is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Version conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_sms_settings_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSmsTestRequest"];
+            };
+        };
+        responses: {
+            /** @description The test ran; `ok` says whether it passed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSmsTestResponse"];
+                };
+            };
+            /** @description Not a phone number, or one the gateway's number format cannot write (`unsupported_number`) */
             400: {
                 headers: {
                     [name: string]: unknown;

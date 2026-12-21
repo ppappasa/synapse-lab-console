@@ -1,6 +1,7 @@
 //! Reusable Stage 0–5 HTTP test client standing in for the future Synapse Lab linked edition
 //! and admin console during standalone server verification.
 
+pub mod fake_gateway;
 pub mod fake_smtp;
 pub mod mail_fixtures;
 pub mod skill_fixtures;

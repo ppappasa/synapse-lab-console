@@ -393,6 +393,8 @@ async fn admitted(client: &TestClient, history_target: &str) -> BTreeSet<String>
         "pattern": "probe", "sample": "probe", "days": 30, "methods": [],
         "host": "probe.example", "port": 25, "security": "NONE",
         "fromAddress": "probe@corp.example", "to": "probe@corp.example",
+        "url": "https://probe.example/send", "bodyFormat": "JSON", "countryCode": "82",
+        "numberFormat": "NATIONAL",
     })
     .to_string();
     let terms_body =

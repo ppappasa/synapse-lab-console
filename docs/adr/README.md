@@ -57,3 +57,4 @@
 | [0053](0053-admin-mediated-recovery-request.md) | A forgotten password or login ID is asked of an administrator from the open page, filed after the answer, and decided only by those who may reset passwords | accepted | 2026-12-18 |
 | [0054](0054-mail-queue-and-email-verification.md) | Mail goes through a database queue, and an account's email address is proven by a code on the account screen | accepted | 2026-12-18 |
 | [0055](0055-recovery-by-mail.md) | An installation proves who someone is with one method, and a forgotten password or login ID can be recovered by mail | accepted | 2026-12-21 |
+| [0056](0056-sms-http-gateway.md) | Text messages go through one HTTP gateway described by the system administrator, to proven numbers only | accepted | 2026-12-21 |

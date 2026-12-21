@@ -24,6 +24,7 @@ mod sealed;
 mod secret_scan;
 mod skill_catalog;
 mod skill_review;
+mod sms;
 pub mod state;
 pub mod two_factor;
 pub mod verification;
@@ -44,7 +45,8 @@ use crate::handlers::{
     admin, admin_skill_deletions, admin_skills, admin_terms, admin_user_deletions, approvals,
     artifacts, delegates, device_reset, email_verification, groups, mail_settings, notifications,
     reactivation, recovery, recovery_mail, recovery_request, secret_scan_rules, skill_contribution,
-    skill_deletion, skill_files, skills, two_factor as two_factor_routes, user_auth, user_deletion,
+    skill_deletion, skill_files, skills, sms_settings, two_factor as two_factor_routes, user_auth,
+    user_deletion,
 };
 pub use crate::state::{bootstrap_system_admin, AppState};
 
@@ -428,6 +430,16 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/admin/api/settings/mail/test",
             post(mail_settings::admin_mail_settings_test),
+        )
+        .route(
+            "/admin/api/settings/sms",
+            get(sms_settings::admin_sms_settings_get)
+                .put(sms_settings::admin_sms_settings_update)
+                .delete(sms_settings::admin_sms_settings_delete),
+        )
+        .route(
+            "/admin/api/settings/sms/test",
+            post(sms_settings::admin_sms_settings_test),
         )
         .route(
             "/admin/api/users/:id/two-factor/reset",
