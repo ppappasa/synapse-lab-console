@@ -5,6 +5,7 @@ pub mod fake_gateway;
 pub mod fake_smtp;
 pub mod mail_fixtures;
 pub mod skill_fixtures;
+pub mod sms_fixtures;
 pub mod two_factor_fixtures;
 
 use std::net::SocketAddr;
@@ -179,6 +180,13 @@ impl TestServer {
         synapse_lab_api::mail_outbox::process_due(&self.state)
             .await
             .expect("mail outbox pass")
+    }
+
+    /// The same for the queue of text messages (ADR-0056).
+    pub async fn run_sms_outbox(&self) -> usize {
+        synapse_lab_api::mail_outbox::process_due_sms(&self.state)
+            .await
+            .expect("sms outbox pass")
     }
 
     /// One retention pass whose failure the caller wants to observe.

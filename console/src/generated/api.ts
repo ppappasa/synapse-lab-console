@@ -264,6 +264,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/auth/account/phone-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queues a six-digit code for the phone number on file. Answers at once: it says the code was
+         * @description queued, not that it arrived. A new request replaces the code before it, and is refused for a
+         *     minute after the last one and beyond the daily send limits.
+         */
+        post: operations["admin_phone_verification_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/auth/account/phone-verification/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Checks the code and marks the number on file as verified. A wrong code, an expired one and one
+         * @description meant for another number all answer the same `400 verification_code_invalid`; the fifth wrong
+         *     try deletes the code, so a new one has to be asked for.
+         */
+        post: operations["admin_phone_verification_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/auth/activity": {
         parameters: {
             query?: never;
@@ -898,8 +940,8 @@ export interface paths {
         get: operations["admin_sms_settings_get"];
         /**
          * Saves the SMS gateway. Needs a recent re-authentication and a reason. The saved test result is
-         * @description cleared, so the gateway counts as available only after a new test send. A saved secret is kept
-         *     only while the scheme, host and port stay the same.
+         * @description cleared, so the gateway counts as available only after a new test send, unless only the daily
+         *     limit changed. A saved secret is kept only while the scheme, host and port stay the same.
          */
         put: operations["admin_sms_settings_update"];
         post?: never;
@@ -2807,13 +2849,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description The proof of an account's own email address, as the account screen needs it (ADR-0054). */
-        AccountEmailVerificationDto: {
-            /** @description A code can be asked for: an address is on file and the mail connection is usable. */
-            available: boolean;
-            pending?: components["schemas"]["EmailVerificationPendingDto"] | null;
+        /**
+         * @description The proof of an account's own email address or phone number, as the account screen needs it
+         *     (ADR-0054, ADR-0056).
+         */
+        AccountContactVerificationDto: {
             /**
-             * @description The address on file now is the one a code was entered for. Any change of the address drops
+             * @description A code can be asked for: an address or number is on file and its connection (mail or SMS)
+             *     is usable.
+             */
+            available: boolean;
+            pending?: components["schemas"]["ContactVerificationPendingDto"] | null;
+            /**
+             * @description The address or number on file now is the one a code was entered for. Any change of it drops
              *     this.
              */
             verified: boolean;
@@ -2838,7 +2886,7 @@ export interface components {
             department?: string | null;
             /** @description Absent for accounts made before email was collected, or by `bootstrap-admin` (ADR-0026). */
             email?: string | null;
-            emailVerification: components["schemas"]["AccountEmailVerificationDto"];
+            emailVerification: components["schemas"]["AccountContactVerificationDto"];
             /** @description Groups the account belongs to. Always empty until groups exist (architecture D20). */
             groups: components["schemas"]["AdminAccountGroupDto"][];
             id: string;
@@ -2853,6 +2901,7 @@ export interface components {
             passwordCheckLockedSeconds?: number | null;
             /** @description Absent for accounts made before the phone number was collected, or by `bootstrap-admin`. */
             phone?: string | null;
+            phoneVerification: components["schemas"]["AccountContactVerificationDto"];
         };
         /**
          * @description The account holder changes their own name, email, phone number or department (issues #62 and
@@ -2998,23 +3047,6 @@ export interface components {
             loginId: string;
             password: string;
         };
-        /** @description What the mail queue holds and has done in the last 24 hours. */
-        AdminMailOutboxDto: {
-            /** Format: int64 */
-            failedLast24Hours: number;
-            /**
-             * @description The fixed code of the latest failure (`connect_failed`, `timeout`, `tls_failed`,
-             *     `auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`).
-             */
-            lastFailure?: string | null;
-            /**
-             * Format: int64
-             * @description Messages waiting to be sent or being retried.
-             */
-            queued: number;
-            /** Format: int64 */
-            sentLast24Hours: number;
-        };
         /** @description Removes the mail connection (`DELETE /admin/api/settings/mail`). */
         AdminMailSettingsDeleteRequest: {
             /** @description 1 to 500 characters. */
@@ -3037,7 +3069,7 @@ export interface components {
             fromName?: string | null;
             hasPassword: boolean;
             host?: string | null;
-            outbox: components["schemas"]["AdminMailOutboxDto"];
+            outbox: components["schemas"]["AdminOutboxDto"];
             /** Format: int64 */
             port?: number | null;
             /** @description `TLS`, `STARTTLS` or `NONE`. */
@@ -3115,6 +3147,24 @@ export interface components {
             memberGroupCount?: number;
             name: string;
             roles: components["schemas"]["ApiAdminRole"][];
+        };
+        /** @description What the send queue of one channel holds and has done in the last 24 hours. */
+        AdminOutboxDto: {
+            /** Format: int64 */
+            failedLast24Hours: number;
+            /**
+             * @description The fixed code of the latest failure (`connect_failed`, `timeout`, `tls_failed`,
+             *     `auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`,
+             *     `method_changed`; for text messages also `unsupported_number` and `interrupted`).
+             */
+            lastFailure?: string | null;
+            /**
+             * Format: int64
+             * @description Messages waiting to be sent or being retried.
+             */
+            queued: number;
+            /** Format: int64 */
+            sentLast24Hours: number;
         };
         /** @description The signed-in account changing its own password from the console. */
         AdminPasswordChangeRequest: {
@@ -3677,13 +3727,25 @@ export interface components {
             configured: boolean;
             /** @description Home country code without `+`. */
             countryCode?: string | null;
+            /**
+             * Format: int64
+             * @description The most text messages in any 24 hours (1 to 10,000; 200 unless changed). Test sends are
+             *     not counted.
+             */
+            dailyLimit: number;
             /** @description The body template when `bodyFormat` is `FORM`. */
             formFields: components["schemas"]["SmsNameValue"][];
             headers: components["schemas"]["SmsNameValue"][];
             /** @description The body template when `bodyFormat` is `JSON`. */
             jsonBody?: string | null;
+            /**
+             * Format: int64
+             * @description Messages of the last 24 hours that count against `dailyLimit`, failed ones too.
+             */
+            messagesLast24Hours: number;
             /** @description `NATIONAL`, `INTERNATIONAL` or `INTERNATIONAL_NO_PLUS`. */
             numberFormat?: string | null;
+            outbox: components["schemas"]["AdminOutboxDto"];
             secretNames: string[];
             /** @description JSON pointer into the gateway's answer that has to hold one of `successValues`. */
             successPointer?: string | null;
@@ -3708,6 +3770,12 @@ export interface components {
             /** @description PEM text of a private CA that signed the gateway's certificate; absent or empty for none. */
             caPem?: string | null;
             countryCode: string;
+            /**
+             * Format: int64
+             * @description 1 to 10,000. Absent keeps the saved limit. A change of this field alone keeps the result of
+             *     the last test send.
+             */
+            dailyLimit?: number | null;
             /** @description Required for `FORM`. */
             formFields?: components["schemas"]["SmsNameValue"][];
             headers?: components["schemas"]["SmsNameValue"][];
@@ -4418,6 +4486,31 @@ export interface components {
             email?: string | null;
             phone?: string | null;
         };
+        /** @description The six-digit code from the mail or text message. */
+        ContactVerificationConfirmRequest: {
+            code: string;
+        };
+        /** @description A code that was sent (or is being sent) to the address or number on file. */
+        ContactVerificationPendingDto: {
+            /**
+             * @description `QUEUED` (not sent yet or being retried), `SENT` (the mail server or SMS gateway accepted
+             *     it) or `FAILED` (it could not be sent; ask again later or tell an administrator).
+             */
+            delivery: string;
+            /** @description When the code stops working. */
+            expiresAt: string;
+            /**
+             * Format: int64
+             * @description Seconds until another code may be asked for; `0` when it may be asked for now.
+             */
+            resendAfterSeconds: number;
+        };
+        /** @description A code was queued for the address or number on file. Nothing says whether it was sent yet. */
+        ContactVerificationRequestResponse: {
+            expiresAt: string;
+            /** Format: int64 */
+            resendAfterSeconds: number;
+        };
         DelegateCreateRequest: {
             /** @description End time as `YYYY-MM-DDTHH:MM:SSZ`; omitted lasts until released. */
             expiresAt?: string | null;
@@ -4458,31 +4551,6 @@ export interface components {
             reason: string;
             /** @description The one-time token from `device_mismatch`. */
             registrationToken: string;
-        };
-        /** @description The six-digit code from the mail. */
-        EmailVerificationConfirmRequest: {
-            code: string;
-        };
-        /** @description A code that was sent (or is being sent) to the address on file. */
-        EmailVerificationPendingDto: {
-            /**
-             * @description `QUEUED` (not sent yet or being retried), `SENT` (the mail server accepted it) or `FAILED`
-             *     (it could not be sent; ask again later or tell an administrator).
-             */
-            delivery: string;
-            /** @description When the code stops working. */
-            expiresAt: string;
-            /**
-             * Format: int64
-             * @description Seconds until another code may be asked for; `0` when it may be asked for now.
-             */
-            resendAfterSeconds: number;
-        };
-        /** @description A code was queued for the address on file. Nothing says whether it was sent yet. */
-        EmailVerificationRequestResponse: {
-            expiresAt: string;
-            /** Format: int64 */
-            resendAfterSeconds: number;
         };
         /** @description Unified error response payload shared across `/v1/synapse-lab/*` and `/admin/api/*`. */
         ErrorBody: {
@@ -6277,7 +6345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailVerificationRequestResponse"];
+                    "application/json": components["schemas"]["ContactVerificationRequestResponse"];
                 };
             };
             /** @description Admin session missing or expired */
@@ -6327,7 +6395,114 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmailVerificationConfirmRequest"];
+                "application/json": components["schemas"]["ContactVerificationConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Verified; the account as it now stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountResponse"];
+                };
+            };
+            /** @description The code is not six digits (`validation_error`), or wrong, expired or used up (`verification_code_invalid`, `details.remainingAttempts` while tries are left) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Admin session missing or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_phone_verification_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code was queued for the number on file */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactVerificationRequestResponse"];
+                };
+            };
+            /** @description Admin session missing or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `phone_not_registered`, `phone_already_verified`, `sms_unavailable` (no tested SMS gateway) or `unsupported_number` (the gateway's number format cannot write the number) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A code was asked for a minute ago, or a daily send limit is reached (`too_many_attempts`, `Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_phone_verification_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactVerificationConfirmRequest"];
             };
         };
         responses: {

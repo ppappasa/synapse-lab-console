@@ -63,6 +63,7 @@ const ACCOUNT = {
   avatar: "initial",
   groups: [] as { id: string; name: string }[],
   emailVerification: { verified: false, available: false },
+  phoneVerification: { verified: false, available: false },
 };
 
 function entry(

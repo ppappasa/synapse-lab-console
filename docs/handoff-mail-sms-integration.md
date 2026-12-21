@@ -6,6 +6,8 @@
 
 > **2026-12-21 갱신**: 문자(SMS)는 [ADR-0056](adr/0056-sms-http-gateway.md)(accepted)으로 정했고 **1단계(게이트웨이 등록·시험 발송)를 구현했다**(`server/crates/api/src/sms.rs`, `handlers/sms_settings.rs`, `console/src/components/SmsSettings.tsx`, 마이그레이션 0038, `TEST-SMS-001`~`009`). 남은 것: ② 대기열 `channel`·발송 한도(전체 상한은 초기 200, 설정에서 변경)·전화번호 인증, ③ 문자로 찾기와 `sms` 방법 선택. 아래 본문은 2026-12-18 시점의 기록이다.
 
+> **2026-12-21 갱신 2**: **②를 구현했다**(마이그레이션 0039, `TEST-SMSQ-001`~`008`·`TEST-PHONE-001`~`008`·`TEST-SMS-010`). 대기열은 `channel`(`MAIL`·`SMS`)마다 작업자가 따로 돌고(`mail_outbox::spawn`·`spawn_sms`, 시험은 `run_mail_outbox`·`run_sms_outbox`), 전화번호 인증은 `handlers/phone_verification.rs`, 코드는 `verification_codes`(`phone_verification`)에 둔다. 남은 것은 ③이다. ③에서 할 일: `verification::is_available(Sms)`를 연결 `available`로 바꾸기, `mail_outbox`에 찾기 문자 종류 추가(`Kind`의 채널은 `Sms`), `sms`를 떠날 때 대기 중 찾기 코드·문자만 지우기(지금의 `discard_verification_tx`는 메일만 다루며, 전화번호 인증 코드는 지우지 않아야 한다), 찾기 열린 입구 3개, `설정 > 인증`의 인증된 계정 수.
+
 ## 1. 한 줄 요약
 
 [이슈 #93](https://github.com/ppappasa/synapse-lab-console/issues/93) 중 **메일(SMTP) 연결 등록 화면과 API가 구현되어 있다**(설정 > 연동). **발송 대기열·백그라운드 발송, 문자(SMS) 연동, 메일을 쓰는 기능(복구 코드·이메일 2차 인증)은 아직 없다.**

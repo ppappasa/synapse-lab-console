@@ -72,9 +72,10 @@ export type AdminSmsSettingsDto = components["schemas"]["AdminSmsSettingsDto"];
 export type AdminSmsSettingsUpdateRequest =
   components["schemas"]["AdminSmsSettingsUpdateRequest"];
 export type AdminSmsTestResponse = components["schemas"]["AdminSmsTestResponse"];
-export type AccountEmailVerificationDto = components["schemas"]["AccountEmailVerificationDto"];
-export type EmailVerificationRequestResponse =
-  components["schemas"]["EmailVerificationRequestResponse"];
+export type AccountContactVerificationDto =
+  components["schemas"]["AccountContactVerificationDto"];
+export type ContactVerificationRequestResponse =
+  components["schemas"]["ContactVerificationRequestResponse"];
 export type ApiApprovalTargetType = components["schemas"]["ApiApprovalTargetType"];
 export type ApprovalHistoryItemDto = components["schemas"]["ApprovalHistoryItemDto"];
 export type ApprovalHistoryListResponse = components["schemas"]["ApprovalHistoryListResponse"];
@@ -266,8 +267,8 @@ export class AdminApiClient {
   }
 
   /** Asks for a six-digit code to be mailed to the address on file (ADR-0054). */
-  async requestEmailVerification(): Promise<EmailVerificationRequestResponse> {
-    return this.request<EmailVerificationRequestResponse>(
+  async requestEmailVerification(): Promise<ContactVerificationRequestResponse> {
+    return this.request<ContactVerificationRequestResponse>(
       "POST",
       "/admin/api/auth/account/email-verification"
     );
@@ -278,6 +279,23 @@ export class AdminApiClient {
     return this.request<AdminAccountResponse>(
       "POST",
       "/admin/api/auth/account/email-verification/confirm",
+      { code }
+    );
+  }
+
+  /** Asks for a code by text message to prove the phone number on file (ADR-0056). */
+  async requestPhoneVerification(): Promise<ContactVerificationRequestResponse> {
+    return this.request<ContactVerificationRequestResponse>(
+      "POST",
+      "/admin/api/auth/account/phone-verification"
+    );
+  }
+
+  /** Checks the code from the text; the account comes back with the number verified. */
+  async confirmPhoneVerification(code: string): Promise<AdminAccountResponse> {
+    return this.request<AdminAccountResponse>(
+      "POST",
+      "/admin/api/auth/account/phone-verification/confirm",
       { code }
     );
   }

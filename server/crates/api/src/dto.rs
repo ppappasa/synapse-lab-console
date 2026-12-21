@@ -889,29 +889,33 @@ pub struct AdminAccountResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_check_locked_seconds: Option<u64>,
     /// Whether the email address on file is proven, and where a code stands (ADR-0054).
-    pub email_verification: AccountEmailVerificationDto,
+    pub email_verification: AccountContactVerificationDto,
+    /// The same for the phone number (ADR-0056).
+    pub phone_verification: AccountContactVerificationDto,
 }
 
-/// The proof of an account's own email address, as the account screen needs it (ADR-0054).
+/// The proof of an account's own email address or phone number, as the account screen needs it
+/// (ADR-0054, ADR-0056).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct AccountEmailVerificationDto {
-    /// The address on file now is the one a code was entered for. Any change of the address drops
+pub struct AccountContactVerificationDto {
+    /// The address or number on file now is the one a code was entered for. Any change of it drops
     /// this.
     pub verified: bool,
-    /// A code can be asked for: an address is on file and the mail connection is usable.
+    /// A code can be asked for: an address or number is on file and its connection (mail or SMS)
+    /// is usable.
     pub available: bool,
     /// The code that was asked for and not yet used up; absent when none is waiting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<EmailVerificationPendingDto>,
+    pub pending: Option<ContactVerificationPendingDto>,
 }
 
-/// A code that was sent (or is being sent) to the address on file.
+/// A code that was sent (or is being sent) to the address or number on file.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct EmailVerificationPendingDto {
-    /// `QUEUED` (not sent yet or being retried), `SENT` (the mail server accepted it) or `FAILED`
-    /// (it could not be sent; ask again later or tell an administrator).
+pub struct ContactVerificationPendingDto {
+    /// `QUEUED` (not sent yet or being retried), `SENT` (the mail server or SMS gateway accepted
+    /// it) or `FAILED` (it could not be sent; ask again later or tell an administrator).
     pub delivery: String,
     /// When the code stops working.
     pub expires_at: String,
@@ -919,18 +923,18 @@ pub struct EmailVerificationPendingDto {
     pub resend_after_seconds: u64,
 }
 
-/// A code was queued for the address on file. Nothing says whether it was sent yet.
+/// A code was queued for the address or number on file. Nothing says whether it was sent yet.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct EmailVerificationRequestResponse {
+pub struct ContactVerificationRequestResponse {
     pub expires_at: String,
     pub resend_after_seconds: u64,
 }
 
-/// The six-digit code from the mail.
+/// The six-digit code from the mail or text message.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct EmailVerificationConfirmRequest {
+pub struct ContactVerificationConfirmRequest {
     pub code: String,
 }
 
@@ -3397,19 +3401,20 @@ pub struct AdminMailSettingsDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
     /// What the queue holds and has done lately (ADR-0054). Facts only: no address, no text.
-    pub outbox: AdminMailOutboxDto,
+    pub outbox: AdminOutboxDto,
 }
 
-/// What the mail queue holds and has done in the last 24 hours.
+/// What the send queue of one channel holds and has done in the last 24 hours.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct AdminMailOutboxDto {
+pub struct AdminOutboxDto {
     /// Messages waiting to be sent or being retried.
     pub queued: i64,
     pub sent_last_24_hours: i64,
     pub failed_last_24_hours: i64,
     /// The fixed code of the latest failure (`connect_failed`, `timeout`, `tls_failed`,
-    /// `auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`).
+    /// `auth_failed`, `rejected`, `send_failed`, `expired`, `not_configured`, `account_changed`,
+    /// `method_changed`; for text messages also `unsupported_number` and `interrupted`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_failure: Option<String>,
 }
@@ -3533,6 +3538,13 @@ pub struct AdminSmsSettingsDto {
     pub tested_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
+    /// The most text messages in any 24 hours (1 to 10,000; 200 unless changed). Test sends are
+    /// not counted.
+    pub daily_limit: i64,
+    /// Messages of the last 24 hours that count against `dailyLimit`, failed ones too.
+    pub messages_last_24_hours: i64,
+    /// What the text queue holds and has done.
+    pub outbox: AdminOutboxDto,
 }
 
 /// Saves the SMS gateway (`PUT /admin/api/settings/sms`). Every field replaces the saved one; only
@@ -3565,6 +3577,10 @@ pub struct AdminSmsSettingsUpdateRequest {
     /// PEM text of a private CA that signed the gateway's certificate; absent or empty for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ca_pem: Option<String>,
+    /// 1 to 10,000. Absent keeps the saved limit. A change of this field alone keeps the result of
+    /// the last test send.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_limit: Option<i64>,
     /// 1 to 500 characters.
     pub reason: String,
 }

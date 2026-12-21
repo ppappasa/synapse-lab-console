@@ -125,3 +125,40 @@ pub(crate) fn email_is_verified(
         mark,
     )
 }
+
+fn phone_mark_message(user_id: &str, international: &str) -> String {
+    format!("synapse-lab:v1:phone-verified:{user_id}:{international}")
+}
+
+/// The same proof for a phone number (ADR-0056 decision 11), over its international form
+/// ([`crate::sms::StoredSms::international`]): spelling the number differently keeps the mark, any
+/// other number drops it.
+pub(crate) fn phone_mac(
+    state: &AppState,
+    user_id: &str,
+    international: &str,
+) -> Result<String, ApiError> {
+    hmac_sha256_hex(
+        state.hmac_secret.as_ref(),
+        &phone_mark_message(user_id, international),
+    )
+    .map_err(|_| ApiError::internal("hmac phone"))
+}
+
+/// Whether `stored_mark` (the account's `phone_verified_mac`) proves the number on file, given in
+/// its international form.
+pub(crate) fn phone_is_verified(
+    state: &AppState,
+    user_id: &str,
+    international: Option<&str>,
+    stored_mark: Option<&str>,
+) -> bool {
+    let (Some(number), Some(mark)) = (international, stored_mark) else {
+        return false;
+    };
+    verify_hmac_sha256_hex(
+        state.hmac_secret.as_ref(),
+        &phone_mark_message(user_id, number),
+        mark,
+    )
+}

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountSettings } from "./components/AccountSettings";
-import { AdminApiClient, type AccountEmailVerificationDto } from "./lib/api-client";
+import { AdminApiClient, type AccountContactVerificationDto } from "./lib/api-client";
 import { json } from "./testing/json";
 
 afterEach(cleanup);
@@ -18,6 +18,7 @@ const BASE_ACCOUNT = {
   phone: "+82 10-1234-5678",
   avatar: "initial",
   groups: [] as { id: string; name: string }[],
+  phoneVerification: { verified: false, available: false },
 };
 
 interface Call {
@@ -28,7 +29,7 @@ interface Call {
 
 /** A server whose one account moves through the states the real one reports. */
 function fakeServer(
-  start: AccountEmailVerificationDto,
+  start: AccountContactVerificationDto,
   options: { refuseRequest?: [number, string]; wrongTries?: number; code?: string } = {},
 ) {
   let verification = start;
