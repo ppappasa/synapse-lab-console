@@ -1,4 +1,5 @@
-// 메일로 비밀번호·아이디 찾기, 열린 화면 (ADR-0055, ADR-0044 decision 7; TEST-RCVM-008).
+// 메일·문자로 비밀번호·아이디 찾기, 열린 화면 (ADR-0055, ADR-0056 decision 12, ADR-0044 decision 7;
+// TEST-RCVM-008, TEST-RCVS-008).
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecoveryPage } from "./signup/RecoveryPage";
@@ -187,6 +188,69 @@ describe("Recovery by mail on the open pages (ADR-0055)", () => {
     fireEvent.click(screen.getByRole("button", { name: "메일로 코드 받기" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/지금은 이 방법을 쓸 수 없습니다/);
     expect(screen.queryByRole("button", { name: "메일로 코드 받기" })).toBeNull();
+    expect(screen.getByRole("button", { name: "관리자에게 요청" })).toBeTruthy();
+  });
+});
+
+const SMS_PASSWORD = "POST /v1/synapse-lab/recovery/password/sms";
+const SMS_CONFIRM = "POST /v1/synapse-lab/recovery/password/sms/confirm";
+const SMS_LOGIN_ID = "POST /v1/synapse-lab/recovery/login-id/sms";
+
+describe("Recovery by text message on the open pages (ADR-0056)", () => {
+  it("texts a code, sets the new password and speaks of the phone, never of mail", async () => {
+    const { api, calls } = recoveryApi(
+      { [SMS_PASSWORD]: () => json(ACCEPTED, 202), [SMS_CONFIRM]: () => json({ changed: true }) },
+      ["sms"]
+    );
+    render(<RecoveryPage kind="password" language="ko" client={api} />);
+    fireEvent.change(await screen.findByLabelText("아이디"), { target: { value: "alice.dev" } });
+    fireEvent.change(screen.getByLabelText("이름"), { target: { value: "Alice Dev" } });
+    expect(screen.queryByRole("button", { name: "메일로 코드 받기" })).toBeNull();
+    // No box for a number: the code goes to the one on file.
+    expect(screen.queryByLabelText(/전화|휴대폰/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "문자로 코드 받기" }));
+
+    expect(await screen.findByText("문자로 받은 코드를 입력하세요")).toBeTruthy();
+    expect(screen.getByText(/인증된 휴대폰 번호가 있으면/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("코드 6자리"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByLabelText("새 비밀번호"), { target: { value: "BrandNewPass!2027" } });
+    fireEvent.change(screen.getByLabelText("새 비밀번호 확인"), { target: { value: "BrandNewPass!2027" } });
+    fireEvent.click(screen.getByRole("button", { name: "비밀번호 바꾸기" }));
+    expect(await screen.findByText("비밀번호를 바꿨습니다")).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith("/sms/confirm"))?.body).toEqual({
+      loginId: "alice.dev",
+      code: "123456",
+      newPassword: "BrandNewPass!2027",
+    });
+  });
+
+  it("texts the login ID without showing it", async () => {
+    const { api, calls } = recoveryApi(
+      { [SMS_LOGIN_ID]: () => json({ resendAfterSeconds: 60 }, 202) },
+      ["sms"]
+    );
+    render(<RecoveryPage kind="loginId" language="en" client={api} />);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Alice Dev" } });
+    fireEvent.click(screen.getByRole("button", { name: "Text me my ID" }));
+    expect(await screen.findByText(/your ID was texted to it/)).toBeTruthy();
+    expect(screen.queryByTestId("recovery-result")).toBeNull();
+    expect(calls.find((c) => c.url.endsWith("/login-id/sms"))?.body).toEqual({
+      name: "Alice Dev",
+      department: null,
+    });
+  });
+
+  it("stops offering text messages when the server says they are gone", async () => {
+    const { api } = recoveryApi(
+      { [SMS_PASSWORD]: () => json({ code: "recovery_sms_unavailable", message: "x" }, 403) },
+      ["sms"]
+    );
+    render(<RecoveryPage kind="password" language="ko" client={api} />);
+    fireEvent.change(await screen.findByLabelText("아이디"), { target: { value: "alice.dev" } });
+    fireEvent.change(screen.getByLabelText("이름"), { target: { value: "Alice Dev" } });
+    fireEvent.click(screen.getByRole("button", { name: "문자로 코드 받기" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/지금은 이 방법을 쓸 수 없습니다/);
+    expect(screen.queryByRole("button", { name: "문자로 코드 받기" })).toBeNull();
     expect(screen.getByRole("button", { name: "관리자에게 요청" })).toBeTruthy();
   });
 });

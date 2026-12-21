@@ -24,6 +24,7 @@ use crate::mail::{self, MailFailure};
 use crate::sealed::{open_bytes, seal_bytes};
 use crate::sms;
 use crate::state::AppState;
+use crate::two_factor::Purpose;
 
 /// Tries for one message, the first one included. After the last failed try the row is `FAILED`.
 pub const MAX_ATTEMPTS: i64 = 4;
@@ -90,15 +91,21 @@ pub(crate) enum Kind {
     RecoveryLoginId,
     /// The code that proves an account's phone number, by text message (ADR-0056 decision 11).
     PhoneVerification,
+    /// [`Kind::RecoveryPasswordCode`] by text message (ADR-0056 decision 12).
+    RecoveryPasswordCodeText,
+    /// [`Kind::RecoveryLoginId`] by text message.
+    RecoveryLoginIdText,
 }
 
 impl Kind {
-    fn as_db_str(self) -> &'static str {
+    pub(crate) fn as_db_str(self) -> &'static str {
         match self {
             Self::EmailVerification => "EMAIL_VERIFICATION",
             Self::RecoveryPasswordCode => "RECOVERY_PASSWORD_CODE",
             Self::RecoveryLoginId => "RECOVERY_LOGIN_ID",
             Self::PhoneVerification => "PHONE_VERIFICATION",
+            Self::RecoveryPasswordCodeText => "RECOVERY_PASSWORD_CODE_SMS",
+            Self::RecoveryLoginIdText => "RECOVERY_LOGIN_ID_SMS",
         }
     }
 
@@ -108,6 +115,8 @@ impl Kind {
             "RECOVERY_PASSWORD_CODE" => Some(Self::RecoveryPasswordCode),
             "RECOVERY_LOGIN_ID" => Some(Self::RecoveryLoginId),
             "PHONE_VERIFICATION" => Some(Self::PhoneVerification),
+            "RECOVERY_PASSWORD_CODE_SMS" => Some(Self::RecoveryPasswordCodeText),
+            "RECOVERY_LOGIN_ID_SMS" => Some(Self::RecoveryLoginIdText),
             _ => None,
         }
     }
@@ -117,7 +126,9 @@ impl Kind {
             Self::EmailVerification | Self::RecoveryPasswordCode | Self::RecoveryLoginId => {
                 Channel::Mail
             }
-            Self::PhoneVerification => Channel::Sms,
+            Self::PhoneVerification
+            | Self::RecoveryPasswordCodeText
+            | Self::RecoveryLoginIdText => Channel::Sms,
         }
     }
 
@@ -160,6 +171,16 @@ impl Kind {
             Self::PhoneVerification => (
                 String::new(),
                 format!("[Synapse Lab] 인증번호 {code} ({valid_minutes}분 안에 입력)"),
+            ),
+            Self::RecoveryPasswordCodeText => (
+                String::new(),
+                format!(
+                    "[Synapse Lab] 비밀번호 재설정 인증번호 {code} ({valid_minutes}분 안에 입력)"
+                ),
+            ),
+            Self::RecoveryLoginIdText => (
+                String::new(),
+                format!("[Synapse Lab] 로그인 아이디: {value}"),
             ),
         }
     }
@@ -217,7 +238,8 @@ pub(crate) struct NewMessage<'a> {
     pub to: &'a str,
     /// [`recipient_mac`] or [`sms_recipient_mac`] of `to`.
     pub recipient_mac: &'a str,
-    /// What the text carries: the six-digit code, or the login ID for [`Kind::RecoveryLoginId`].
+    /// What the text carries: the six-digit code, or the login ID for [`Kind::RecoveryLoginId`]
+    /// and [`Kind::RecoveryLoginIdText`].
     pub value: &'a str,
     /// Seconds after which the message is no longer worth sending.
     pub ttl_seconds: i64,
@@ -379,27 +401,35 @@ pub(crate) async fn discard_for_user_tx(
     Ok(())
 }
 
-/// Drops every mailed verification code and the recovery mail not yet sent, when `email` stops
-/// being the method in use. The proof of an address (`email_verifications`) is not touched.
-pub(crate) async fn discard_verification_tx(
+/// Drops what waits on a way of recovery that is not the method in use: the recovery messages of
+/// this channel not yet sent and the codes sent through it. Proofs stay, and so does a code that
+/// is proving a phone number (`email_verifications` is apart already).
+pub(crate) async fn discard_recovery_tx(
     tx: &mut Transaction<'_, Sqlite>,
+    channel: Channel,
     now: i64,
 ) -> Result<(), ApiError> {
+    let kinds = match channel {
+        Channel::Mail => [Kind::RecoveryPasswordCode, Kind::RecoveryLoginId],
+        Channel::Sms => [Kind::RecoveryPasswordCodeText, Kind::RecoveryLoginIdText],
+    };
     sqlx::query(
         r#"UPDATE mail_outbox
            SET status = 'FAILED', message_sealed = NULL, finished_at = ?, failure = 'method_changed'
            WHERE kind IN (?, ?) AND status IN ('QUEUED', 'SENDING')"#,
     )
     .bind(now)
-    .bind(Kind::RecoveryPasswordCode.as_db_str())
-    .bind(Kind::RecoveryLoginId.as_db_str())
+    .bind(kinds[0].as_db_str())
+    .bind(kinds[1].as_db_str())
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("discard queued recovery mail"))?;
-    sqlx::query("DELETE FROM verification_codes WHERE method = 'email'")
+    .map_err(|_| ApiError::internal("discard queued recovery messages"))?;
+    sqlx::query("DELETE FROM verification_codes WHERE method = ? AND purpose <> ?")
+        .bind(channel.method())
+        .bind(Purpose::PhoneVerification.as_str())
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("discard mailed verification codes"))?;
+        .map_err(|_| ApiError::internal("discard recovery codes"))?;
     Ok(())
 }
 
@@ -833,6 +863,20 @@ mod tests {
         let bytes: usize = body.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum();
         assert!(bytes <= 90, "{bytes}");
         assert_eq!(Kind::PhoneVerification.channel(), Channel::Sms);
+
+        let (subject, code) = Kind::RecoveryPasswordCodeText.render("123456", 10);
+        assert!(subject.is_empty());
+        assert!(code.contains("인증번호 123456") && code.contains("비밀번호"));
+        // The longest login ID the signup rules allow is 32 characters.
+        let login_id = "a".repeat(32);
+        let (_, id) = Kind::RecoveryLoginIdText.render(&login_id, 10);
+        assert!(id.contains(&login_id));
+        for text in [code, id] {
+            let bytes: usize = text.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum();
+            assert!(bytes <= 90, "{bytes}");
+        }
+        assert_eq!(Kind::RecoveryPasswordCodeText.channel(), Channel::Sms);
+        assert_eq!(Kind::RecoveryLoginIdText.channel(), Channel::Sms);
     }
 
     #[test]
@@ -842,6 +886,8 @@ mod tests {
             Kind::RecoveryPasswordCode,
             Kind::RecoveryLoginId,
             Kind::PhoneVerification,
+            Kind::RecoveryPasswordCodeText,
+            Kind::RecoveryLoginIdText,
         ] {
             assert_eq!(Kind::parse(kind.as_db_str()), Some(kind));
         }

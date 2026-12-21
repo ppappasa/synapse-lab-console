@@ -64,9 +64,11 @@ export function TwoFactorSettings({
   const device = settings.device;
   const chosen = isMethod(settings.method) ? settings.method : "app";
   const applied = isMethod(settings.effectiveMethod) ? settings.effectiveMethod : "app";
-  const email = settings.methods.find((m) => m.method === "email");
-  const verified = email?.verifiedAccounts ?? 0;
-  const eligible = email?.eligibleAccounts ?? 0;
+  /** How many accounts a sent code would reach, for the method that sends one. */
+  const coverage = (method: Method) => {
+    const item = settings.methods.find((m) => m.method === method);
+    return [item?.verifiedAccounts ?? 0, item?.eligibleAccounts ?? 0] as const;
+  };
   const methods = settings.methods.flatMap((item) =>
     isMethod(item.method) ? [{ ...item, method: item.method }] : []
   );
@@ -76,9 +78,12 @@ export function TwoFactorSettings({
   const noteId = (method: Method) => `verification-method-note-${method}`;
   const stateOf = (method: Method, available: boolean) => {
     if (method === "app") return s.methodDevices(current?.registeredDevices ?? 0);
-    if (method === "sms") return available ? null : s.methodSmsMissing;
-    if (available) return s.methodEmailReady(verified, eligible);
-    return method === chosen ? s.methodEmailBroken : s.methodEmailMissing;
+    const words =
+      method === "email"
+        ? { ready: s.methodEmailReady, broken: s.methodEmailBroken, missing: s.methodEmailMissing }
+        : { ready: s.methodSmsReady, broken: s.methodSmsBroken, missing: s.methodSmsMissing };
+    if (available) return words.ready(...coverage(method));
+    return method === chosen ? words.broken : words.missing;
   };
   const integrationsLink = (
     <button
@@ -149,7 +154,11 @@ export function TwoFactorSettings({
     return {
       title: s.methodModalTitle(s.methodNames[next.method]),
       description:
-        next.method === "email" ? s.methodModalEmail(verified, eligible) : s.methodModalOther,
+        next.method === "app"
+          ? s.methodModalOther
+          : (next.method === "email" ? s.methodModalEmail : s.methodModalSms)(
+              ...coverage(next.method)
+            ),
       confirm: s.methodModalConfirm,
       destructive: false,
       requireReason: true,
@@ -239,7 +248,7 @@ export function TwoFactorSettings({
             <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
               {stateOf(chosen, current?.available ?? false)}
             </p>
-            {chosen === "email" && <div className="mt-1">{integrationsLink}</div>}
+            {chosen !== "app" && <div className="mt-1">{integrationsLink}</div>}
           </div>
           {blocked.length > 0 && (
             <ul className="space-y-1 px-4 py-3.5 text-[12px] text-[var(--text-muted)]">
@@ -248,7 +257,7 @@ export function TwoFactorSettings({
                   <span id={noteId(item.method)}>
                     {s.methodNames[item.method]}: {stateOf(item.method, false)}
                   </span>
-                  {item.method === "email" && integrationsLink}
+                  {item.method !== "app" && integrationsLink}
                 </li>
               ))}
             </ul>

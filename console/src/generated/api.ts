@@ -2301,6 +2301,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/synapse-lab/recovery/login-id/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Texts the login ID to the number on file, when it was proven. The page never shows the ID. */
+        post: operations["v1_recovery_login_id_sms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/synapse-lab/recovery/password": {
         parameters: {
             query?: never;
@@ -2384,6 +2401,44 @@ export interface paths {
          *     `400 recovery_code_invalid`; the fifth wrong try deletes the code.
          */
         post: operations["v1_recovery_password_mail_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/synapse-lab/recovery/password/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Texts a code for a new password to the number on file, when it was proven. */
+        post: operations["v1_recovery_password_sms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/synapse-lab/recovery/password/sms/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets the new password with the texted code. Ends every session of the account. A wrong,
+         * @description expired, used up or never issued code, and a login ID with no code, all answer the same
+         *     `400 recovery_code_invalid`; the fifth wrong try deletes the code.
+         */
+        post: operations["v1_recovery_password_sms_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3850,7 +3905,7 @@ export interface components {
             available: boolean;
             /**
              * Format: int64
-             * @description For `email`: active accounts without an administrator role.
+             * @description For `email` and `sms`: active accounts without an administrator role.
              */
             eligibleAccounts?: number | null;
             /** @description `app` (the linked client's number match), `email` or `sms`. */
@@ -3862,7 +3917,8 @@ export interface components {
             registeredDevices?: number | null;
             /**
              * Format: int64
-             * @description For `email`: active accounts without an administrator role that proved their address.
+             * @description For `email` and `sms`: active accounts without an administrator role that proved their
+             *     address, or their number.
              */
             verifiedAccounts?: number | null;
         };
@@ -4866,31 +4922,14 @@ export interface components {
         RecoveryLoginIdResult: {
             loginId: string;
         };
-        /**
-         * @description The one answer to a request for a password reset code or the login ID by mail (ADR-0055
-         *     decision 2). The numbers are fixed, so the answer is the same whether or not anything was
-         *     queued: it says what the page may promise, never that a message exists.
-         */
-        RecoveryMailAccepted: {
-            /**
-             * Format: int64
-             * @description How long a code works once mailed (password reset only).
-             */
-            codeValidMinutes?: number | null;
-            /**
-             * Format: int64
-             * @description The least wait before asking again.
-             */
-            resendAfterSeconds: number;
-        };
-        /** @description The password was changed with a mailed code; every session of the account has ended. */
+        /** @description The password was changed with a sent code; every session of the account has ended. */
         RecoveryPasswordChanged: {
             /** @description Always `true`. */
             changed: boolean;
         };
-        /** @description Sets a new password with the code that was mailed to the address on file. */
+        /** @description Sets a new password with the code that was sent to the address or number on file. */
         RecoveryPasswordCodeRequest: {
-            /** @description The six digits from the mail. */
+            /** @description The six digits from the mail or text message. */
             code: string;
             loginId: string;
             newPassword: string;
@@ -4904,6 +4943,23 @@ export interface components {
         RecoveryPasswordResult: {
             expiresAt: string;
             temporaryPassword: string;
+        };
+        /**
+         * @description The one answer to a request for a password reset code or the login ID by mail or text message
+         *     (ADR-0055 decision 2, ADR-0056 decision 12). The numbers are fixed, so the answer is the same whether or not anything was
+         *     queued: it says what the page may promise, never that a message exists.
+         */
+        RecoverySendAccepted: {
+            /**
+             * Format: int64
+             * @description How long a code works once sent (password reset only).
+             */
+            codeValidMinutes?: number | null;
+            /**
+             * Format: int64
+             * @description The least wait before asking again.
+             */
+            resendAfterSeconds: number;
         };
         RefreshRequest: {
             /**
@@ -12930,7 +12986,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecoveryMailAccepted"];
+                    "application/json": components["schemas"]["RecoverySendAccepted"];
                 };
             };
             /** @description Malformed input */
@@ -12943,6 +12999,57 @@ export interface operations {
                 };
             };
             /** @description No tested mail connection (`recovery_mail_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this name or overall */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    v1_recovery_login_id_sms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryLoginIdRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; the same answer whether or not anything was queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverySendAccepted"];
+                };
+            };
+            /** @description Malformed input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested SMS gateway (`recovery_sms_unavailable`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13107,7 +13214,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecoveryMailAccepted"];
+                    "application/json": components["schemas"]["RecoverySendAccepted"];
                 };
             };
             /** @description Malformed input */
@@ -13171,6 +13278,108 @@ export interface operations {
                 };
             };
             /** @description No tested mail connection (`recovery_mail_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this ID or overall */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    v1_recovery_password_sms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted; the same answer whether or not anything was queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverySendAccepted"];
+                };
+            };
+            /** @description Malformed input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested SMS gateway (`recovery_sms_unavailable`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too many attempts from this address, for this ID or overall */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    v1_recovery_password_sms_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryPasswordCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The password was changed and every session ended; sign in with it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryPasswordChanged"];
+                };
+            };
+            /** @description Malformed input or a password the rules refuse (`validation_error`), the new password equals the current one (`validation_error`, the code stays valid), or a code that does not work (`recovery_code_invalid`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No tested SMS gateway (`recovery_sms_unavailable`) */
             403: {
                 headers: {
                     [name: string]: unknown;

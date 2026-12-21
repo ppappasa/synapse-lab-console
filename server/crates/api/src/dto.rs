@@ -3309,10 +3309,11 @@ pub struct AdminTwoFactorMethodDto {
     /// For `app`: how many accounts have a registered device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registered_devices: Option<i64>,
-    /// For `email`: active accounts without an administrator role that proved their address.
+    /// For `email` and `sms`: active accounts without an administrator role that proved their
+    /// address, or their number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verified_accounts: Option<i64>,
-    /// For `email`: active accounts without an administrator role.
+    /// For `email` and `sms`: active accounts without an administrator role.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eligible_accounts: Option<i64>,
 }
@@ -3684,30 +3685,30 @@ pub struct RecoveryAdminRequestAccepted {
     pub received: bool,
 }
 
-/// The one answer to a request for a password reset code or the login ID by mail (ADR-0055
-/// decision 2). The numbers are fixed, so the answer is the same whether or not anything was
+/// The one answer to a request for a password reset code or the login ID by mail or text message
+/// (ADR-0055 decision 2, ADR-0056 decision 12). The numbers are fixed, so the answer is the same whether or not anything was
 /// queued: it says what the page may promise, never that a message exists.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct RecoveryMailAccepted {
-    /// How long a code works once mailed (password reset only).
+pub struct RecoverySendAccepted {
+    /// How long a code works once sent (password reset only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_valid_minutes: Option<u64>,
     /// The least wait before asking again.
     pub resend_after_seconds: u64,
 }
 
-/// Sets a new password with the code that was mailed to the address on file.
+/// Sets a new password with the code that was sent to the address or number on file.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RecoveryPasswordCodeRequest {
     pub login_id: String,
-    /// The six digits from the mail.
+    /// The six digits from the mail or text message.
     pub code: String,
     pub new_password: String,
 }
 
-/// The password was changed with a mailed code; every session of the account has ended.
+/// The password was changed with a sent code; every session of the account has ended.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RecoveryPasswordChanged {

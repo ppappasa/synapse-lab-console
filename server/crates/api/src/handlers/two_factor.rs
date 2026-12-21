@@ -23,7 +23,8 @@ use crate::dto::*;
 use crate::error::ApiError;
 use crate::extract::ApiJson;
 use crate::lifecycle::touch_activity_tx;
-use crate::mail_outbox;
+use crate::mail_outbox::{self, Channel};
+use crate::sms;
 use crate::state::AppState;
 use crate::two_factor::{
     self, close_waiting_for_user_tx, device_mismatch, disabled, end_app_sessions_tx,
@@ -1027,31 +1028,57 @@ pub async fn v1_auth_device_reset_request(
 
 // ---- Administrator ----
 
-/// Active accounts a mailed code can serve: those without an administrator role, and how many of
-/// them have proven the address on file.
-async fn email_coverage(state: &AppState) -> Result<(i64, i64), ApiError> {
-    let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
-        r#"SELECT id, contact_sealed, email_verified_mac FROM users u
+/// The accounts a sent code can serve: active ones without an administrator role.
+struct Coverage {
+    eligible: i64,
+    /// Of them, those who have proven the address on file.
+    email: i64,
+    /// Of them, those who have proven the number on file.
+    phone: i64,
+}
+
+/// `id, contact_sealed, email_verified_mac, phone_verified_mac` of one account.
+type ContactMarks = (String, Option<String>, Option<String>, Option<String>);
+
+async fn coverage(state: &AppState) -> Result<Coverage, ApiError> {
+    let rows: Vec<ContactMarks> = sqlx::query_as(
+        r#"SELECT id, contact_sealed, email_verified_mac, phone_verified_mac FROM users u
            WHERE u.status = 'ACTIVE'
              AND NOT EXISTS (SELECT 1 FROM admin_roles ar WHERE ar.user_id = u.id)"#,
     )
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count accounts by proven address"))?;
-    let eligible = rows.len() as i64;
-    let mut verified = 0;
-    for (user_id, sealed, mark) in rows {
-        // Without a mark there is nothing to open the address for.
-        if mark.is_none() {
+    .map_err(|_| ApiError::internal("count accounts by proven contact"))?;
+    let gateway = sms::load(&state.db).await?;
+    let mut counted = Coverage {
+        eligible: rows.len() as i64,
+        email: 0,
+        phone: 0,
+    };
+    for (user_id, sealed, email_mark, phone_mark) in rows {
+        // Without a mark there is nothing to open the contact for.
+        if email_mark.is_none() && phone_mark.is_none() {
             continue;
         }
         let own = contact::open(state, &contact::user_aad(&user_id), sealed.as_deref())?
             .unwrap_or_default();
-        if contact::email_is_verified(state, &user_id, &own, mark.as_deref()) {
-            verified += 1;
+        if contact::email_is_verified(state, &user_id, &own, email_mark.as_deref()) {
+            counted.email += 1;
+        }
+        let international = own
+            .phone
+            .as_deref()
+            .and_then(|number| gateway.international(number));
+        if contact::phone_is_verified(
+            state,
+            &user_id,
+            international.as_deref(),
+            phone_mark.as_deref(),
+        ) {
+            counted.phone += 1;
         }
     }
-    Ok((verified, eligible))
+    Ok(counted)
 }
 
 async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, ApiError> {
@@ -1068,7 +1095,7 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
     .fetch_one(&state.db)
     .await
     .map_err(|_| ApiError::internal("count accounts by device"))?;
-    let (verified, eligible) = email_coverage(state).await?;
+    let covered = coverage(state).await?;
     let mut conn = state
         .db
         .acquire()
@@ -1080,8 +1107,12 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
             method: method.as_str().into(),
             available: verification::is_available(&mut conn, method).await?,
             registered_devices: (method == Method::App).then_some(devices),
-            verified_accounts: (method == Method::Email).then_some(verified),
-            eligible_accounts: (method == Method::Email).then_some(eligible),
+            verified_accounts: match method {
+                Method::App => None,
+                Method::Email => Some(covered.email),
+                Method::Sms => Some(covered.phone),
+            },
+            eligible_accounts: (method != Method::App).then_some(covered.eligible),
         });
     }
     let effective = verification::effective_tx(&mut conn).await?;
@@ -1217,8 +1248,10 @@ pub async fn admin_two_factor_settings_update(
             .await
             .map_err(|_| ApiError::internal("end waiting two-factor challenges"))?;
         }
-        if new_method != Method::Email {
-            mail_outbox::discard_verification_tx(&mut tx, now).await?;
+        for (method, channel) in [(Method::Email, Channel::Mail), (Method::Sms, Channel::Sms)] {
+            if new_method != method {
+                mail_outbox::discard_recovery_tx(&mut tx, channel, now).await?;
+            }
         }
     }
     record_audit_tx(

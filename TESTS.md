@@ -78,6 +78,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Outgoing mail queue and task: send, retries, expiry, limits, facts only, settings summary; proof of an account's email address by a mailed code (issue #93, ADR-0054) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_outbox.rs`, `tests/contract/tests/email_verification.rs`, `tests/contract/src/fake_smtp.rs`, `server/crates/api/src/mail_outbox.rs`, `console/src/EmailVerification.test.tsx`, `console/src/IntegrationSettings.test.tsx` | required |
 | Forgotten password and login ID asked of an administrator from the open pages: one answer, one request per usable account, approval resets or shows the ID once to the approver, deputies refused, own limits, console queue and open page (issue #83, ADR-0053) | contract, e2e, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, jsdom, built binary | `tests/contract/tests/recovery_request.rs`, `console/src/RecoveryRequest.test.tsx`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S22`) | required |
 | Forgotten password and login ID recovered by mail to the proven address on file: one answer for every input, the code's life and tries, a new password that ends every session, the ID mailed and never shown, daily send limits ending silently, own entrance limits, the open page (issue #83, ADR-0055) | contract, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, fake SMTP, jsdom | `tests/contract/tests/recovery_mail.rs`, `console/src/RecoveryMail.test.tsx` | required |
+| Forgotten password and login ID recovered by text message to the proven number on file: the rules of the mail way, limits of its own, leaving the method, the open page (issue #93, ADR-0056) | contract, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, fake SMS gateway, jsdom | `tests/contract/tests/recovery_sms.rs`, `console/src/RecoveryMail.test.tsx` | required |
 | Stage 5: `install.sh`, systemd unit, `Dockerfile` | smoke | critical path | none automated | Linux host with systemd; Docker | `TODO: clean-host rehearsal` | missing |
 
 ## 3. Cross-Boundary Contract Evidence
@@ -3535,14 +3536,14 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection, regression protection
 - Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 1
 - Representative input: Open `설정 > 인증` as `SYSTEM_ADMIN` and as other roles; with and without a mail connection; change to `email`; a `409` on save; a chosen method that cannot work; the device requirement off and on
-- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; three segments side by side with the chosen one marked and no switch for a method; `email` cannot be chosen before the connection works, `sms` cannot be chosen at all, and each says why; the segments stay choosable while no device is required; a change needs a reason and the password and names how many accounts have a proven address; the screen changes only after the server confirms, and a `409` closes the dialog, shows the failure and reads again; a fallback is said and links to `설정 > 연동`, pressing the applying segment asks to keep it and the chosen method says how it comes back; the user detail shows the device name and date as plain text and offers a reset only when a device exists and it is not one's own account
+- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; three segments side by side with the chosen one marked and no switch for a method; `email` and `sms` cannot be chosen before their connection works, and each says why; a working gateway lets `sms` be chosen and its dialog and status line name how many accounts have a proven number; the segments stay choosable while no device is required; a change needs a reason and the password and names how many accounts have a proven address; the screen changes only after the server confirms, and a `409` closes the dialog, shows the failure and reads again; a fallback is said and links to `설정 > 연동`, pressing the applying segment asks to keep it and the chosen method says how it comes back; the user detail shows the device name and date as plain text and offers a reset only when a device exists and it is not one's own account
 - Level: unit
 - Execution group: Consumer contract tests
 - Boundary: jsdom
 - Test file: `console/src/TwoFactorSettings.test.tsx`
 - Test node: `설정 > 인증`, `설정 > 인증 > 기기 등록 필수`, `2차 인증 기기 in the user detail`
 - Command: `cd console && npx vitest run src/TwoFactorSettings.test.tsx`
-- Evidence: Exit 0 — 11 passed (2026-12-21)
+- Evidence: Exit 0 — 13 passed (2026-12-21)
 
 ### TEST-2FA-013 — Sign-In and Refresh Need the Registered Device, and a Temporary Password Never Registers One
 
@@ -4804,6 +4805,126 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
 - Evidence: Exit 0 — 8 passed with the rest of this file (2026-12-21)
 
+### TEST-RCVS-001 — Every Input to the Text Step Gets the Same Answer and Only a Proven Number Is Texted
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8
+- Representative input: With a tested gateway but another method, ask and confirm; choose `sms`; ask for an unproven number, an unknown ID, a wrong name, an administrator and an account holding a role, then for a proven number, again at once, and with a number format that cannot write it
+- Observable expectation: `403 recovery_sms_unavailable` until `sms` is chosen, then `recoveryChannels` is `[sms]` and the mail step is closed; every request is the same `202`; only the usable account with a proven number gets a text, queued before the answer and sent after it, to the number on file; a second ask within a minute and an unwritable number send nothing. Texting an unproven number makes this fail
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_001_every_input_gets_the_same_answer_and_only_a_proven_number_is_texted`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); skipping the proof check made `001`, `003` and `004` fail
+
+### TEST-RCVS-002 — The Texted Code Sets a New Password Once and Ends Every Session
+
+- State: covered
+- Purpose: rule protection, specialized protection, critical path
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8
+- Representative input: Ask for a code; try the current password, then a new one, then the code again
+- Observable expectation: The current password is refused without spending the code; the new one works, the old one and every app and console session do not; the code works once; the audit holds the method `sms` and the queue action with no actor, and no password, code or number; the finished row keeps facts only
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_002_the_texted_code_sets_a_new_password_once_and_ends_every_session`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21)
+
+### TEST-RCVS-003 — A Texted Code Is Tied to Its Purpose and to the Number It Went To
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8
+- Representative input: Use a phone proof code to reset a password and the reverse; five wrong tries; ten minutes; change the number after asking
+- Observable expectation: Each is refused; a changed number drops the code and the new number is not texted until proven
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_003_a_code_is_tied_to_its_purpose_and_to_the_number_it_went_to`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21)
+
+### TEST-RCVS-004 — The Login ID Is Texted Only to the Proven Number of a Single Match
+
+- State: covered
+- Purpose: rule protection, critical path
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8
+- Representative input: Ask with an unknown name, an unproven number, another department, twice within a minute, and a name two accounts share
+- Observable expectation: One fixed answer with no ID; one text holding the ID to a proven number of a single match; nothing otherwise
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_004_the_login_id_goes_only_to_the_proven_number_of_a_single_match`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21)
+
+### TEST-RCVS-005 — Text Send Limits End Silently
+
+- State: covered
+- Purpose: rule protection, specialized protection (cost)
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8, ADR-0056 decision 10
+- Representative input: Ask seven times a minute apart after one proof; then with an overall limit of 1
+- Observable expectation: Four codes are texted and all seven answers are identical; beyond the overall limit nothing is texted and the answer does not change
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_005_daily_send_limits_end_silently`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21)
+
+### TEST-RCVS-006 — The Text Entrances Have Limits of Their Own
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8, [ADR-0052](docs/adr/0052-open-entrance-limits.md)
+- Representative input: Small limits per ID on the three text entrances, for a known and an unknown ID
+- Observable expectation: Asking and typing a code are counted apart and refused with `429 too_many_attempts`, alike for both IDs
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_006_the_entrances_have_limits_of_their_own`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21)
+
+### TEST-RCVS-007 — Text Recovery Works Only While `sms` Is the Method, and Leaving It Drops What Waits
+
+- State: covered
+- Purpose: rule protection, regression protection
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decisions 2 to 8
+- Representative input: Choose `sms` without a gateway; choose it with one; leave it for `email` with a recovery code, an unsent ID text and a phone proof waiting; come back; save the gateway again
+- Observable expectation: `409 verification_method_unavailable` without a tested gateway; the settings count proven numbers; leaving deletes the recovery code, ends the unsent text as `method_changed` and keeps the phone proof and proven numbers; a saved, untested gateway makes `app` apply and closes the step
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMS gateway
+- Test file: `tests/contract/tests/recovery_sms.rs`
+- Test node: `test_rcvs_007_text_recovery_works_only_while_sms_is_the_method`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_sms`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); deleting the phone proof code on leaving made it fail
+
+### TEST-RCVS-008 — The Open Page Offers the Text Way When the Server Does
+
+- State: covered
+- Purpose: rule protection, critical path
+- Source: issue #93, [ADR-0056](docs/adr/0056-sms-http-gateway.md) decision 12, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 9
+- Representative input: Open both recovery pages with `recoveryChannels` `[sms]`; ask for a code and set a password; ask for the ID; get `403 recovery_sms_unavailable`
+- Observable expectation: The text buttons appear with no box for a number, the words speak of the phone, the requests go to the `/sms` paths, the ID is never shown, and an unavailable gateway removes the button
+- Level: unit (console)
+- Execution group: Consumer contract tests
+- Boundary: jsdom
+- Test file: `console/src/RecoveryMail.test.tsx`
+- Test node: `Recovery by text message on the open pages (ADR-0056)`
+- Command: `npm --prefix console test -- --run RecoveryMail`
+- Evidence: Exit 0 — 9 passed (2026-12-21); the whole console suite (394) passed, and `npm run build` and `check:csp` passed
+
 ### TEST-MIG-020 — Upgrade Replaces Only the Untouched Built-In Terms With the Default Terms
 
 - State: covered
@@ -4850,8 +4971,8 @@ Use only when automation is genuinely unavailable.
 |---|---|---|---|---|
 | P1 | Request body rejections | Malformed JSON returns the `axum` plain-text rejection instead of `{code, message}` | Add a shared JSON extractor mapped to `ApiError` | missing |
 | P1 | Master key rotation | The key file format holds several `kid`s, but no command re-wraps stored keys or registers a new active key | Add a rotation command before first key change | missing |
-| P1 | App number-match second factor (issue #94, ADR-0049) | Device, challenge core, client API, administrator switch and reset, device required for sign-in with its reset request and switch (ADR-0050), console screens and simulator are done (`TEST-2FA-001`–`005`, `009`, `011`–`017` covered; `008` and `010` in progress). Open recovery (`TEST-2FA-006`, `007`, `TEST-RCV-001`–`006`) is covered; `profile_change` waits for issue #82, the `email` and `sms` rows of the switch screen are not built, and the real client is separate | Implement the open recovery endpoints with issue #97 and the `profile_change` issue with issue #82, writing each test first | in progress |
-| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054, ADR-0056) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step is covered the same way (`TEST-RCVM-001`–`009`, ADR-0055); the SMS connection and test send (`TEST-SMS-001`–`009`) are covered against a plain local fake gateway, and a private CA with a sealed secret was checked by hand against a local TLS server (2026-12-21) but by no automated test; the text queue, its limits and the phone number proof (`TEST-SMSQ-001`–`008`, `TEST-PHONE-001`–`008`) are covered the same way; no customer gateway has been seen, and recovery by text is not built. There is no simulator scenario for mail (the simulator has no mail server to read from) | Rehearse one real server of each encryption kind in the release rehearsal; compare the first customer gateway with ADR-0056 before installing | in progress |
+| P1 | App number-match second factor (issue #94, ADR-0049) | Device, challenge core, client API, administrator switch and reset, device required for sign-in with its reset request and switch (ADR-0050), console screens and simulator are done (`TEST-2FA-001`–`005`, `009`, `011`–`017` covered; `008` and `010` in progress). Open recovery (`TEST-2FA-006`, `007`, `TEST-RCV-001`–`006`) is covered; `profile_change` waits for issue #82, and the real client is separate | Implement the open recovery endpoints with issue #97 and the `profile_change` issue with issue #82, writing each test first | in progress |
+| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054, ADR-0056) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step is covered the same way (`TEST-RCVM-001`–`009`, ADR-0055); the SMS connection and test send (`TEST-SMS-001`–`009`) are covered against a plain local fake gateway, and a private CA with a sealed secret was checked by hand against a local TLS server (2026-12-21) but by no automated test; the text queue, its limits and the phone number proof (`TEST-SMSQ-001`–`008`, `TEST-PHONE-001`–`008`) are covered the same way; recovery by text is covered the same way (`TEST-RCVS-001`–`008`); no customer gateway has been seen; the recovery pages and `설정 > 인증` with `sms` were looked at by the owner on a local preview with a fake gateway (2026-12-21). There is no simulator scenario for mail (the simulator has no mail server to read from) | Rehearse one real server of each encryption kind in the release rehearsal; compare the first customer gateway with ADR-0056 before installing | in progress |
 | P1 | Open-entrance limits (issue #97, ADR-0052) | The counts are covered with the manual clock and over real HTTP for signup (`S20`). The recovery request limits are set and tested (`TEST-ENTRY-008`); there is no per-account console lock by decision, so a distributed guess against one administrator is slowed only by Argon2id and the password policy; nginx/Docker with `SYNAPSE_LAB_TRUSTED_PROXIES` set has not been run on a real host | Check a real proxy in the release rehearsal | in progress |
 | P2 | Deleted skill ciphertext | Skill deletion (owner, admin, user disposal) marks rows deleted but keeps ciphertext until the background cleanup in `docs/architecture.md` §5 exists | Implement the cleanup job, or remove blobs on skill deletion as artifacts do | missing |
 | P2 | Admin console artifact management | `docs/architecture.md` §8 defers artifact list/delete/retention screens to a later release | Plan with the console roadmap | missing |

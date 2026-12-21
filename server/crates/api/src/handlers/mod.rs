@@ -14,7 +14,7 @@ pub mod notifications;
 pub mod phone_verification;
 pub mod reactivation;
 pub mod recovery;
-pub mod recovery_mail;
+pub mod recovery_code;
 pub mod recovery_request;
 pub mod secret_scan_rules;
 pub mod skill_contribution;

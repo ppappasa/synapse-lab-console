@@ -5,7 +5,7 @@ import { isImeComposing } from "../lib/ime";
 import { readStoredTheme } from "../lib/preferences";
 import { PageShell } from "./PageShell";
 import { initialLanguage, SIGNUP_LANGUAGE_KEY } from "./SignupPage";
-import { SignupApi, SignupApiError, type RecoveryChallenge } from "./api";
+import { SignupApi, SignupApiError, type CodeWay, type RecoveryChallenge } from "./api";
 import { recoveryMessages, type SignupLanguage } from "./messages";
 
 const INPUT_CLASS =
@@ -20,11 +20,11 @@ type Step =
   | { name: "done"; value: string; expiresAt: string | null }
   | { name: "expired" }
   | { name: "sent" }
-  /** The mailed code and the new password are asked for (ADR-0055). */
-  | { name: "mailCode"; askedAt: number; resendAfter: number; validMinutes: number }
-  /** The login ID was mailed, if anything matched; the page cannot say which. */
-  | { name: "mailSent" }
-  | { name: "mailChanged" };
+  /** The sent code and the new password are asked for (ADR-0055). */
+  | { name: "code"; way: CodeWay; askedAt: number; resendAfter: number; validMinutes: number }
+  /** The login ID was sent, if anything matched; the page cannot say which. */
+  | { name: "idSent"; way: CodeWay }
+  | { name: "changed" };
 
 export type RecoveryKind = "password" | "loginId";
 
@@ -37,11 +37,11 @@ export const RECOVERY_PATHS: Record<string, RecoveryKind> = {
 /**
  * Help with a forgotten password or login ID. When the server offers the linked client's number
  * match (`recoveryChannels` has `app`, ADR-0049) the page asks for it, and when it offers mail
- * (`email`, ADR-0055) the code or the ID goes to the address on file; the request to an
- * administrator is offered on every installation, beside them (ADR-0044 decision 6, ADR-0053).
- * The page never learns whether an account exists: the number match answers with a number, a wrong
- * one only ever ends as "expired", the mail step always reads "accepted" and the administrator
- * request always reads "received".
+ * (`email`, ADR-0055) or text messages (`sms`, ADR-0056) the code or the ID goes to the address or
+ * number on file; the request to an administrator is offered on every installation, beside them
+ * (ADR-0044 decision 6, ADR-0053). The page never learns whether an account exists: the number
+ * match answers with a number, a wrong one only ever ends as "expired", the sending step always
+ * reads "accepted" and the administrator request always reads "received".
  */
 export function RecoveryPage({
   kind,
@@ -56,7 +56,8 @@ export function RecoveryPage({
   const t = recoveryMessages(language);
   const api = useMemo(() => client ?? new SignupApi(), [client]);
   const [offersApp, setOffersApp] = useState(false);
-  const [offersEmail, setOffersEmail] = useState(false);
+  /** The way to send a code, when the server offers one. */
+  const [codeWay, setCodeWay] = useState<CodeWay | null>(null);
   const [step, setStep] = useState<Step>({ name: "form" });
   const [loginId, setLoginId] = useState("");
   const [name, setName] = useState("");
@@ -84,7 +85,7 @@ export function RecoveryPage({
         if (!live) return;
         const channels = settings.recoveryChannels ?? [];
         setOffersApp(channels.includes("app"));
-        setOffersEmail(channels.includes("email"));
+        setCodeWay(channels.includes("email") ? "email" : channels.includes("sms") ? "sms" : null);
       })
       .catch(() => {
         // Without the settings the page shows the administrator route only.
@@ -134,12 +135,12 @@ export function RecoveryPage({
   }, [waitingFor, api, kind]);
 
   // While a code is asked for: count down to when a new one may be asked for.
-  const mailStepActive = step.name === "mailCode";
+  const codeStepActive = step.name === "code";
   useEffect(() => {
-    if (!mailStepActive) return;
+    if (!codeStepActive) return;
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(tick);
-  }, [mailStepActive]);
+  }, [codeStepActive]);
 
   function chooseLanguage(next: SignupLanguage) {
     setLanguage(next);
@@ -188,18 +189,18 @@ export function RecoveryPage({
     }
   }
 
-  /** The words for a refusal of the mail step: its own table first, then the shared one. */
-  function mailError(err: unknown): string {
+  /** The words for a refusal of the sending step: its own table first, then the shared one. */
+  function codeError(way: CodeWay, err: unknown): string {
     if (!(err instanceof SignupApiError)) return t.app.fallbackError;
-    const byField = err.field ? t.mail.errors[`${err.code}:${err.field}`] : undefined;
-    const base = byField ?? t.mail.errors[err.code] ?? t.app.errors[err.code] ?? t.app.fallbackError;
+    const words = t[way].errors;
+    const byField = err.field ? words[`${err.code}:${err.field}`] : undefined;
+    const base = byField ?? words[err.code] ?? t.app.errors[err.code] ?? t.app.fallbackError;
     return err.status === 429 && err.retryAfterSeconds
       ? `${base} ${t.app.retryAfter(err.retryAfterSeconds)}`
       : base;
   }
 
-  async function submitMail(e?: FormEvent) {
-    e?.preventDefault();
+  async function submitCode(way: CodeWay) {
     if (busy) return;
     if (!filled) {
       setError(t.app.required);
@@ -209,52 +210,55 @@ export function RecoveryPage({
     setError(null);
     try {
       if (kind === "password") {
-        const accepted = await api.requestPasswordMail(loginId, name);
+        const accepted = await api.requestPasswordCode(way, loginId, name);
         setNow(Date.now());
         setCode("");
         setNewPassword("");
         setRepeatPassword("");
         setStep({
-          name: "mailCode",
+          name: "code",
+          way,
           askedAt: Date.now(),
           resendAfter: accepted.resendAfterSeconds,
           validMinutes: accepted.codeValidMinutes ?? 10,
         });
       } else {
-        await api.requestLoginIdMail(name, department);
-        setStep({ name: "mailSent" });
+        await api.requestLoginId(way, name, department);
+        setStep({ name: "idSent", way });
       }
     } catch (err) {
-      setError(mailError(err));
-      if (err instanceof SignupApiError && err.code === "recovery_mail_unavailable") {
-        setOffersEmail(false);
+      setError(codeError(way, err));
+      if (
+        err instanceof SignupApiError &&
+        (err.code === "recovery_mail_unavailable" || err.code === "recovery_sms_unavailable")
+      ) {
+        setCodeWay(null);
       }
     } finally {
       setBusy(false);
     }
   }
 
-  async function changePassword(e?: FormEvent) {
-    e?.preventDefault();
+  async function changePassword(way: CodeWay) {
     if (busy) return;
     if (code.trim() === "" || newPassword === "" || repeatPassword === "") {
       setError(t.app.required);
       return;
     }
     if (newPassword !== repeatPassword) {
-      setError(t.mail.mismatch);
+      setError(t[way].mismatch);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await api.confirmPasswordMail(loginId, code.trim(), newPassword);
+      await api.confirmPasswordCode(way, loginId, code.trim(), newPassword);
       setNewPassword("");
       setRepeatPassword("");
       setCode("");
-      setStep({ name: "mailChanged" });
+      setStep({ name: "changed" });
     } catch (err) {
-      setError(mailError(err));
+      setError(codeError(way, err));
     } finally {
       setBusy(false);
     }
@@ -330,7 +334,7 @@ export function RecoveryPage({
   }
 
   const resendLeft =
-    step.name === "mailCode"
+    step.name === "code"
       ? Math.max(0, Math.ceil((step.askedAt + step.resendAfter * 1000 - now) / 1000))
       : 0;
   const secondsLeft =
@@ -339,12 +343,12 @@ export function RecoveryPage({
       : 0;
 
   // A way the person can finish alone, beside the administrator.
-  const offersSelf = offersApp || offersEmail;
+  const offersSelf = offersApp || codeWay !== null;
   // Alone, the administrator note is the page's answer. Beside another way it is shown only where
   // that way has no request button: while the number waits and after it expired (ADR-0049).
   const showsAdminNote = offersSelf
     ? step.name === "waiting" || step.name === "expired"
-    : !["done", "sent", "mailSent", "mailChanged"].includes(step.name);
+    : !["done", "sent", "idSent", "changed"].includes(step.name);
 
   return (
     <PageShell
@@ -359,16 +363,16 @@ export function RecoveryPage({
           onSubmit={(e) => {
             e.preventDefault();
             // The first way the server offers; the administrator when it offers none.
-            void (offersApp ? submit() : offersEmail ? submitMail() : askAdmin());
+            void (offersApp ? submit() : codeWay ? submitCode(codeWay) : askAdmin());
           }}
           className="mb-6 space-y-3"
           noValidate
         >
           <h2 className="text-[14px] font-bold text-[var(--text-primary)]">
-            {offersApp ? t.app.heading : offersEmail ? t.mail.heading : t.admin.heading}
+            {offersApp ? t.app.heading : codeWay ? t[codeWay].heading : t.admin.heading}
           </h2>
           <p className="text-[13px] text-[var(--text-secondary)]">
-            {offersApp ? t.app.intro[kind] : offersEmail ? t.mail.intro[kind] : t.admin.intro[kind]}
+            {offersApp ? t.app.intro[kind] : codeWay ? t[codeWay].intro[kind] : t.admin.intro[kind]}
           </p>
           {kind === "password" && field("recovery-login-id", t.app.loginId, loginId, setLoginId, "username")}
           {field("recovery-name", t.app.name, name, setName, "name")}
@@ -392,32 +396,32 @@ export function RecoveryPage({
               {t.app.submit}
             </BusyButton>
           )}
-          {offersEmail && (
+          {codeWay && (
             <>
               {offersApp && (
-                <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t.mail.intro[kind]}</p>
+                <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[codeWay].intro[kind]}</p>
               )}
               <BusyButton
                 type={offersApp ? "button" : "submit"}
                 busy={busy}
-                busyText={t.mail.submitting}
+                busyText={t[codeWay].submitting}
                 disabled={busy || !filled}
-                onClick={offersApp ? () => void submitMail() : undefined}
+                onClick={offersApp ? () => void submitCode(codeWay) : undefined}
                 className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
               >
-                {t.mail.submit[kind]}
+                {t[codeWay].submit[kind]}
               </BusyButton>
             </>
           )}
-          {(offersApp || offersEmail) && (
+          {offersSelf && (
             <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t.admin.intro[kind]}</p>
           )}
           <BusyButton
-            type={offersApp || offersEmail ? "button" : "submit"}
+            type={offersSelf ? "button" : "submit"}
             busy={busy}
             busyText={t.admin.submitting}
             disabled={busy || !filled}
-            onClick={offersApp || offersEmail ? () => void askAdmin() : undefined}
+            onClick={offersSelf ? () => void askAdmin() : undefined}
             className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
           >
             {t.admin.submit}
@@ -462,20 +466,24 @@ export function RecoveryPage({
         </section>
       )}
 
-      {step.name === "mailCode" && (
-        <form onSubmit={(e) => void changePassword(e)} className="mb-6 space-y-3" noValidate>
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.mail.codeHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.mail.codeBody(step.validMinutes)}</p>
-          {field("recovery-code-input", t.mail.code, code, (v) => setCode(v.replace(/\D/g, "")), "one-time-code", {
+      {step.name === "code" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void changePassword(step.way);
+          }} className="mb-6 space-y-3" noValidate>
+          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t[step.way].codeHeading}</h2>
+          <p className="text-[13px] text-[var(--text-secondary)]">{t[step.way].codeBody(step.validMinutes)}</p>
+          {field("recovery-code-input", t[step.way].code, code, (v) => setCode(v.replace(/\D/g, "")), "one-time-code", {
             inputMode: "numeric",
             maxLength: 6,
           })}
-          {field("recovery-new-password", t.mail.newPassword, newPassword, setNewPassword, "new-password", {
+          {field("recovery-new-password", t[step.way].newPassword, newPassword, setNewPassword, "new-password", {
             type: "password",
           })}
           {field(
             "recovery-repeat-password",
-            t.mail.confirmPassword,
+            t[step.way].confirmPassword,
             repeatPassword,
             setRepeatPassword,
             "new-password",
@@ -492,21 +500,21 @@ export function RecoveryPage({
           <BusyButton
             type="submit"
             busy={busy}
-            busyText={t.mail.changing}
+            busyText={t[step.way].changing}
             disabled={busy || code.length !== 6 || newPassword === "" || repeatPassword === ""}
             className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
           >
-            {t.mail.change}
+            {t[step.way].change}
           </BusyButton>
           <button
             type="button"
             disabled={busy || resendLeft > 0}
-            onClick={() => void submitMail()}
+            onClick={() => void submitCode(step.way)}
             className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
           >
-            {resendLeft > 0 ? t.mail.resendIn(resendLeft) : t.mail.resend}
+            {resendLeft > 0 ? t[step.way].resendIn(resendLeft) : t[step.way].resend}
           </button>
-          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t.mail.adminInstead}</p>
+          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[step.way].adminInstead}</p>
           <BusyButton
             type="button"
             busy={busy}
@@ -520,10 +528,10 @@ export function RecoveryPage({
         </form>
       )}
 
-      {step.name === "mailSent" && (
+      {step.name === "idSent" && (
         <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.mail.idSentHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.mail.idSentBody}</p>
+          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t[step.way].idSentHeading}</h2>
+          <p className="text-[13px] text-[var(--text-secondary)]">{t[step.way].idSentBody}</p>
           {error && (
             <p
               role="alert"
@@ -532,7 +540,7 @@ export function RecoveryPage({
               {error}
             </p>
           )}
-          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t.mail.adminInstead}</p>
+          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[step.way].adminInstead}</p>
           <BusyButton
             type="button"
             busy={busy}
@@ -546,10 +554,10 @@ export function RecoveryPage({
         </section>
       )}
 
-      {step.name === "mailChanged" && (
+      {step.name === "changed" && (
         <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.mail.changedHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.mail.changedBody}</p>
+          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.changed.heading}</h2>
+          <p className="text-[13px] text-[var(--text-secondary)]">{t.changed.body}</p>
         </section>
       )}
 
