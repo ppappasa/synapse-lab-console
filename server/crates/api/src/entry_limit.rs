@@ -48,6 +48,10 @@ pub enum Entry {
     /// Typing the mailed code with the new password. Every call counts, so the code cannot be
     /// guessed by asking for new ones: the code's own five tries are a second, narrower limit.
     PasswordRecoveryCode,
+    /// The same three for text messages (ADR-0056 decision 12).
+    PasswordRecoverySms,
+    LoginIdRecoverySms,
+    PasswordRecoverySmsCode,
 }
 
 impl Entry {
@@ -64,6 +68,9 @@ impl Entry {
             Entry::PasswordRecoveryMail => "password_recovery_mail",
             Entry::LoginIdRecoveryMail => "login_id_recovery_mail",
             Entry::PasswordRecoveryCode => "password_recovery_code",
+            Entry::PasswordRecoverySms => "password_recovery_sms",
+            Entry::LoginIdRecoverySms => "login_id_recovery_sms",
+            Entry::PasswordRecoverySmsCode => "password_recovery_sms_code",
         }
     }
 }
@@ -114,7 +121,9 @@ pub fn default_rule(entry: Entry, scope: Scope) -> Option<Rule> {
             | Entry::PasswordRecoveryAdmin
             | Entry::LoginIdRecoveryAdmin
             | Entry::PasswordRecoveryMail
-            | Entry::LoginIdRecoveryMail,
+            | Entry::LoginIdRecoveryMail
+            | Entry::PasswordRecoverySms
+            | Entry::LoginIdRecoverySms,
             Scope::Ip,
         ) => rule(5, HOUR),
         (
@@ -123,7 +132,9 @@ pub fn default_rule(entry: Entry, scope: Scope) -> Option<Rule> {
             | Entry::PasswordRecoveryAdmin
             | Entry::LoginIdRecoveryAdmin
             | Entry::PasswordRecoveryMail
-            | Entry::LoginIdRecoveryMail,
+            | Entry::LoginIdRecoveryMail
+            | Entry::PasswordRecoverySms
+            | Entry::LoginIdRecoverySms,
             Scope::LoginId,
         ) => rule(3, DAY),
         (
@@ -132,14 +143,20 @@ pub fn default_rule(entry: Entry, scope: Scope) -> Option<Rule> {
             | Entry::PasswordRecoveryAdmin
             | Entry::LoginIdRecoveryAdmin
             | Entry::PasswordRecoveryMail
-            | Entry::LoginIdRecoveryMail,
+            | Entry::LoginIdRecoveryMail
+            | Entry::PasswordRecoverySms
+            | Entry::LoginIdRecoverySms,
             Scope::All,
         ) => rule(200, DAY),
         // Typing a code takes several tries (a typo, a password the policy refuses), so these are
         // wider than the asking limits; the code's own five tries stay the narrow limit.
-        (Entry::PasswordRecoveryCode, Scope::Ip) => rule(20, HOUR),
-        (Entry::PasswordRecoveryCode, Scope::LoginId) => rule(15, DAY),
-        (Entry::PasswordRecoveryCode, Scope::All) => rule(1000, DAY),
+        (Entry::PasswordRecoveryCode | Entry::PasswordRecoverySmsCode, Scope::Ip) => rule(20, HOUR),
+        (Entry::PasswordRecoveryCode | Entry::PasswordRecoverySmsCode, Scope::LoginId) => {
+            rule(15, DAY)
+        }
+        (Entry::PasswordRecoveryCode | Entry::PasswordRecoverySmsCode, Scope::All) => {
+            rule(1000, DAY)
+        }
         _ => None,
     }
 }

@@ -44,7 +44,7 @@ use crate::error::ApiError;
 use crate::handlers::{
     admin, admin_skill_deletions, admin_skills, admin_terms, admin_user_deletions, approvals,
     artifacts, delegates, device_reset, email_verification, groups, mail_settings, notifications,
-    phone_verification, reactivation, recovery, recovery_mail, recovery_request, secret_scan_rules,
+    phone_verification, reactivation, recovery, recovery_code, recovery_request, secret_scan_rules,
     skill_contribution, skill_deletion, skill_files, skills, sms_settings,
     two_factor as two_factor_routes, user_auth, user_deletion,
 };
@@ -127,15 +127,28 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         // file when it is verified (ADR-0055)
         .route(
             "/v1/synapse-lab/recovery/password/email",
-            post(recovery_mail::v1_recovery_password_mail),
+            post(recovery_code::v1_recovery_password_mail),
         )
         .route(
             "/v1/synapse-lab/recovery/password/email/confirm",
-            post(recovery_mail::v1_recovery_password_mail_confirm),
+            post(recovery_code::v1_recovery_password_mail_confirm),
         )
         .route(
             "/v1/synapse-lab/recovery/login-id/email",
-            post(recovery_mail::v1_recovery_login_id_mail),
+            post(recovery_code::v1_recovery_login_id_mail),
+        )
+        // The same by text message, to the proven number on file (ADR-0056 decision 12)
+        .route(
+            "/v1/synapse-lab/recovery/password/sms",
+            post(recovery_code::v1_recovery_password_sms),
+        )
+        .route(
+            "/v1/synapse-lab/recovery/password/sms/confirm",
+            post(recovery_code::v1_recovery_password_sms_confirm),
+        )
+        .route(
+            "/v1/synapse-lab/recovery/login-id/sms",
+            post(recovery_code::v1_recovery_login_id_sms),
         )
         .route(
             "/admin/api/users/recovery-requests",

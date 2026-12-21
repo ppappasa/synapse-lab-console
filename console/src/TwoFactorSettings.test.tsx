@@ -32,6 +32,7 @@ function fakeServer(
   options: {
     method?: string;
     mail?: boolean;
+    sms?: boolean;
     deviceRequired?: boolean;
     conflict?: boolean;
   } = {}
@@ -40,15 +41,16 @@ function fakeServer(
   let version = 1;
   let chosen = options.method ?? "app";
   const mail = options.mail ?? false;
+  const sms = options.sms ?? false;
   let deviceRequired = options.deviceRequired ?? true;
   const settings = () => ({
     version,
     method: chosen,
-    effectiveMethod: chosen === "email" && !mail ? "app" : chosen,
+    effectiveMethod: (chosen === "email" && !mail) || (chosen === "sms" && !sms) ? "app" : chosen,
     methods: [
       { method: "app", available: true, registeredDevices: 12 },
       { method: "email", available: mail, verifiedAccounts: 8, eligibleAccounts: 15 },
-      { method: "sms", available: false },
+      { method: "sms", available: sms, verifiedAccounts: 3, eligibleAccounts: 15 },
     ],
     device: { required: deviceRequired, registeredAccounts: 12, unregisteredAccounts: 3 },
   });
@@ -133,14 +135,14 @@ describe("설정 > 인증", () => {
     expect(await screen.findByRole("heading", { name: "인증" })).toBeTruthy();
     expect(chosen("앱 숫자 매칭")).toBe(true);
     expect(within(current()).getByText("등록 기기 12대")).toBeTruthy();
-    // Mail cannot be chosen before it is set up, nor text messages before they exist: the
-    // segments are off and say why.
+    // Mail and text messages cannot be chosen before they are set up: the segments are off and
+    // say why.
     expect(segment("이메일 코드").disabled).toBe(true);
     expect(segment("문자 코드").disabled).toBe(true);
     const why = (name: string) =>
       document.getElementById(segment(name).getAttribute("aria-describedby")!)!.textContent;
     expect(why("이메일 코드")).toContain("시험 발송에 성공해야");
-    expect(why("문자 코드")).toContain("문자 코드로 확인하는 기능은 아직 제공하지 않습니다");
+    expect(why("문자 코드")).toContain("문자 게이트웨이를 연결하고 시험 발송에 성공해야");
     // Pressing the chosen one asks for nothing.
     fireEvent.click(segment("앱 숫자 매칭"));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -212,8 +214,39 @@ describe("설정 > 인증", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "변경" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText(/시험 발송에 성공해야 고를 수 있습니다\.$/)).toBeTruthy();
+    expect(await screen.findByText(/이 방법은 연동을 설정하고/)).toBeTruthy();
     expect(chosen("앱 숫자 매칭")).toBe(true);
+  });
+
+  it("lets text messages be chosen once the gateway passed its test, saying how many it reaches", async () => {
+    const api = fakeServer({ sms: true });
+    await openPage(api);
+    expect(segment("문자 코드").disabled).toBe(false);
+    fireEvent.click(segment("문자 코드"));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/전화번호 인증을 마친 계정은 15명 중 3명/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "문자 게이트웨이 도입" } });
+    typePassword(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "변경" }));
+
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
+        version: 1,
+        method: "sms",
+        reason: "문자 게이트웨이 도입",
+      })
+    );
+    await waitFor(() => expect(chosen("문자 코드")).toBe(true));
+    expect(within(current()).getByText("문자 게이트웨이 연결됨 · 전화번호 인증 3/15명")).toBeTruthy();
+    expect(within(current()).getByRole("button", { name: "연동 설정 열기" })).toBeTruthy();
+  });
+
+  it("says the app applies while the chosen text gateway cannot work", async () => {
+    const api = fakeServer({ method: "sms" });
+    await openPage(api);
+    expect(screen.getByTestId("method-fallback-note").textContent).toContain("문자 코드");
+    expect(within(current()).getByText(/문자 게이트웨이 연결을 확인하고/)).toBeTruthy();
   });
 });
 

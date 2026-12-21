@@ -6,7 +6,9 @@ export type SignupResubmitRequest = components["schemas"]["SignupResubmitRequest
 export type RecoveryChallenge = components["schemas"]["RecoveryChallenge"];
 export type RecoveryPasswordResult = components["schemas"]["RecoveryPasswordResult"];
 export type RecoveryLoginIdResult = components["schemas"]["RecoveryLoginIdResult"];
-export type RecoveryMailAccepted = components["schemas"]["RecoveryMailAccepted"];
+export type RecoverySendAccepted = components["schemas"]["RecoverySendAccepted"];
+/** How a sent code travels; the method's key in `recoveryChannels` (ADR-0055, ADR-0056). */
+export type CodeWay = "email" | "sms";
 export type SignupErrorBody = components["schemas"]["ErrorBody"];
 
 /** A refusal from the signup endpoints, with the server's `code` and the field it names. */
@@ -104,22 +106,27 @@ export class SignupApi {
     });
   }
 
-  /** Asks for a code to be mailed to the address on file. The answer is the same whatever matched. */
-  requestPasswordMail(loginId: string, name: string): Promise<RecoveryMailAccepted> {
-    return this.send("POST", "/v1/synapse-lab/recovery/password/email", { loginId, name });
+  /** Asks for a code to be sent to the address or number on file. The answer is the same whatever matched. */
+  requestPasswordCode(way: CodeWay, loginId: string, name: string): Promise<RecoverySendAccepted> {
+    return this.send("POST", `/v1/synapse-lab/recovery/password/${way}`, { loginId, name });
   }
 
-  /** Asks for the login ID to be mailed to the address on file. The answer is always the same. */
-  requestLoginIdMail(name: string, department: string): Promise<RecoveryMailAccepted> {
-    return this.send("POST", "/v1/synapse-lab/recovery/login-id/email", {
+  /** Asks for the login ID to be sent there. The answer is always the same. */
+  requestLoginId(way: CodeWay, name: string, department: string): Promise<RecoverySendAccepted> {
+    return this.send("POST", `/v1/synapse-lab/recovery/login-id/${way}`, {
       name,
       department: department.trim() === "" ? null : department,
     });
   }
 
-  /** Sets the new password with the mailed code. */
-  confirmPasswordMail(loginId: string, code: string, newPassword: string): Promise<{ changed: boolean }> {
-    return this.send("POST", "/v1/synapse-lab/recovery/password/email/confirm", {
+  /** Sets the new password with the sent code. */
+  confirmPasswordCode(
+    way: CodeWay,
+    loginId: string,
+    code: string,
+    newPassword: string
+  ): Promise<{ changed: boolean }> {
+    return this.send("POST", `/v1/synapse-lab/recovery/password/${way}/confirm`, {
       loginId,
       code,
       newPassword,

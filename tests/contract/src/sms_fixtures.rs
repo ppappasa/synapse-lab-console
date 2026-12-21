@@ -101,6 +101,26 @@ pub async fn texted(w: &World, client: &TestClient, seen: &Texts) -> String {
     texted_code(messages.last().unwrap())
 }
 
+/// Proves the number of `login_id` through the account screen, with the code the fake gateway
+/// received, and forgets what was texted.
+pub async fn verify_number(w: &World, seen: &Texts, login_id: &str, password: &str) {
+    let console = console_login(&w.server, login_id, password).await;
+    let code = texted(w, &console, seen).await;
+    expect(
+        console
+            .post_json(PHONE_CONFIRM, &json!({ "code": code }))
+            .await,
+        StatusCode::OK,
+    );
+    seen.lock().unwrap().clear();
+}
+
+/// The words of a text the gateway received.
+pub fn text_of(request: &GatewayRequest) -> String {
+    let body: Value = serde_json::from_str(&request.body).expect("a JSON body");
+    body["msg"].as_str().expect("the text").to_owned()
+}
+
 pub async fn account(client: &TestClient) -> AdminAccountResponse {
     expect(client.get(ACCOUNT).await, StatusCode::OK).json()
 }

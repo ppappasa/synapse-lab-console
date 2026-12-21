@@ -1256,7 +1256,10 @@ export interface ConsoleMessages {
     methodEmailReady: (verified: number, eligible: number) => string;
     methodEmailMissing: string;
     methodEmailBroken: string;
+    methodSmsReady: (verified: number, eligible: number) => string;
     methodSmsMissing: string;
+    methodSmsBroken: string;
+    methodModalSms: (verified: number, eligible: number) => string;
     methodFallbackNote: (chosen: string, applied: string) => string;
     methodModalTitle: (name: string) => string;
     methodModalEmail: (verified: number, eligible: number) => string;
@@ -2627,7 +2630,7 @@ const KO_MESSAGES: ConsoleMessages = {
     methodHelp: {
       app: "웹에 보이는 4자리 숫자를 연계 클라이언트에서 입력해 본인임을 확인합니다. 숫자는 2분 안에 입력해야 하고, 3번 틀리면 그 요청이 닫히며, 5번 연속 틀리면 15분간 승인할 수 없습니다. (기본값)",
       email: "계정에 인증해 둔 이메일 주소로 6자리 코드를 보냅니다. 아이디 찾기는 그 주소로 아이디를 보냅니다.",
-      sms: "휴대폰 번호로 6자리 코드를 보냅니다.",
+      sms: "계정에 인증해 둔 휴대폰 번호로 6자리 코드를 문자로 보냅니다. 아이디 찾기는 그 번호로 아이디를 보냅니다.",
     },
     methodSectionHelp:
       "본인 확인이 필요할 때 쓰는 방법 하나를 고릅니다. 지금은 비밀번호·아이디 찾기에 쓰며 로그인에는 쓰지 않습니다. 관리자 계정은 대상이 아니고, 어느 방법이든 관리자에게 요청하는 경로는 남습니다.",
@@ -2638,14 +2641,19 @@ const KO_MESSAGES: ConsoleMessages = {
       `메일 서버 연결됨 · 이메일 인증 ${verified}/${eligible}명`,
     methodEmailMissing: "메일 서버를 연결하고 시험 발송에 성공해야 고를 수 있습니다.",
     methodEmailBroken: "메일 서버 연결을 확인하고 시험 발송에 성공하면 다시 적용됩니다.",
-    methodSmsMissing: "문자 코드로 확인하는 기능은 아직 제공하지 않습니다.",
+    methodSmsReady: (verified, eligible) =>
+      `문자 게이트웨이 연결됨 · 전화번호 인증 ${verified}/${eligible}명`,
+    methodSmsMissing: "문자 게이트웨이를 연결하고 시험 발송에 성공해야 고를 수 있습니다.",
+    methodSmsBroken: "문자 게이트웨이 연결을 확인하고 시험 발송에 성공하면 다시 적용됩니다.",
+    methodModalSms: (verified, eligible) =>
+      `전화번호 인증을 마친 계정은 ${eligible}명 중 ${verified}명입니다. 나머지는 인증하기 전까지 관리자에게 요청해야 합니다. 대기 중인 앱 확인 요청은 끝나고, 등록된 기기는 그대로 남습니다.`,
     methodFallbackNote: (chosen, applied) =>
       `선택한 방법(${chosen})을 지금 쓸 수 없어 ${applied}을 적용합니다. 연동 설정을 확인하고 시험 발송을 해 주세요. ${applied}을 누르면 그 방법으로 고정할 수 있습니다.`,
     methodModalTitle: (name) => `본인 확인 방법 변경: ${name}`,
     methodModalEmail: (verified, eligible) =>
       `이메일 인증을 마친 계정은 ${eligible}명 중 ${verified}명입니다. 나머지는 인증하기 전까지 관리자에게 요청해야 합니다. 대기 중인 앱 확인 요청은 끝나고, 등록된 기기는 그대로 남습니다.`,
     methodModalOther:
-      "바꾸면 이전 방법으로 대기 중인 확인(메일로 보낸 코드 포함)은 쓸 수 없게 됩니다. 이메일 주소 인증 상태와 등록된 기기는 그대로 남습니다.",
+      "바꾸면 이전 방법으로 대기 중인 확인(메일·문자로 보낸 코드 포함)은 쓸 수 없게 됩니다. 이메일 주소·전화번호 인증 상태와 등록된 기기는 그대로 남습니다.",
     methodModalConfirm: "변경",
     twoFactorDeviceSection: "기기",
     twoFactorMethodSection: "본인 확인 방법",
@@ -2666,7 +2674,7 @@ const KO_MESSAGES: ConsoleMessages = {
     twoFactorSaveFailed: "2차 인증 설정을 바꾸지 못했습니다.",
     sms: {
       heading: "문자(SMS)",
-      help: "고객사의 문자 발송 API를 등록합니다. 등록하지 않아도 모든 기능은 그대로 동작합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다. 지금은 시험 발송과 설정 > 계정의 전화번호 인증에 씁니다.",
+      help: "고객사의 문자 발송 API를 등록합니다. 등록하지 않아도 모든 기능은 그대로 동작합니다. 저장한 뒤 시험 발송에 성공해야 사용 가능 상태가 됩니다. 시험 발송과 설정 > 계정의 전화번호 인증에 쓰고, 설정 > 인증에서 문자 코드를 고르면 비밀번호·아이디 찾기에도 씁니다.",
       statusNone: "등록되지 않음",
       statusUntested: "등록됨, 시험 발송 전",
       statusAvailable: "사용 가능",
@@ -3019,7 +3027,7 @@ const KO_MESSAGES: ConsoleMessages = {
         "user.unlock": "사용자 잠금 해제",
         "user.delete": "사용자 삭제",
         "user.password_reset": "비밀번호 초기화",
-        "user.password_recovery": "비밀번호 찾기(앱 확인·메일 코드)",
+        "user.password_recovery": "비밀번호 찾기(앱 확인·메일 코드·문자 코드)",
         "user.login_id_recovery": "아이디 찾기(앱 확인)",
         "user.roles_update": "관리자 역할 변경",
         "user.session_revoke": "사용자 세션 종료",
@@ -3070,6 +3078,7 @@ const KO_MESSAGES: ConsoleMessages = {
         "two_factor.device_reset_withdrawn": "기기 초기화 요청 철회",
         "user.recovery_requested": "찾기 요청 접수(관리자 도움)",
         "user.recovery_mail_queued": "찾기 메일 발송 대기열 등록",
+        "user.recovery_sms_queued": "찾기 문자 발송 대기열 등록",
         "user.recovery_request_approved": "찾기 요청 승인",
         "user.recovery_request_rejected": "찾기 요청 반려",
         "two_factor.challenge_issued": "2차 인증 요청 발급",
@@ -4232,7 +4241,7 @@ const EN_MESSAGES: ConsoleMessages = {
     methodHelp: {
       app: "The person types the 4-digit number shown on the web page into the linked client. The number must be entered within 2 minutes, 3 wrong numbers close that request, and 5 wrong in a row block approving for 15 minutes. (Default)",
       email: "A 6-digit code goes to the address proven on the account. For a forgotten ID, the ID is mailed there.",
-      sms: "A 6-digit code goes to the phone number.",
+      sms: "A 6-digit code is texted to the number proven on the account. For a forgotten ID, the ID is texted there.",
     },
     methodSectionHelp:
       "Choose the one method used to prove who someone is. Today it is used to find a forgotten password or ID, not to sign in. Administrator accounts are not covered, and asking an administrator stays possible with every method.",
@@ -4243,14 +4252,19 @@ const EN_MESSAGES: ConsoleMessages = {
       `Mail server connected · ${verified} of ${eligible} accounts have a proven address`,
     methodEmailMissing: "Connect a mail server and pass its test send to choose this.",
     methodEmailBroken: "Check the mail connection and pass its test send; this then applies again.",
-    methodSmsMissing: "Confirming by text message is not offered yet.",
+    methodSmsReady: (verified, eligible) =>
+      `SMS gateway connected · ${verified} of ${eligible} accounts have a proven number`,
+    methodSmsMissing: "Connect an SMS gateway and pass its test send to choose this.",
+    methodSmsBroken: "Check the SMS gateway and pass its test send; this then applies again.",
+    methodModalSms: (verified, eligible) =>
+      `${verified} of ${eligible} accounts have proven a phone number. The others must ask an administrator until they do. Waiting app requests end; registered devices stay.`,
     methodFallbackNote: (chosen, applied) =>
       `The chosen method (${chosen}) cannot work now, so ${applied} applies. Check the integration settings and send a test, or press ${applied} to keep it.`,
     methodModalTitle: (name) => `Change verification method: ${name}`,
     methodModalEmail: (verified, eligible) =>
       `${verified} of ${eligible} accounts have proven an email address. The others must ask an administrator until they do. Waiting app requests end; registered devices stay.`,
     methodModalOther:
-      "Anything waiting under the previous method, including mailed codes, stops working. Proven email addresses and registered devices stay.",
+      "Anything waiting under the previous method, including mailed or texted codes, stops working. Proven email addresses, phone numbers and registered devices stay.",
     methodModalConfirm: "Change",
     twoFactorDeviceSection: "Device",
     twoFactorMethodSection: "Verification method",
@@ -4271,7 +4285,7 @@ const EN_MESSAGES: ConsoleMessages = {
     twoFactorSaveFailed: "Could not change the second-factor settings.",
     sms: {
       heading: "Text messages (SMS)",
-      help: "Registers the company's API for sending text messages. Every feature keeps working without it. After saving, a test send has to pass before it counts as available. It is used by the test send and by phone number verification under Settings > Account.",
+      help: "Registers the company's API for sending text messages. Every feature keeps working without it. After saving, a test send has to pass before it counts as available. It is used by the test send, by phone number verification under Settings > Account, and, once text message codes are chosen under Settings > Authentication, to find a forgotten password or ID.",
       statusNone: "Not set up",
       statusUntested: "Saved, not tested yet",
       statusAvailable: "Available",
@@ -4625,7 +4639,7 @@ const EN_MESSAGES: ConsoleMessages = {
         "user.unlock": "Unlocked a user",
         "user.delete": "Deleted a user",
         "user.password_reset": "Reset a password",
-        "user.password_recovery": "Password recovery (app approval or mailed code)",
+        "user.password_recovery": "Password recovery (app approval, mailed or texted code)",
         "user.login_id_recovery": "Login ID recovery (app approval)",
         "user.roles_update": "Changed admin roles",
         "user.session_revoke": "Ended a user session",
@@ -4676,6 +4690,7 @@ const EN_MESSAGES: ConsoleMessages = {
         "two_factor.device_reset_withdrawn": "Withdrew a device reset request",
         "user.recovery_requested": "Recovery help requested",
         "user.recovery_mail_queued": "Recovery mail queued",
+        "user.recovery_sms_queued": "Recovery text message queued",
         "user.recovery_request_approved": "Approved a recovery request",
         "user.recovery_request_rejected": "Rejected a recovery request",
         "two_factor.challenge_issued": "Issued a second-factor request",

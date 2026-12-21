@@ -2,7 +2,7 @@
 //!
 //! An installation uses **one** method at a time, chosen by the system administrator in
 //! `설정 > 인증`: the linked client's number match (`app`, ADR-0049), a code by mail (`email`) or
-//! by text message (`sms`, not built). The choice is not about a purpose: password and login ID
+//! by text message (`sms`, ADR-0056). The choice is not about a purpose: password and login ID
 //! recovery use it today, and any later feature that has to know who is asking uses the same one
 //! ([`Purpose`]). There is no "off": `app` needs no connection and is what applies whenever the
 //! chosen method cannot work.
@@ -15,6 +15,7 @@ use synapse_lab_crypto::{hmac_sha256_hex, verify_hmac_sha256_hex};
 
 use crate::error::ApiError;
 use crate::mail;
+use crate::sms;
 use crate::state::AppState;
 use crate::two_factor::{load_methods, Purpose};
 
@@ -45,8 +46,8 @@ impl Method {
     }
 }
 
-/// Whether `method` can work on this installation now: `app` always, `email` while the mail
-/// connection is saved and its last test passed, `sms` not yet.
+/// Whether `method` can work on this installation now: `app` always, `email` and `sms` while the
+/// mail connection or the SMS gateway is saved and its last test passed.
 pub(crate) async fn is_available(
     conn: &mut SqliteConnection,
     method: Method,
@@ -54,7 +55,7 @@ pub(crate) async fn is_available(
     Ok(match method {
         Method::App => true,
         Method::Email => mail::load(&mut *conn).await?.is_available(),
-        Method::Sms => false,
+        Method::Sms => sms::load(&mut *conn).await?.is_available(),
     })
 }
 

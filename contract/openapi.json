@@ -9383,7 +9383,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecoveryMailAccepted"
+                  "$ref": "#/components/schemas/RecoverySendAccepted"
                 }
               }
             }
@@ -9400,6 +9400,67 @@
           },
           "403": {
             "description": "No tested mail connection (`recovery_mail_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this name or overall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synapse-lab/recovery/login-id/sms": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Texts the login ID to the number on file, when it was proven. The page never shows the ID.",
+        "operationId": "v1_recovery_login_id_sms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryLoginIdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted; the same answer whether or not anything was queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverySendAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested SMS gateway (`recovery_sms_unavailable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9597,7 +9658,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecoveryMailAccepted"
+                  "$ref": "#/components/schemas/RecoverySendAccepted"
                 }
               }
             }
@@ -9676,6 +9737,129 @@
           },
           "403": {
             "description": "No tested mail connection (`recovery_mail_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this ID or overall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synapse-lab/recovery/password/sms": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Texts a code for a new password to the number on file, when it was proven.",
+        "operationId": "v1_recovery_password_sms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted; the same answer whether or not anything was queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverySendAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested SMS gateway (`recovery_sms_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this ID or overall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synapse-lab/recovery/password/sms/confirm": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Sets the new password with the texted code. Ends every session of the account. A wrong,",
+        "description": "expired, used up or never issued code, and a login ID with no code, all answer the same\n`400 recovery_code_invalid`; the fifth wrong try deletes the code.",
+        "operationId": "v1_recovery_password_sms_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryPasswordCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The password was changed and every session ended; sign in with it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryPasswordChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input or a password the rules refuse (`validation_error`), the new password equals the current one (`validation_error`, the code stays valid), or a code that does not work (`recovery_code_invalid`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested SMS gateway (`recovery_sms_unavailable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13843,7 +14027,7 @@
           "eligibleAccounts": {
             "type": "integer",
             "format": "int64",
-            "description": "For `email`: active accounts without an administrator role.",
+            "description": "For `email` and `sms`: active accounts without an administrator role.",
             "nullable": true
           },
           "method": {
@@ -13859,7 +14043,7 @@
           "verifiedAccounts": {
             "type": "integer",
             "format": "int64",
-            "description": "For `email`: active accounts without an administrator role that proved their address.",
+            "description": "For `email` and `sms`: active accounts without an administrator role that proved their\naddress, or their number.",
             "nullable": true
           }
         }
@@ -16680,31 +16864,9 @@
           }
         }
       },
-      "RecoveryMailAccepted": {
-        "type": "object",
-        "description": "The one answer to a request for a password reset code or the login ID by mail (ADR-0055\ndecision 2). The numbers are fixed, so the answer is the same whether or not anything was\nqueued: it says what the page may promise, never that a message exists.",
-        "required": [
-          "resendAfterSeconds"
-        ],
-        "properties": {
-          "codeValidMinutes": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How long a code works once mailed (password reset only).",
-            "nullable": true,
-            "minimum": 0
-          },
-          "resendAfterSeconds": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The least wait before asking again.",
-            "minimum": 0
-          }
-        }
-      },
       "RecoveryPasswordChanged": {
         "type": "object",
-        "description": "The password was changed with a mailed code; every session of the account has ended.",
+        "description": "The password was changed with a sent code; every session of the account has ended.",
         "required": [
           "changed"
         ],
@@ -16717,7 +16879,7 @@
       },
       "RecoveryPasswordCodeRequest": {
         "type": "object",
-        "description": "Sets a new password with the code that was mailed to the address on file.",
+        "description": "Sets a new password with the code that was sent to the address or number on file.",
         "required": [
           "loginId",
           "code",
@@ -16726,7 +16888,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "The six digits from the mail."
+            "description": "The six digits from the mail or text message."
           },
           "loginId": {
             "type": "string"
@@ -16765,6 +16927,28 @@
           },
           "temporaryPassword": {
             "type": "string"
+          }
+        }
+      },
+      "RecoverySendAccepted": {
+        "type": "object",
+        "description": "The one answer to a request for a password reset code or the login ID by mail or text message\n(ADR-0055 decision 2, ADR-0056 decision 12). The numbers are fixed, so the answer is the same whether or not anything was\nqueued: it says what the page may promise, never that a message exists.",
+        "required": [
+          "resendAfterSeconds"
+        ],
+        "properties": {
+          "codeValidMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long a code works once sent (password reset only).",
+            "nullable": true,
+            "minimum": 0
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The least wait before asking again.",
+            "minimum": 0
           }
         }
       },
