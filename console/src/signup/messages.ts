@@ -258,7 +258,12 @@ export type { Messages as SignupMessages };
 export interface RecoveryMessages {
   language: string;
   title: Record<"password" | "loginId", string>;
+  /** Under the title when only an administrator can help. */
   subtitle: string;
+  /** Under the title when the page offers a way the person can finish alone. */
+  subtitleSelf: string;
+  /** Heads the administrator note shown while such a way has no request button of its own. */
+  alsoHeading: string;
   heading: string;
   body: Record<"password" | "loginId", string>;
   toLogin: string;
@@ -271,6 +276,30 @@ export interface RecoveryMessages {
     sentHeading: string;
     sentBody: Record<"password" | "loginId", string>;
     sentNote: string;
+  };
+  /** The way through the address on file (ADR-0055); shown only when the server offers it. */
+  mail: {
+    heading: string;
+    intro: Record<"password" | "loginId", string>;
+    submit: Record<"password" | "loginId", string>;
+    submitting: string;
+    codeHeading: string;
+    codeBody: (minutes: number) => string;
+    code: string;
+    newPassword: string;
+    confirmPassword: string;
+    change: string;
+    changing: string;
+    mismatch: string;
+    resend: string;
+    resendIn: (seconds: number) => string;
+    changedHeading: string;
+    changedBody: string;
+    idSentHeading: string;
+    idSentBody: string;
+    adminInstead: string;
+    /** By the server's error `code`, or `validation_error:<field>` for one named field. */
+    errors: Record<string, string>;
   };
   /** The way through the linked client (ADR-0049); shown only when the server offers it. */
   app: {
@@ -291,7 +320,6 @@ export interface RecoveryMessages {
     doneHeading: Record<"password" | "loginId", string>;
     doneBody: Record<"password" | "loginId", string>;
     once: string;
-    adminAlso: string;
     required: string;
     errors: Record<string, string>;
     fallbackError: string;
@@ -303,6 +331,8 @@ const recoveryKo: RecoveryMessages = {
   language: "언어",
   title: { password: "Synapse Lab 비밀번호 찾기", loginId: "Synapse Lab 아이디 찾기" },
   subtitle: "관리자가 본인을 확인한 뒤 알려 드립니다.",
+  subtitleSelf: "본인을 확인한 뒤 진행합니다.",
+  alsoHeading: "관리자에게 요청할 수도 있습니다",
   heading: "지금은 관리자에게 요청해 주세요",
   body: {
     password:
@@ -329,6 +359,43 @@ const recoveryKo: RecoveryMessages = {
     },
     sentNote:
       "처리 결과는 이 화면에 나타나지 않습니다. 오래 연락이 없으면 관리자에게 직접 문의하세요.",
+  },
+  mail: {
+    heading: "등록된 이메일로 받기",
+    intro: {
+      password:
+        "아이디와 이름을 입력하면, 계정에 등록되어 있고 인증을 마친 이메일 주소로 코드를 보냅니다. 이 화면에 쓴 주소로는 보내지 않습니다. 받은 코드로 새 비밀번호를 정합니다.",
+      loginId:
+        "이름을 입력하면, 계정에 등록되어 있고 인증을 마친 이메일 주소로 아이디를 보냅니다. 이 화면에는 아이디가 나타나지 않습니다. 같은 이름이 둘 이상이면 부서까지 같아야 합니다.",
+    },
+    submit: { password: "메일로 코드 받기", loginId: "메일로 아이디 받기" },
+    submitting: "요청하는 중",
+    codeHeading: "메일로 받은 코드를 입력하세요",
+    codeBody: (m) =>
+      `계정에 인증된 이메일 주소가 있으면 6자리 코드를 보냈습니다. ${m}분 안에 입력하세요. 메일이 오지 않으면 인증된 주소가 없거나 보낼 수 없는 상태일 수 있으니 관리자에게 요청하세요.`,
+    code: "코드 6자리",
+    newPassword: "새 비밀번호",
+    confirmPassword: "새 비밀번호 확인",
+    change: "비밀번호 바꾸기",
+    changing: "바꾸는 중",
+    mismatch: "새 비밀번호가 서로 다릅니다.",
+    resend: "코드 다시 받기",
+    resendIn: (s) => `${s}초 뒤에 다시 받을 수 있습니다`,
+    changedHeading: "비밀번호를 바꿨습니다",
+    changedBody: "새 비밀번호로 로그인하세요. 이전 로그인은 모두 끝났습니다.",
+    idSentHeading: "요청을 접수했습니다",
+    idSentBody:
+      "계정에 인증된 이메일 주소가 있으면 아이디를 보냈습니다. 몇 분 안에 오지 않으면 관리자에게 요청하세요.",
+    adminInstead: "메일을 받을 수 없다면 관리자에게 요청할 수 있습니다.",
+    errors: {
+      recovery_code_invalid:
+        "코드가 맞지 않거나 시간이 지났습니다. 다섯 번 틀리면 새 코드를 받아야 합니다.",
+      recovery_mail_unavailable: "지금은 이 방법을 쓸 수 없습니다. 관리자에게 요청해 주세요.",
+      "validation_error:code": "코드는 숫자 6자리입니다.",
+      "validation_error:password":
+        "새 비밀번호는 10자 이상이어야 하고 아이디를 포함하거나 흔한 비밀번호일 수 없습니다.",
+      "validation_error:newPassword": "지금 쓰는 비밀번호와 다른 비밀번호를 정하세요.",
+    },
   },
   app: {
     heading: "연계 클라이언트로 바로 확인",
@@ -359,7 +426,6 @@ const recoveryKo: RecoveryMessages = {
       loginId: "이 아이디로 로그인하세요.",
     },
     once: "이 화면을 닫거나 새로 고치면 다시 볼 수 없습니다.",
-    adminAlso: "클라이언트를 쓸 수 없다면 아래처럼 관리자에게 요청할 수 있습니다.",
     required: "모두 입력해 주세요.",
     errors: {
       validation_error: "입력을 확인해 주세요.",
@@ -375,6 +441,8 @@ const recoveryEn: RecoveryMessages = {
   language: "Language",
   title: { password: "Synapse Lab password help", loginId: "Synapse Lab ID help" },
   subtitle: "An administrator checks who you are and tells you.",
+  subtitleSelf: "We check who you are first.",
+  alsoHeading: "You can also ask an administrator",
   heading: "For now, ask an administrator",
   body: {
     password:
@@ -402,6 +470,43 @@ const recoveryEn: RecoveryMessages = {
     },
     sentNote:
       "The result does not appear on this page. If you hear nothing for a long time, contact an administrator directly.",
+  },
+  mail: {
+    heading: "Get it by email",
+    intro: {
+      password:
+        "Enter your ID and name and a code is sent to the email address on your account, if you have proven it. It is never sent to an address typed here. Use the code to choose a new password.",
+      loginId:
+        "Enter your name and your ID is sent to the email address on your account, if you have proven it. Your ID is not shown on this page. If two people share a name, the department must match too.",
+    },
+    submit: { password: "Email me a code", loginId: "Email me my ID" },
+    submitting: "Sending",
+    codeHeading: "Enter the code from the email",
+    codeBody: (m) =>
+      `If your account has a proven email address, a six-digit code was sent. Enter it within ${m} minutes. If nothing arrives, there may be no proven address or it may not be reachable: ask an administrator.`,
+    code: "Six-digit code",
+    newPassword: "New password",
+    confirmPassword: "Repeat the new password",
+    change: "Change password",
+    changing: "Changing",
+    mismatch: "The new passwords do not match.",
+    resend: "Send a new code",
+    resendIn: (s) => `You can ask again in ${s} s`,
+    changedHeading: "Your password was changed",
+    changedBody: "Sign in with the new password. Every earlier sign-in has ended.",
+    idSentHeading: "Your request was received",
+    idSentBody:
+      "If your account has a proven email address, your ID was sent to it. If nothing arrives within a few minutes, ask an administrator.",
+    adminInstead: "If you cannot get the email, you can ask an administrator.",
+    errors: {
+      recovery_code_invalid:
+        "The code is wrong or has run out of time. After five wrong tries you need a new code.",
+      recovery_mail_unavailable: "This way is not available now. Ask an administrator.",
+      "validation_error:code": "The code is six digits.",
+      "validation_error:password":
+        "The new password needs at least 10 characters and must not contain your ID or be a common password.",
+      "validation_error:newPassword": "Choose a password different from the one you use now.",
+    },
   },
   app: {
     heading: "Check with the linked client",
@@ -432,7 +537,6 @@ const recoveryEn: RecoveryMessages = {
       loginId: "Sign in with this ID.",
     },
     once: "You cannot see this again once you close or reload this page.",
-    adminAlso: "If you cannot use the client, you can ask an administrator as follows.",
     required: "Fill in every box.",
     errors: {
       validation_error: "Check what you typed.",

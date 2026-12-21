@@ -9,6 +9,7 @@ use http::StatusCode;
 use serde_json::{json, Value};
 use synapse_lab_api::dto::*;
 use synapse_lab_api::entry_limit::{Entry, Rule, Scope};
+use synapse_lab_contract_tests::mail_fixtures::mail_ready;
 use synapse_lab_contract_tests::two_factor_fixtures::*;
 use synapse_lab_contract_tests::{TestClient, TestResponse, TestServer};
 
@@ -506,7 +507,7 @@ async fn test_2fa_007_an_account_that_lost_eligibility_after_approval_gets_nothi
 }
 
 #[tokio::test]
-async fn test_2fa_011_switching_the_method_off_closes_the_open_pages() {
+async fn test_2fa_011_choosing_another_method_closes_the_app_way() {
     let w = with_alice_device().await;
     let anon = anonymous(&w.server);
 
@@ -514,18 +515,9 @@ async fn test_2fa_011_switching_the_method_off_closes_the_open_pages() {
     assert_eq!(on.recovery_channels, ["app"]);
     let ch = challenge_of(ask_password(&anon, "alice.dev", "Alice Dev").await);
 
-    reauth(&w.admin).await;
-    expect(
-        w.admin
-            .put_json(
-                SETTINGS,
-                &json!({ "version": 1, "methods": [{ "method": "app", "enabled": false }], "reason": "pause" }),
-            )
-            .await,
-        StatusCode::OK,
-    );
+    mail_ready(&w).await;
     let off: SignupSettingsResponse = anon.get("/v1/synapse-lab/signup-settings").await.json();
-    assert!(off.recovery_channels.is_empty());
+    assert_eq!(off.recovery_channels, ["email"]);
     // The same refusal for every input, so it tells nothing about accounts.
     for (login_id, name) in [("alice.dev", "Alice Dev"), ("nobody.here", "Nobody")] {
         refused(

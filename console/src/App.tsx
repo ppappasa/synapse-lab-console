@@ -2914,7 +2914,12 @@ function Console({
                     <IntegrationSettings api={api} lang={language} onError={setFailure} />
                   )}
                   {activeSettings === "twoFactor" && (
-                    <TwoFactorSettings api={api} lang={language} onError={setFailure} />
+                    <TwoFactorSettings
+                      api={api}
+                      lang={language}
+                      onError={setFailure}
+                      onOpenIntegrations={() => setSettingsSection("integrations")}
+                    />
                   )}
 
                   {activeSettings === "session" && (

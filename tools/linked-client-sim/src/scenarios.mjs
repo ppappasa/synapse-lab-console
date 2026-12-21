@@ -97,20 +97,12 @@ async function runOptionalDeviceScenario(ctx) {
   expect(await client.login(loginId, PASSWORD), 200, null, "해제 뒤 다시 로그인");
   expect(await client.registerTwoFactorDevice("시험 PC", PASSWORD), 201, null, "해제 뒤 다시 등록");
 
-  // 끄면 새 등록은 막히고 상태가 알려 주며, 기기는 남는다. 다시 켜면 그대로 쓴다.
-  const noReason = await ctx.adminApi.setTwoFactor(false, "");
-  ok(noReason.status === 400 && noReason.json?.code === "validation_error", `사유 없이 끄기: 400 validation_error 기대, 실제 ${noReason.status} ${noReason.json?.code ?? ""}`);
-  expect(await ctx.adminApi.setTwoFactor(false, "시험"), 200, null, "끄기");
-  try {
-    ok(dev(await client.twoFactorDevice()).enabled === false, "꺼진 뒤 상태가 enabled=false가 아님");
-    expect(await other.login(loginId, PASSWORD), 200, null, "다른 PC 로그인");
-    expect(await other.registerTwoFactorDevice("다른 PC", PASSWORD), 403, "two_factor_disabled", "꺼진 동안 등록");
-  } finally {
-    expect(await ctx.adminApi.setTwoFactor(true), 200, null, "켜기");
-  }
+  // 연동하지 않은 방법은 고를 수 없어, 앱 방식이 그대로 적용된다(ADR-0055).
+  const chosen = await ctx.adminApi.chooseVerificationMethod("email", "시험");
+  ok(chosen.status === 409 && chosen.json?.code === "verification_method_unavailable", `메일 연동 없이 이메일 선택: 409 verification_method_unavailable 기대, 실제 ${chosen.status} ${chosen.json?.code ?? ""}`);
   const back = await client.twoFactorDevice();
-  ok(dev(back).enabled === true && dev(back).registered === true, "다시 켠 뒤 기기가 남아 있지 않음");
-  return "등록(비밀번호 재확인·멱등) → 다른 ID 409 → 해제 403 → 빈 목록·0건 → 초기화 → 새 PC 등록·해제 → 끄기(기기 유지)·켜기";
+  ok(dev(back).enabled === true && dev(back).registered === true, "앱 방식이 그대로가 아님");
+  return "등록(비밀번호 재확인·멱등) → 다른 ID 409 → 해제 403 → 빈 목록·0건 → 초기화 → 새 PC 등록·해제 → 연동 없는 방법 선택 거부";
 }
 
 // 시나리오 한 건: {id, spec, title, known?, run(ctx) → 메모 문자열}. known이 있으면 실패해도 "알려진 결함"으로 본다.

@@ -598,8 +598,9 @@ describe("Recovery pages (ADR-0044, ADR-0049)", () => {
         loginId: "jane.doe",
         name: "제인",
       });
-      // The administrator route stays visible while waiting.
-      expect(screen.getByText("지금은 관리자에게 요청해 주세요")).toBeTruthy();
+      // The administrator route stays visible while waiting, as an alternative.
+      expect(screen.getByText("관리자에게 요청할 수도 있습니다")).toBeTruthy();
+      expect(screen.queryByText("지금은 관리자에게 요청해 주세요")).toBeNull();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(3000);
       });

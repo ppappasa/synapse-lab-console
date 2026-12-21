@@ -6,6 +6,7 @@ export type SignupResubmitRequest = components["schemas"]["SignupResubmitRequest
 export type RecoveryChallenge = components["schemas"]["RecoveryChallenge"];
 export type RecoveryPasswordResult = components["schemas"]["RecoveryPasswordResult"];
 export type RecoveryLoginIdResult = components["schemas"]["RecoveryLoginIdResult"];
+export type RecoveryMailAccepted = components["schemas"]["RecoveryMailAccepted"];
 export type SignupErrorBody = components["schemas"]["ErrorBody"];
 
 /** A refusal from the signup endpoints, with the server's `code` and the field it names. */
@@ -100,6 +101,28 @@ export class SignupApi {
     return this.send("POST", "/v1/synapse-lab/recovery/login-id/admin-request", {
       name,
       department: department.trim() === "" ? null : department,
+    });
+  }
+
+  /** Asks for a code to be mailed to the address on file. The answer is the same whatever matched. */
+  requestPasswordMail(loginId: string, name: string): Promise<RecoveryMailAccepted> {
+    return this.send("POST", "/v1/synapse-lab/recovery/password/email", { loginId, name });
+  }
+
+  /** Asks for the login ID to be mailed to the address on file. The answer is always the same. */
+  requestLoginIdMail(name: string, department: string): Promise<RecoveryMailAccepted> {
+    return this.send("POST", "/v1/synapse-lab/recovery/login-id/email", {
+      name,
+      department: department.trim() === "" ? null : department,
+    });
+  }
+
+  /** Sets the new password with the mailed code. */
+  confirmPasswordMail(loginId: string, code: string, newPassword: string): Promise<{ changed: boolean }> {
+    return this.send("POST", "/v1/synapse-lab/recovery/password/email/confirm", {
+      loginId,
+      code,
+      newPassword,
     });
   }
 

@@ -77,6 +77,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Forgotten password and login ID by app number matching: same-shape real and decoy answers, waiting then expired, one-time result, limits, console recovery pages (issue #83, ADR-0049) | contract, e2e, unit | rule protection, specialized protection, critical path | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `tests/contract/tests/two_factor_recovery.rs`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S21`) | required |
 | Outgoing mail queue and task: send, retries, expiry, limits, facts only, settings summary; proof of an account's email address by a mailed code (issue #93, ADR-0054) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_outbox.rs`, `tests/contract/tests/email_verification.rs`, `tests/contract/src/fake_smtp.rs`, `server/crates/api/src/mail_outbox.rs`, `console/src/EmailVerification.test.tsx`, `console/src/IntegrationSettings.test.tsx` | required |
 | Forgotten password and login ID asked of an administrator from the open pages: one answer, one request per usable account, approval resets or shows the ID once to the approver, deputies refused, own limits, console queue and open page (issue #83, ADR-0053) | contract, e2e, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, jsdom, built binary | `tests/contract/tests/recovery_request.rs`, `console/src/RecoveryRequest.test.tsx`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S22`) | required |
+| Forgotten password and login ID recovered by mail to the proven address on file: one answer for every input, the code's life and tries, a new password that ends every session, the ID mailed and never shown, daily send limits ending silently, own entrance limits, the open page (issue #83, ADR-0055) | contract, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, fake SMTP, jsdom | `tests/contract/tests/recovery_mail.rs`, `console/src/RecoveryMail.test.tsx` | required |
 | Stage 5: `install.sh`, systemd unit, `Dockerfile` | smoke | critical path | none automated | Linux host with systemd; Docker | `TODO: clean-host rehearsal` | missing |
 
 ## 3. Cross-Boundary Contract Evidence
@@ -3498,35 +3499,35 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `node tools/linked-client-sim/bin/sim.mjs scenarios --only S17,S18,S19`
 - Evidence: Whole suite passed against the built binary (2026-12-18): 28 passed, 0 failed (`S17` the optional registration from settings with the requirement off, `S18` required device and its reset request, `S19` temporary password and the switch). Still missing: the recovery scenario (issue #97) and a waiting challenge to approve (needs a web page that issues one: issues #82 and #97)
 
-### TEST-2FA-011 — The Method Switch Is Controlled by the System Administrator and Keeps Registered Devices
+### TEST-2FA-011 — One Verification Method Applies, Chosen by the System Administrator, With No Way to Turn Verification Off
 
 - State: covered
 - Purpose: rule protection, specialized protection
-- Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11
-- Representative input: Read and change `/settings/two-factor` as `SYSTEM_ADMIN`, as `UserAdmin`, as a deputy and as an app user; turn `app` off with and without a reason, with a stale `version`, without recent re-auth; send an unknown or missing method; with a challenge waiting and a device registered, turn off and on again
-- Observable expectation: Only `SYSTEM_ADMIN` changes it (others `403`); the default is on; turning off needs a reason (1 to 500 characters), turning on does not; both need recent re-auth and write `settings.two_factor_update` with the method, before and after and the reason in the same transaction; a stale `version` is `409`; an unknown, duplicated or missing method is `400 validation_error` (an unavailable method gets `409 two_factor_method_unavailable` once one exists with issue #93); off ends waiting challenges, makes no new one, answers `enabled:false` on `GET /two-factor/device`, `403 two_factor_disabled` on registration (removing `app` from `recoveryChannels` comes with issue #97); the registered device is still there after turning it on again and the number limits are not in the settings
+- Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 1
+- Representative input: Read and change `/settings/two-factor` as `SYSTEM_ADMIN`, as `UserAdmin` and as an app user; choose `email` and `sms` without a connection, an unknown method and "none"; connect mail, choose it with and without a reason, with a stale `version`, without recent re-auth; with a challenge waiting and a device registered, change to `email` and back; remove the mail connection while `email` is chosen; open the app recovery while `email` applies
+- Observable expectation: Only `SYSTEM_ADMIN` changes it (others `403`); `app` is the default; a method that cannot work is `409 verification_method_unavailable` and an unknown one `400`; a change needs a reason and recent re-auth and is audited with the method before and after; leaving `app` ends waiting challenges, makes no new one and refuses approving while device registration still works; the registered device stays; while the chosen method cannot work `app` applies; the app recovery answers `403 two_factor_disabled` alike for every input while another method applies
 - Level: contract
 - Execution group: Provider contract tests
-- Boundary: Real HTTP server, SQLite tempdir
-- Test file: `tests/contract/tests/two_factor_settings.rs`
-- Test node: `test_2fa_011_only_system_administrators_change_the_switch`, `test_2fa_011_switching_off_needs_a_reason_and_keeps_registered_devices`, `test_2fa_011_user_detail_shows_the_registered_device_without_its_identifier`
-- Command: `cargo test -p synapse-lab-contract-tests --test two_factor_settings`
-- Evidence: Exit 0 — 5 passed with 008 and 009 (2026-12-18)
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/two_factor_settings.rs`, `tests/contract/tests/two_factor_recovery.rs`
+- Test node: `test_2fa_011_only_system_administrators_choose_the_method`, `test_2fa_011_one_method_applies_and_leaving_app_keeps_registered_devices`, `test_2fa_011_the_app_applies_while_the_chosen_method_cannot_work`, `test_2fa_011_user_detail_shows_the_registered_device_without_its_identifier`, `test_2fa_011_choosing_another_method_closes_the_app_way`
+- Command: `cargo test -p synapse-lab-contract-tests --test two_factor_settings --test two_factor_recovery`
+- Evidence: Exit 0 (2026-12-21, part of the whole workspace run, 355 passed)
 
-### TEST-2FA-012 — The Two-Factor Settings Screen Draws One Row Per Method With Reason-Gated Off
+### TEST-2FA-012 — The Verification Settings Screen Chooses One Method, With a Reason and the Password
 
 - State: covered
 - Purpose: rule protection, regression protection
-- Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11
-- Representative input: Open `설정 > 인증` as `SYSTEM_ADMIN` and as other roles; turn the switch off and cancel, off with an empty and a valid reason, and on; a failed save; an unavailable method row
-- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; one row (`앱 숫자 매칭`) with its explanation under the name and no explanation button; off asks for a reason and shows the effect text, and the switch changes only after the server confirms; a failure keeps the switch and shows the top failure notice; the user detail shows the device name and date as plain text and offers a reset (reason and password) only when a device exists and it is not one's own account; no field for digits, seconds or tries exists
+- Source: issue #94, [ADR-0049](docs/adr/0049-app-number-matching-second-factor.md) decision 11, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 1
+- Representative input: Open `설정 > 인증` as `SYSTEM_ADMIN` and as other roles; with and without a mail connection; change to `email`; a `409` on save; a chosen method that cannot work; the device requirement off and on
+- Observable expectation: The menu shows only to `SYSTEM_ADMIN`; three rows with the one in use marked and no switch for a method; `email` cannot be chosen before the connection works and `sms` reads as not yet offered; a change needs a reason and the password and names how many accounts have a proven address; the screen changes only after the server confirms, and a `409` closes the dialog, shows the failure and reads again; a fallback is said and links to `설정 > 연동`, the applying row offers to keep it and the chosen row says how it comes back; the user detail shows the device name and date as plain text and offers a reset only when a device exists and it is not one's own account
 - Level: unit
 - Execution group: Consumer contract tests
 - Boundary: jsdom
 - Test file: `console/src/TwoFactorSettings.test.tsx`
-- Test node: `설정 > 인증`, `2차 인증 기기 in the user detail`
+- Test node: `설정 > 인증`, `설정 > 인증 > 기기 등록 필수`, `2차 인증 기기 in the user detail`
 - Command: `cd console && npx vitest run src/TwoFactorSettings.test.tsx`
-- Evidence: Exit 0 — 7 passed (2026-12-18)
+- Evidence: Exit 0 — 10 passed (2026-12-21)
 
 ### TEST-2FA-013 — Sign-In and Refresh Need the Registered Device, and a Temporary Password Never Registers One
 
@@ -4263,6 +4264,141 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `npm --prefix console test -- --run RecoveryRequest Signup`
 - Evidence: Exit 0 — 5 and 29 tests passed (2026-12-18); the whole console suite (364) passed, and `npm run build` and `check:csp` passed
 
+### TEST-RCVM-001 — Every Input to the Mail Step Gets the Same Answer and Only a Proven Address Is Mailed
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Without a tested mail connection ask for a code and an ID; with one, ask for an account whose address nobody proved, an unknown ID, a wrong name, the name in another case, the administrator's account and an account holding an administrator role, then for one with a proven address, and again at once
+- Observable expectation: Without a connection every caller gets `403 recovery_mail_unavailable`; with one every request is the same `202 {codeValidMinutes: 10, resendAfterSeconds: 60}` and nothing else; only the account with a proven address, no administrator role and an active status gets a message, queued before the answer's work and not yet sent when the answer comes; it goes to the address on file; a second ask within a minute mails nothing more
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_001_every_input_gets_the_same_answer_and_only_a_proven_address_is_mailed`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-002 — The Mailed Code Sets a New Password Once and Ends Every Session
+
+- State: covered
+- Purpose: rule protection, specialized protection, critical path
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Ask for a code, then confirm with it and a new password (the login ID in another case); confirm again; sign in with the old and the new password; use an app session and a console session that were open
+- Observable expectation: `200 {changed: true}`; the new password signs in and the old one is `401`; the app session and the console session are both over; no second change is forced; the same code is `400 recovery_code_invalid`; the code row is gone; the audit row `user.password_recovery` names the account and holds `{method: email}`, and no audit row holds the code, the password or the address; the finished message keeps no sealed value and no failure
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_002_the_mailed_code_sets_a_new_password_once_and_ends_every_session`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-003 — A Code That Does Not Work Is One Answer and Five Wrong Tries End It
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Confirm with a five-digit code, a weak password and the current password; with a wrong code and with an unknown ID; five wrong tries, then the right code; an expired code; a wrong try followed by the right code
+- Observable expectation: Malformed input is `400 validation_error` naming `code` or `newPassword` and spends nothing; a wrong code and an unknown ID give the same `400 recovery_code_invalid` with no count of tries left; the fifth wrong try deletes the code so even the right one is refused; an expired code is refused and deleted; after one wrong try the right code still works
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_003_a_code_that_does_not_work_is_one_answer_and_five_wrong_tries_end_it`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-004 — A Code Is Tied to Its Purpose and to the Address It Went To
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Use the code that proves an address at the recovery confirm, and the recovery code at the proof's confirm; change the address after a code was mailed, then ask again
+- Observable expectation: Neither code works at the other's endpoint (`recovery_code_invalid`, `verification_code_invalid`); a code mailed to the old address is refused after the address changes; the new, unproven address is mailed nothing
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_004_a_code_is_tied_to_its_purpose_and_to_the_address_it_went_to`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-005 — The Login ID Goes Only to the Proven Address of a Single Match
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Ask for an ID by name with an unproven address, then a proven one; with another department; twice within a minute and after it; with a name two accounts share
+- Observable expectation: Every ask is the same `202 {resendAfterSeconds: 60}`; the ID reaches the mail server only for the one proven account, with the department narrowing the match; a second ask within a minute mails nothing; two matches mail nothing to either; the answer never carries the ID
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_005_the_login_id_goes_only_to_the_proven_address_of_a_single_match`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-006 — Daily Send Limits End Silently and the Installation's State Shows in the Channels
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Read `recoveryChannels` before and after `email` is chosen; ask for a password code seven times a minute apart for an account that has already used one send of its five
+- Observable expectation: `recoveryChannels` is `[app]`, then `[email]`; four codes are mailed and the rest are not, and all seven answers are identical, so a limit never shows on the page
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_006_daily_send_limits_end_silently_and_the_installation_state_shows_in_channels`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-007 — The Mail Entrances Have Limits of Their Own
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md), [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7, [ADR-0054](docs/adr/0054-mail-queue-and-email-verification.md)
+- Representative input: Ask for a code three times for a known and an unknown ID with a limit of two a day per ID; type a wrong code four times with a limit of three per ID, then for another ID
+- Observable expectation: The third ask is `429 too_many_attempts` with `Retry-After` for both IDs alike; the code entrance counts apart; after its limit the same ID is `429` and another ID still gets `400 recovery_code_invalid`
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_007_the_entrances_have_limits_of_their_own`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 7 passed with the rest of this file (2026-12-21); removing the console-session deletion from the confirm made `002` fail
+
+### TEST-RCVM-008 — The Open Page Offers the Mail Way Only When the Server Does, and Says Nothing of Whether a Mail Was Sent
+
+- State: covered
+- Purpose: rule protection, critical path
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 9, [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7
+- Representative input: Open both recovery pages with and without `email` in `recoveryChannels`; ask for a code, type a mismatching and a matching new password; get a wrong code, a refused password and the current password from the server; ask for the login ID and then an administrator; get `403 recovery_mail_unavailable`
+- Observable expectation: The mail button appears only when the server offers it, with no box for an address, and then neither the subtitle nor a note reads as if only an administrator could help; the code step reads "if there is a proven address", keeps the resend button off for the first minute, strips non-digits from the code and refuses mismatching passwords before any request; each refusal has its own words; nothing typed stays after the change; the login ID is never shown and the administrator is still offered; an unavailable connection removes the button
+- Level: unit (console)
+- Execution group: Consumer contract tests
+- Boundary: jsdom
+- Test file: `console/src/RecoveryMail.test.tsx`
+- Test node: `Recovery by mail on the open pages (ADR-0055)`
+- Command: `npm --prefix console test -- --run RecoveryMail`
+- Evidence: Exit 0 — 6 passed (2026-12-21); the whole console suite (375) passed, and `npm run build` and `check:csp` passed
+
+### TEST-RCVM-009 — Mail Recovery Works Only While `email` Is the Method, and Leaving It Drops What Waits
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 1
+- Representative input: Connect mail without choosing `email` and ask; choose it, prove an address, ask for a code and queue an ID mail; change back to `app` before it is sent, then to `email` again and enter the old code
+- Observable expectation: `403 recovery_mail_unavailable` until `email` is chosen; after leaving it nothing is sent, no code is left, the queued mail ends as `method_changed`, and the old code is `400 recovery_code_invalid`; the settings count the proven address
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, fake SMTP server
+- Test file: `tests/contract/tests/recovery_mail.rs`
+- Test node: `test_rcvm_009_mail_recovery_works_only_while_email_is_the_method`
+- Command: `cargo test -p synapse-lab-contract-tests --test recovery_mail`
+- Evidence: Exit 0 — 8 passed with the rest of this file (2026-12-21)
+
 ### TEST-MIG-020 — Upgrade Replaces Only the Untouched Built-In Terms With the Default Terms
 
 - State: covered
@@ -4309,8 +4445,8 @@ Use only when automation is genuinely unavailable.
 |---|---|---|---|---|
 | P1 | Request body rejections | Malformed JSON returns the `axum` plain-text rejection instead of `{code, message}` | Add a shared JSON extractor mapped to `ApiError` | missing |
 | P1 | Master key rotation | The key file format holds several `kid`s, but no command re-wraps stored keys or registers a new active key | Add a rotation command before first key change | missing |
-| P1 | App number-match second factor (issue #94, ADR-0049) | Device, challenge core, client API, administrator switch and reset, device required for sign-in with its reset request and switch (ADR-0050), console screens and simulator are done (`TEST-2FA-001`–`005`, `009`, `011`–`017` covered; `008` and `010` in progress). Open recovery (`TEST-2FA-006`, `007`) waits for issue #97, `profile_change` for issue #82, and the real client is separate | Implement the open recovery endpoints with issue #97 and the `profile_change` issue with issue #82, writing each test first | in progress |
-| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step and the SMS connection are not built | Rehearse one real server of each encryption kind in the release rehearsal; build the recovery code step on the verified mark, and SMS in its own ADR | in progress |
+| P1 | App number-match second factor (issue #94, ADR-0049) | Device, challenge core, client API, administrator switch and reset, device required for sign-in with its reset request and switch (ADR-0050), console screens and simulator are done (`TEST-2FA-001`–`005`, `009`, `011`–`017` covered; `008` and `010` in progress). Open recovery (`TEST-2FA-006`, `007`, `TEST-RCV-001`–`006`) is covered; `profile_change` waits for issue #82, the `email` and `sms` rows of the switch screen are not built, and the real client is separate | Implement the open recovery endpoints with issue #97 and the `profile_change` issue with issue #82, writing each test first | in progress |
+| P1 | Mail and SMS connections (issue #93, ADR-0051, ADR-0054) | The SMTP connection screen and API (`TEST-MAIL-001`–`009`), the send queue and task (`TEST-MAILQ-001`–`009`) and the email proof (`TEST-VERIFY-001`–`010`) are covered against a plain local fake server only; TLS and STARTTLS handshakes, a private CA and a real account have not been run against a real server. The recovery code step is covered the same way (`TEST-RCVM-001`–`009`, ADR-0055); the SMS connection is not built, and neither is a simulator scenario for mail (the simulator has no mail server to read from) | Rehearse one real server of each encryption kind in the release rehearsal; SMS in its own ADR, shaped by the customer's gateway API | in progress |
 | P1 | Open-entrance limits (issue #97, ADR-0052) | The counts are covered with the manual clock and over real HTTP for signup (`S20`). The recovery request limits are set and tested (`TEST-ENTRY-008`); there is no per-account console lock by decision, so a distributed guess against one administrator is slowed only by Argon2id and the password policy; nginx/Docker with `SYNAPSE_LAB_TRUSTED_PROXIES` set has not been run on a real host | Check a real proxy in the release rehearsal | in progress |
 | P2 | Deleted skill ciphertext | Skill deletion (owner, admin, user disposal) marks rows deleted but keeps ciphertext until the background cleanup in `docs/architecture.md` §5 exists | Implement the cleanup job, or remove blobs on skill deletion as artifacts do | missing |
 | P2 | Admin console artifact management | `docs/architecture.md` §8 defers artifact list/delete/retention screens to a later release | Plan with the console roadmap | missing |

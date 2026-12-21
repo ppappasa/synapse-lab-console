@@ -40,6 +40,14 @@ pub enum Entry {
     PasswordRecoveryAdmin,
     /// Asking an administrator for a forgotten login ID. Counted per name.
     LoginIdRecoveryAdmin,
+    /// Asking for a password reset code by mail (ADR-0055). Every call counts, whether or not
+    /// anything was sent.
+    PasswordRecoveryMail,
+    /// Asking for the login ID by mail. Counted per name.
+    LoginIdRecoveryMail,
+    /// Typing the mailed code with the new password. Every call counts, so the code cannot be
+    /// guessed by asking for new ones: the code's own five tries are a second, narrower limit.
+    PasswordRecoveryCode,
 }
 
 impl Entry {
@@ -53,6 +61,9 @@ impl Entry {
             Entry::LoginIdRecovery => "login_id_recovery",
             Entry::PasswordRecoveryAdmin => "password_recovery_admin",
             Entry::LoginIdRecoveryAdmin => "login_id_recovery_admin",
+            Entry::PasswordRecoveryMail => "password_recovery_mail",
+            Entry::LoginIdRecoveryMail => "login_id_recovery_mail",
+            Entry::PasswordRecoveryCode => "password_recovery_code",
         }
     }
 }
@@ -101,23 +112,34 @@ pub fn default_rule(entry: Entry, scope: Scope) -> Option<Rule> {
             Entry::PasswordRecovery
             | Entry::LoginIdRecovery
             | Entry::PasswordRecoveryAdmin
-            | Entry::LoginIdRecoveryAdmin,
+            | Entry::LoginIdRecoveryAdmin
+            | Entry::PasswordRecoveryMail
+            | Entry::LoginIdRecoveryMail,
             Scope::Ip,
         ) => rule(5, HOUR),
         (
             Entry::PasswordRecovery
             | Entry::LoginIdRecovery
             | Entry::PasswordRecoveryAdmin
-            | Entry::LoginIdRecoveryAdmin,
+            | Entry::LoginIdRecoveryAdmin
+            | Entry::PasswordRecoveryMail
+            | Entry::LoginIdRecoveryMail,
             Scope::LoginId,
         ) => rule(3, DAY),
         (
             Entry::PasswordRecovery
             | Entry::LoginIdRecovery
             | Entry::PasswordRecoveryAdmin
-            | Entry::LoginIdRecoveryAdmin,
+            | Entry::LoginIdRecoveryAdmin
+            | Entry::PasswordRecoveryMail
+            | Entry::LoginIdRecoveryMail,
             Scope::All,
         ) => rule(200, DAY),
+        // Typing a code takes several tries (a typo, a password the policy refuses), so these are
+        // wider than the asking limits; the code's own five tries stay the narrow limit.
+        (Entry::PasswordRecoveryCode, Scope::Ip) => rule(20, HOUR),
+        (Entry::PasswordRecoveryCode, Scope::LoginId) => rule(15, DAY),
+        (Entry::PasswordRecoveryCode, Scope::All) => rule(1000, DAY),
         _ => None,
     }
 }

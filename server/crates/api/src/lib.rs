@@ -26,6 +26,7 @@ mod skill_catalog;
 mod skill_review;
 pub mod state;
 pub mod two_factor;
+pub mod verification;
 
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ use crate::error::ApiError;
 use crate::handlers::{
     admin, admin_skill_deletions, admin_skills, admin_terms, admin_user_deletions, approvals,
     artifacts, delegates, device_reset, email_verification, groups, mail_settings, notifications,
-    reactivation, recovery, recovery_request, secret_scan_rules, skill_contribution,
+    reactivation, recovery, recovery_mail, recovery_request, secret_scan_rules, skill_contribution,
     skill_deletion, skill_files, skills, two_factor as two_factor_routes, user_auth, user_deletion,
 };
 pub use crate::state::{bootstrap_system_admin, AppState};
@@ -119,6 +120,20 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/v1/synapse-lab/recovery/login-id/admin-request",
             post(recovery::v1_recovery_login_id_admin_request),
+        )
+        // The mail route: a code to set a new password, or the login ID, sent to the address on
+        // file when it is verified (ADR-0055)
+        .route(
+            "/v1/synapse-lab/recovery/password/email",
+            post(recovery_mail::v1_recovery_password_mail),
+        )
+        .route(
+            "/v1/synapse-lab/recovery/password/email/confirm",
+            post(recovery_mail::v1_recovery_password_mail_confirm),
+        )
+        .route(
+            "/v1/synapse-lab/recovery/login-id/email",
+            post(recovery_mail::v1_recovery_login_id_mail),
         )
         .route(
             "/admin/api/users/recovery-requests",

@@ -24,7 +24,6 @@ async fn set_required(w: &World, required: bool, reason: Option<&str>) -> TestRe
             SETTINGS,
             &json!({
                 "version": version,
-                "methods": [{ "method": "app", "enabled": true }],
                 "deviceRequired": required,
                 "reason": reason,
             }),
@@ -402,7 +401,7 @@ async fn test_2fa_014_the_requirement_switch_is_guarded_and_audited() {
         w.admin
             .put_json(
                 SETTINGS,
-                &json!({ "version": version, "methods": [{ "method": "app", "enabled": true }],
+                &json!({ "version": version,
                          "deviceRequired": false, "reason": "client not ready" }),
             )
             .await,
@@ -968,6 +967,18 @@ async fn test_2fa_014_the_requirement_is_on_until_an_administrator_switches_it_o
     .await
     .unwrap();
     assert!(get_settings(&w.admin).await.device.required);
+    // The earlier on/off switch of `app` is gone: a stored "off" reads as the `app` method.
+    sqlx::query(
+        "UPDATE policies SET value_json = '{\"app\":false}' WHERE key = 'two_factor_methods'",
+    )
+    .execute(&w.server.db)
+    .await
+    .unwrap();
+    let s = get_settings(&w.admin).await;
+    assert_eq!(
+        (s.method.as_str(), s.effective_method.as_str()),
+        ("app", "app")
+    );
 }
 
 #[tokio::test]

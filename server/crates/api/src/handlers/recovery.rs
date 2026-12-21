@@ -26,12 +26,12 @@ use crate::error::ApiError;
 use crate::extract::ApiJson;
 use crate::state::AppState;
 use crate::two_factor::{
-    self, challenge_expires_at, disabled, load_methods, ClosedReason, ConfirmOutcome,
-    IssuedChallenge, Purpose,
+    self, challenge_expires_at, disabled, ClosedReason, ConfirmOutcome, IssuedChallenge, Purpose,
 };
+use crate::verification::{self, Method};
 
-const MAX_LOGIN_ID_CHARS: usize = 64;
-const MAX_TEXT_CHARS: usize = 100;
+pub(super) const MAX_LOGIN_ID_CHARS: usize = 64;
+pub(super) const MAX_TEXT_CHARS: usize = 100;
 /// The id and secret of a challenge are far shorter than this; anything longer is not one.
 const MAX_CONFIRM_FIELD_CHARS: usize = 256;
 
@@ -42,7 +42,11 @@ fn invalid(field: &'static str) -> ApiError {
 
 /// A required text of 1 to `max` characters after trimming. The check looks at the input only, so
 /// it cannot depend on whether an account exists.
-fn required_text(raw: &str, field: &'static str, max: usize) -> Result<String, ApiError> {
+pub(super) fn required_text(
+    raw: &str,
+    field: &'static str,
+    max: usize,
+) -> Result<String, ApiError> {
     let trimmed = raw.trim();
     let len = trimmed.chars().count();
     if len == 0 || len > max || trimmed.chars().any(char::is_control) {
@@ -101,9 +105,9 @@ async fn challenge_for(
     two_factor::issue_decoy(state, purpose).await
 }
 
-/// The method switch is the same for everybody, so refusing on it tells nothing about accounts.
+/// The method in use is the same for everybody, so refusing on it tells nothing about accounts.
 async fn require_method_on(state: &AppState) -> Result<(), ApiError> {
-    if load_methods(&state.db).await?.app {
+    if verification::effective(state).await? == Method::App {
         Ok(())
     } else {
         Err(disabled())

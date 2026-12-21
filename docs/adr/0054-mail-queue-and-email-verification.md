@@ -60,3 +60,5 @@ The server can send one test message and nothing else. The recovery code step ([
 - A code mailed twice after a crash in the middle of a send: harmless, one of them verifies and the other is then used up.
 - A mail server that accepts everything and delivers nothing shows as `SENT`. The page says the mail server accepted it and tells the person what to do if it does not arrive.
 - Per-address counting keeps a keyed hash of each address for 30 days. It is not reversible without the server's secret, which is wrapped by the master key.
+
+**Update (2026-12-21, [ADR-0055](0055-recovery-by-mail.md))**: the recovery code step uses this queue and the verified mark. Migration 0037 removes the `CHECK` on `mail_outbox.kind` and the sealed `code` is named `value`; the two new kinds are `RECOVERY_PASSWORD_CODE` and `RECOVERY_LOGIN_ID`.

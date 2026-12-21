@@ -3930,11 +3930,11 @@
         "tags": [
           "admin-system"
         ],
-        "summary": "Reads which second-factor methods are on (`설정 > 2차 인증`).",
+        "summary": "Reads which method proves who someone is, and what each needs (`설정 > 인증`).",
         "operationId": "admin_two_factor_settings_get",
         "responses": {
           "200": {
-            "description": "Methods and whether each is on and available",
+            "description": "The chosen and the applying method, and whether each is available",
             "content": {
               "application/json": {
                 "schema": {
@@ -3959,8 +3959,8 @@
         "tags": [
           "admin-system"
         ],
-        "summary": "Switches methods and the device requirement on or off. Needs a recent password",
-        "description": "re-authentication, and a reason (1 to 500 characters) when either is switched off. Switching a\nmethod off ends the waiting requests; neither switch removes registered devices (ADR-0049\ndecision 11, ADR-0050 decision 9).",
+        "summary": "Chooses the method and switches the device requirement. Needs a recent password",
+        "description": "re-authentication, and a reason (1 to 500 characters) when the method changes or the\nrequirement is switched off. Leaving a method ends what waits on it; neither change removes\nregistered devices (ADR-0055 decision 1, ADR-0050 decision 9).",
         "operationId": "admin_two_factor_settings_update",
         "requestBody": {
           "content": {
@@ -3984,7 +3984,7 @@
             }
           },
           "400": {
-            "description": "Unknown or missing method, or no reason for a switch-off",
+            "description": "Unknown method, or no reason for a change that needs one",
             "content": {
               "application/json": {
                 "schema": {
@@ -4004,7 +4004,7 @@
             }
           },
           "409": {
-            "description": "Version conflict, or a method that is not available",
+            "description": "Version conflict (`version_conflict`), or the method cannot work yet (`verification_method_unavailable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9004,6 +9004,67 @@
         }
       }
     },
+    "/v1/synapse-lab/recovery/login-id/email": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Mails the login ID to the address on file, when it was proven. The page never shows the ID.",
+        "operationId": "v1_recovery_login_id_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryLoginIdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted; the same answer whether or not anything was queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryMailAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested mail connection (`recovery_mail_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this name or overall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/synapse-lab/recovery/password": {
       "post": {
         "tags": [
@@ -9146,6 +9207,129 @@
           },
           "409": {
             "description": "Not approved yet (`two_factor_pending`) or over (`two_factor_expired`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synapse-lab/recovery/password/email": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Mails a code for a new password to the address on file, when it was proven.",
+        "operationId": "v1_recovery_password_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted; the same answer whether or not anything was queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryMailAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested mail connection (`recovery_mail_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this ID or overall",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/synapse-lab/recovery/password/email/confirm": {
+      "post": {
+        "tags": [
+          "synapse-lab-recovery"
+        ],
+        "summary": "Sets the new password with the mailed code. Ends every session of the account. A wrong,",
+        "description": "expired, used up or never issued code, and a login ID with no code, all answer the same\n`400 recovery_code_invalid`; the fifth wrong try deletes the code.",
+        "operationId": "v1_recovery_password_mail_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryPasswordCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The password was changed and every session ended; sign in with it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryPasswordChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input or a password the rules refuse (`validation_error`), the new password equals the current one (`validation_error`, the code stays valid), or a code that does not work (`recovery_code_invalid`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No tested mail connection (`recovery_mail_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address, for this ID or overall",
             "content": {
               "application/json": {
                 "schema": {
@@ -10697,16 +10881,6 @@
           },
           "401": {
             "description": "Wrong current password (`invalid_credentials`) or unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The method is off (`two_factor_disabled`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13047,41 +13221,34 @@
         "description": "One verification method on `설정 > 2차 인증`.",
         "required": [
           "method",
-          "enabled",
           "available"
         ],
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "Whether the method can work at all; an unavailable method cannot be switched on."
+            "description": "Whether the method can work now; an unavailable one cannot be chosen."
           },
-          "enabled": {
-            "type": "boolean"
+          "eligibleAccounts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "For `email`: active accounts without an administrator role.",
+            "nullable": true
           },
           "method": {
             "type": "string",
-            "description": "`app` today; `sms` and `email` are added with issue #93."
+            "description": "`app` (the linked client's number match), `email` or `sms`."
           },
           "registeredDevices": {
             "type": "integer",
             "format": "int64",
             "description": "For `app`: how many accounts have a registered device.",
             "nullable": true
-          }
-        }
-      },
-      "AdminTwoFactorMethodUpdate": {
-        "type": "object",
-        "required": [
-          "method",
-          "enabled"
-        ],
-        "properties": {
-          "enabled": {
-            "type": "boolean"
           },
-          "method": {
-            "type": "string"
+          "verifiedAccounts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "For `email`: active accounts without an administrator role that proved their address.",
+            "nullable": true
           }
         }
       },
@@ -13101,6 +13268,8 @@
         "type": "object",
         "required": [
           "version",
+          "method",
+          "effectiveMethod",
           "methods",
           "device"
         ],
@@ -13108,11 +13277,20 @@
           "device": {
             "$ref": "#/components/schemas/AdminDeviceRequirementDto"
           },
+          "effectiveMethod": {
+            "type": "string",
+            "description": "The method that applies now: the chosen one, or `app` while the chosen one cannot work."
+          },
+          "method": {
+            "type": "string",
+            "description": "The method an administrator chose."
+          },
           "methods": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AdminTwoFactorMethodDto"
-            }
+            },
+            "description": "Every method there is, in the order the screen lists them."
           },
           "version": {
             "type": "integer",
@@ -13123,8 +13301,7 @@
       "AdminTwoFactorSettingsUpdateRequest": {
         "type": "object",
         "required": [
-          "version",
-          "methods"
+          "version"
         ],
         "properties": {
           "deviceRequired": {
@@ -13132,16 +13309,14 @@
             "description": "The new value of `기기 등록 필수`; absent keeps it as it is.",
             "nullable": true
           },
-          "methods": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdminTwoFactorMethodUpdate"
-            },
-            "description": "Every known method with its new value."
+          "method": {
+            "type": "string",
+            "description": "The method to use (`app`, `email`, `sms`); absent keeps the chosen one.",
+            "nullable": true
           },
           "reason": {
             "type": "string",
-            "description": "Required (1 to 500 characters) when a method or the device requirement is switched off.",
+            "description": "Required (1 to 500 characters) when the method changes or the device requirement is\nswitched off.",
             "nullable": true
           },
           "version": {
@@ -15893,6 +16068,62 @@
           }
         }
       },
+      "RecoveryMailAccepted": {
+        "type": "object",
+        "description": "The one answer to a request for a password reset code or the login ID by mail (ADR-0055\ndecision 2). The numbers are fixed, so the answer is the same whether or not anything was\nqueued: it says what the page may promise, never that a message exists.",
+        "required": [
+          "resendAfterSeconds"
+        ],
+        "properties": {
+          "codeValidMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long a code works once mailed (password reset only).",
+            "nullable": true,
+            "minimum": 0
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The least wait before asking again.",
+            "minimum": 0
+          }
+        }
+      },
+      "RecoveryPasswordChanged": {
+        "type": "object",
+        "description": "The password was changed with a mailed code; every session of the account has ended.",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "description": "Always `true`."
+          }
+        }
+      },
+      "RecoveryPasswordCodeRequest": {
+        "type": "object",
+        "description": "Sets a new password with the code that was mailed to the address on file.",
+        "required": [
+          "loginId",
+          "code",
+          "newPassword"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The six digits from the mail."
+          },
+          "loginId": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        }
+      },
       "RecoveryPasswordRequest": {
         "type": "object",
         "description": "Asks to recover a forgotten password with the number-matching second factor.",
@@ -16572,7 +16803,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Ways the recovery pages can confirm who is asking, in the order `app`, `sms`, `email`:\nonly methods that an administrator has on and that can work. `app` is the number\nmatching of ADR-0049. The administrator request is always possible and is not listed."
+            "description": "How the recovery pages can confirm who is asking: the one method in use, `app` (the number\nmatching of ADR-0049), `email` or `sms` (ADR-0055). A list, so that a client which knows\nseveral keeps working. The administrator request is always possible and is not listed."
           },
           "signupEnabled": {
             "type": "boolean",

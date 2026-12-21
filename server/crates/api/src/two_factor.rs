@@ -2,7 +2,7 @@
 //!
 //! A challenge is made for one purpose, shows a random four-digit number to the web page that
 //! asked, and is approved when the account's registered client enters that number. This module
-//! holds the rules every route shares: the method switch, the device check, issuing (real and
+//! holds the rules every route shares: the method in use, the device check, issuing (real and
 //! decoy), the one-per-account limits, and the web page's confirm. The routes are in
 //! [`crate::handlers::two_factor`]; web features (recovery, own-details change) call
 //! [`issue_challenge`], [`issue_decoy`] and [`confirm_challenge`].
@@ -23,8 +23,9 @@ use zeroize::Zeroizing;
 use crate::auth_extractors::record_audit_tx;
 use crate::error::ApiError;
 use crate::state::AppState;
+use crate::verification::{self, Method};
 
-/// Key of the method switches in `policies` (`docs/user-approval.md` 9, ADR-0049 decision 11).
+/// Key of the method choice in `policies` (`docs/user-approval.md` 9, ADR-0049 decision 11).
 pub const METHODS_POLICY_KEY: &str = "two_factor_methods";
 /// Seconds a challenge may be approved after it was made.
 pub const CHALLENGE_TTL_SECONDS: i64 = 120;
@@ -68,13 +69,14 @@ impl Purpose {
 /// Field names a `profile_change` challenge may list for the client (never their values).
 const SUMMARY_FIELD_NAMES: [&str; 4] = ["name", "email", "phone", "department"];
 
-/// What an administrator switched on: the methods (`app` is on until someone switches it off)
-/// and, with ADR-0050, whether the linked client needs a registered device to sign in
-/// (`device_required`, on until someone switches it off).
+/// What an administrator chose: the one method that proves who someone is (`app` until another is
+/// chosen, ADR-0055 decision 1) and, with ADR-0050, whether the linked client needs a registered
+/// device to sign in (`device_required`, on until someone switches it off). A setting stored with
+/// the earlier on/off switch of `app` reads as `app`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct MethodsPolicy {
-    #[serde(default = "on")]
-    pub app: bool,
+    #[serde(default)]
+    pub method: Method,
     #[serde(default = "on")]
     pub device_required: bool,
     /// Optimistic lock of the stored setting; 1 while nothing has been stored.
@@ -99,7 +101,7 @@ pub async fn load_methods<'e>(db: impl SqliteExecutor<'e>) -> Result<MethodsPoli
             .map_err(|_| ApiError::internal("load two-factor methods"))?;
     let Some((raw, version)) = row else {
         return Ok(MethodsPolicy {
-            app: true,
+            method: Method::App,
             device_required: true,
             version: 1,
         });
@@ -499,7 +501,7 @@ pub async fn issue_challenge(
     summary_fields: &[&str],
     action_digest: Option<&str>,
 ) -> Result<IssuedChallenge, ApiError> {
-    if !load_methods(&state.db).await?.app {
+    if verification::effective(state).await? != Method::App {
         return Err(disabled());
     }
     let now = state.clock.now_unix();
@@ -753,7 +755,7 @@ pub async fn challenge_expires_at<'e>(
 /// How many challenges wait for this account's client, for `session/status`. Zero when the
 /// method is switched off or the account has no device.
 pub async fn pending_count(state: &AppState, user_id: &str) -> Result<u32, ApiError> {
-    if !load_methods(&state.db).await?.app {
+    if verification::effective(state).await? != Method::App {
         return Ok(0);
     }
     let now = state.clock.now_unix();

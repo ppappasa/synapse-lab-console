@@ -17,11 +17,13 @@ use super::admin::load_user_roles_tx;
 use super::notifications::{device_reset_ref, notify_tx};
 use super::user_auth::{issue_app_session_tx, record_failed_login_attempt, refuse_while_locked};
 use crate::auth_extractors::{record_audit_tx, AdminAuth, AppAuth};
+use crate::contact;
 use crate::delegation::require_may_modify_tx;
 use crate::dto::*;
 use crate::error::ApiError;
 use crate::extract::ApiJson;
 use crate::lifecycle::touch_activity_tx;
+use crate::mail_outbox;
 use crate::state::AppState;
 use crate::two_factor::{
     self, close_waiting_for_user_tx, device_mismatch, disabled, end_app_sessions_tx,
@@ -29,9 +31,11 @@ use crate::two_factor::{
     withdraw_pending_reset_tx, ClosedReason, LOCK_SECONDS, MAX_WRONG_IN_ROW,
     MAX_WRONG_PER_CHALLENGE, METHODS_POLICY_KEY,
 };
+use crate::verification::{self, Method};
 
-fn require_app_method_on(on: bool) -> Result<(), ApiError> {
-    if on {
+/// Waiting requests are answered only while the number match is the method in use.
+async fn require_app_method(state: &AppState) -> Result<(), ApiError> {
+    if verification::effective(state).await? == Method::App {
         Ok(())
     } else {
         Err(disabled())
@@ -91,7 +95,7 @@ pub async fn v1_two_factor_device_get(
     .await
     .map_err(|_| ApiError::internal("load pending device reset request"))?;
     Ok(Json(TwoFactorDeviceStateResponse {
-        enabled: policy.app,
+        enabled: verification::effective(&state).await? == Method::App,
         required: policy.device_required,
         registered: device.is_some(),
         device_name: device.as_ref().map(|d| d.name.clone()),
@@ -116,7 +120,6 @@ pub async fn v1_two_factor_device_get(
         (status = 200, description = "The same device was already registered", body = TwoFactorDeviceRegisterResponse),
         (status = 400, description = "Malformed `deviceId` or `deviceName` (`validation_error`)", body = ErrorBody),
         (status = 401, description = "Wrong current password (`invalid_credentials`) or unauthorized", body = ErrorBody),
-        (status = 403, description = "The method is off (`two_factor_disabled`)", body = ErrorBody),
         (status = 409, description = "Another device is registered (`two_factor_device_exists`)", body = ErrorBody),
         (status = 429, description = "Sign-in lock (`too_many_attempts`)", body = ErrorBody)
     )
@@ -126,7 +129,7 @@ pub async fn v1_two_factor_device_register(
     auth: AppAuth,
     ApiJson(body): ApiJson<TwoFactorDeviceRegisterRequest>,
 ) -> Result<(StatusCode, Json<TwoFactorDeviceRegisterResponse>), ApiError> {
-    require_app_method_on(load_methods(&state.db).await?.app)?;
+    // Registering is what sign-in asks for (ADR-0050), so it does not depend on the method in use.
     validate_device_id(&body.device_id)?;
     let name = validate_device_name(&body.device_name)?;
     let now = state.clock.now_unix();
@@ -380,7 +383,8 @@ pub async fn v1_two_factor_challenges_list(
         .two_factor_list_guard
         .check(&auth.user_id, now)
         .map_err(ApiError::too_many_attempts)?;
-    if !load_methods(&state.db).await?.app || load_device(&state.db, &auth.user_id).await?.is_none()
+    if verification::effective(&state).await? != Method::App
+        || load_device(&state.db, &auth.user_id).await?.is_none()
     {
         return Ok(Json(TwoFactorChallengeListResponse { challenges: vec![] }));
     }
@@ -450,7 +454,7 @@ pub async fn v1_two_factor_challenge_approve(
     Path(challenge_id): Path<String>,
     ApiJson(body): ApiJson<TwoFactorApproveRequest>,
 ) -> Result<Json<TwoFactorApproveResponse>, ApiError> {
-    require_app_method_on(load_methods(&state.db).await?.app)?;
+    require_app_method(&state).await?;
     validate_device_id(&body.device_id)?;
     if body.code.len() != 4 || !body.code.bytes().all(|b| b.is_ascii_digit()) {
         return Err(ApiError::bad_request(
@@ -672,7 +676,7 @@ pub async fn v1_two_factor_challenge_deny(
     Path(challenge_id): Path<String>,
     ApiJson(body): ApiJson<TwoFactorDenyRequest>,
 ) -> Result<StatusCode, ApiError> {
-    require_app_method_on(load_methods(&state.db).await?.app)?;
+    require_app_method(&state).await?;
     validate_device_id(&body.device_id)?;
     let now = state.clock.now_unix();
     let mut tx = state
@@ -1023,7 +1027,32 @@ pub async fn v1_auth_device_reset_request(
 
 // ---- Administrator ----
 
-const KNOWN_METHODS: [&str; 1] = ["app"];
+/// Active accounts a mailed code can serve: those without an administrator role, and how many of
+/// them have proven the address on file.
+async fn email_coverage(state: &AppState) -> Result<(i64, i64), ApiError> {
+    let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+        r#"SELECT id, contact_sealed, email_verified_mac FROM users u
+           WHERE u.status = 'ACTIVE'
+             AND NOT EXISTS (SELECT 1 FROM admin_roles ar WHERE ar.user_id = u.id)"#,
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| ApiError::internal("count accounts by proven address"))?;
+    let eligible = rows.len() as i64;
+    let mut verified = 0;
+    for (user_id, sealed, mark) in rows {
+        // Without a mark there is nothing to open the address for.
+        if mark.is_none() {
+            continue;
+        }
+        let own = contact::open(state, &contact::user_aad(&user_id), sealed.as_deref())?
+            .unwrap_or_default();
+        if contact::email_is_verified(state, &user_id, &own, mark.as_deref()) {
+            verified += 1;
+        }
+    }
+    Ok((verified, eligible))
+}
 
 async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, ApiError> {
     let policy = load_methods(&state.db).await?;
@@ -1039,14 +1068,28 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
     .fetch_one(&state.db)
     .await
     .map_err(|_| ApiError::internal("count accounts by device"))?;
+    let (verified, eligible) = email_coverage(state).await?;
+    let mut conn = state
+        .db
+        .acquire()
+        .await
+        .map_err(|_| ApiError::internal("acquire for two-factor settings"))?;
+    let mut methods = Vec::with_capacity(Method::ALL.len());
+    for method in Method::ALL {
+        methods.push(AdminTwoFactorMethodDto {
+            method: method.as_str().into(),
+            available: verification::is_available(&mut conn, method).await?,
+            registered_devices: (method == Method::App).then_some(devices),
+            verified_accounts: (method == Method::Email).then_some(verified),
+            eligible_accounts: (method == Method::Email).then_some(eligible),
+        });
+    }
+    let effective = verification::effective_tx(&mut conn).await?;
     Ok(AdminTwoFactorSettingsDto {
         version: policy.version,
-        methods: vec![AdminTwoFactorMethodDto {
-            method: "app".into(),
-            enabled: policy.app,
-            available: true,
-            registered_devices: Some(devices),
-        }],
+        method: policy.method.as_str().into(),
+        effective_method: effective.as_str().into(),
+        methods,
         device: AdminDeviceRequirementDto {
             required: policy.device_required,
             registered_accounts: registered,
@@ -1055,13 +1098,13 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
     })
 }
 
-/// Reads which second-factor methods are on (`설정 > 2차 인증`).
+/// Reads which method proves who someone is, and what each needs (`설정 > 인증`).
 #[utoipa::path(
     get,
     path = "/admin/api/settings/two-factor",
     tag = "admin-system",
     responses(
-        (status = 200, description = "Methods and whether each is on and available", body = AdminTwoFactorSettingsDto),
+        (status = 200, description = "The chosen and the applying method, and whether each is available", body = AdminTwoFactorSettingsDto),
         (status = 403, description = "Requires SystemAdmin", body = ErrorBody)
     )
 )]
@@ -1073,10 +1116,10 @@ pub async fn admin_two_factor_settings_get(
     Ok(Json(settings_dto(&state).await?))
 }
 
-/// Switches methods and the device requirement on or off. Needs a recent password
-/// re-authentication, and a reason (1 to 500 characters) when either is switched off. Switching a
-/// method off ends the waiting requests; neither switch removes registered devices (ADR-0049
-/// decision 11, ADR-0050 decision 9).
+/// Chooses the method and switches the device requirement. Needs a recent password
+/// re-authentication, and a reason (1 to 500 characters) when the method changes or the
+/// requirement is switched off. Leaving a method ends what waits on it; neither change removes
+/// registered devices (ADR-0055 decision 1, ADR-0050 decision 9).
 #[utoipa::path(
     put,
     path = "/admin/api/settings/two-factor",
@@ -1084,9 +1127,9 @@ pub async fn admin_two_factor_settings_get(
     request_body = AdminTwoFactorSettingsUpdateRequest,
     responses(
         (status = 200, description = "Saved", body = AdminTwoFactorSettingsDto),
-        (status = 400, description = "Unknown or missing method, or no reason for a switch-off", body = ErrorBody),
+        (status = 400, description = "Unknown method, or no reason for a change that needs one", body = ErrorBody),
         (status = 403, description = "Requires SystemAdmin and recent reauth", body = ErrorBody),
-        (status = 409, description = "Version conflict, or a method that is not available", body = ErrorBody)
+        (status = 409, description = "Version conflict (`version_conflict`), or the method cannot work yet (`verification_method_unavailable`)", body = ErrorBody)
     )
 )]
 pub async fn admin_two_factor_settings_update(
@@ -1098,24 +1141,13 @@ pub async fn admin_two_factor_settings_update(
     let now = state.clock.now_unix();
     admin.require_recent_reauth(now)?;
 
-    // Every known method exactly once, nothing else.
-    let methods_ok = req.methods.len() == KNOWN_METHODS.len()
-        && KNOWN_METHODS
-            .iter()
-            .all(|known| req.methods.iter().filter(|m| m.method == *known).count() == 1);
-    if !methods_ok {
-        return Err(ApiError::bad_request(
-            "validation_error",
-            "methods must list every known method exactly once",
-        )
-        .with_details(json!({ "field": "methods" })));
-    }
-    let new_app = req
-        .methods
-        .iter()
-        .find(|m| m.method == "app")
-        .map(|m| m.enabled)
-        .unwrap_or(true);
+    let requested = match req.method.as_deref() {
+        None => None,
+        Some(value) => Some(Method::parse(value).ok_or_else(|| {
+            ApiError::bad_request("validation_error", "Unknown verification method")
+                .with_details(json!({ "field": "method" }))
+        })?),
+    };
 
     let mut tx = state
         .db
@@ -1135,21 +1167,29 @@ pub async fn admin_two_factor_settings_update(
             "Settings were modified concurrently",
         ));
     }
+    let new_method = requested.unwrap_or(current.method);
     let new_device_required = req.device_required.unwrap_or(current.device_required);
-    if current.app == new_app && current.device_required == new_device_required {
+    if current.method == new_method && current.device_required == new_device_required {
         drop(tx);
         return Ok(Json(settings_dto(&state).await?));
     }
-    let switching_off_app = current.app && !new_app;
-    let switching_off = switching_off_app || (current.device_required && !new_device_required);
-    let reason = if switching_off {
+    let changing_method = current.method != new_method;
+    // A method that stays chosen may have lost its connection; only choosing it needs one.
+    if changing_method && !verification::is_available(&mut tx, new_method).await? {
+        return Err(ApiError::conflict(
+            "verification_method_unavailable",
+            "Set up and test the connection of this method first",
+        ));
+    }
+    let needs_reason = changing_method || (current.device_required && !new_device_required);
+    let reason = if needs_reason {
         Some(validate_mandatory_reason(req.reason.as_deref())?)
     } else {
         None
     };
     let next = current.version + 1;
     let value = serde_json::to_string(&two_factor::MethodsPolicy {
-        app: new_app,
+        method: new_method,
         device_required: new_device_required,
         version: next,
     })
@@ -1167,13 +1207,19 @@ pub async fn admin_two_factor_settings_update(
     .execute(&mut *tx)
     .await
     .map_err(|_| ApiError::internal("save two-factor settings"))?;
-    if switching_off_app {
-        sqlx::query(
-            "UPDATE two_factor_challenges SET status = 'EXPIRED' WHERE status IN ('PENDING', 'APPROVED')",
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| ApiError::internal("end waiting two-factor challenges"))?;
+    if changing_method {
+        // Nothing asked for with another method may be finished later.
+        if new_method != Method::App {
+            sqlx::query(
+                "UPDATE two_factor_challenges SET status = 'EXPIRED' WHERE status IN ('PENDING', 'APPROVED')",
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| ApiError::internal("end waiting two-factor challenges"))?;
+        }
+        if new_method != Method::Email {
+            mail_outbox::discard_verification_tx(&mut tx, now).await?;
+        }
     }
     record_audit_tx(
         &mut tx,
@@ -1185,9 +1231,8 @@ pub async fn admin_two_factor_settings_update(
         None,
         "SUCCESS",
         Some(&json!({
-            "method": "app",
-            "enabled": new_app,
-            "previousEnabled": current.app,
+            "method": new_method.as_str(),
+            "previousMethod": current.method.as_str(),
             "deviceRequired": new_device_required,
             "previousDeviceRequired": current.device_required,
             "reason": reason,

@@ -100,9 +100,9 @@ pub struct SignupSettingsResponse {
     /// until the installation sets `SYNAPSE_LAB_PUBLIC_URL` (ADR-0042, ADR-0044). A link carries
     /// only the address and the path, never a login ID, password or reason.
     pub links: Option<SignupLinks>,
-    /// Ways the recovery pages can confirm who is asking, in the order `app`, `sms`, `email`:
-    /// only methods that an administrator has on and that can work. `app` is the number
-    /// matching of ADR-0049. The administrator request is always possible and is not listed.
+    /// How the recovery pages can confirm who is asking: the one method in use, `app` (the number
+    /// matching of ADR-0049), `email` or `sms` (ADR-0055). A list, so that a client which knows
+    /// several keeps working. The administrator request is always possible and is not listed.
     #[serde(default)]
     pub recovery_channels: Vec<String>,
 }
@@ -3298,20 +3298,30 @@ pub struct TwoFactorDenyRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminTwoFactorMethodDto {
-    /// `app` today; `sms` and `email` are added with issue #93.
+    /// `app` (the linked client's number match), `email` or `sms`.
     pub method: String,
-    pub enabled: bool,
-    /// Whether the method can work at all; an unavailable method cannot be switched on.
+    /// Whether the method can work now; an unavailable one cannot be chosen.
     pub available: bool,
     /// For `app`: how many accounts have a registered device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registered_devices: Option<i64>,
+    /// For `email`: active accounts without an administrator role that proved their address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verified_accounts: Option<i64>,
+    /// For `email`: active accounts without an administrator role.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eligible_accounts: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminTwoFactorSettingsDto {
     pub version: i64,
+    /// The method an administrator chose.
+    pub method: String,
+    /// The method that applies now: the chosen one, or `app` while the chosen one cannot work.
+    pub effective_method: String,
+    /// Every method there is, in the order the screen lists them.
     pub methods: Vec<AdminTwoFactorMethodDto>,
     /// The device requirement of ADR-0050.
     pub device: AdminDeviceRequirementDto,
@@ -3332,21 +3342,16 @@ pub struct AdminDeviceRequirementDto {
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct AdminTwoFactorMethodUpdate {
-    pub method: String,
-    pub enabled: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminTwoFactorSettingsUpdateRequest {
     pub version: i64,
-    /// Every known method with its new value.
-    pub methods: Vec<AdminTwoFactorMethodUpdate>,
+    /// The method to use (`app`, `email`, `sms`); absent keeps the chosen one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
     /// The new value of `기기 등록 필수`; absent keeps it as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_required: Option<bool>,
-    /// Required (1 to 500 characters) when a method or the device requirement is switched off.
+    /// Required (1 to 500 characters) when the method changes or the device requirement is
+    /// switched off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
@@ -3532,6 +3537,37 @@ pub struct RecoveryLoginIdResult {
 pub struct RecoveryAdminRequestAccepted {
     /// Always `true`.
     pub received: bool,
+}
+
+/// The one answer to a request for a password reset code or the login ID by mail (ADR-0055
+/// decision 2). The numbers are fixed, so the answer is the same whether or not anything was
+/// queued: it says what the page may promise, never that a message exists.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryMailAccepted {
+    /// How long a code works once mailed (password reset only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_valid_minutes: Option<u64>,
+    /// The least wait before asking again.
+    pub resend_after_seconds: u64,
+}
+
+/// Sets a new password with the code that was mailed to the address on file.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryPasswordCodeRequest {
+    pub login_id: String,
+    /// The six digits from the mail.
+    pub code: String,
+    pub new_password: String,
+}
+
+/// The password was changed with a mailed code; every session of the account has ended.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryPasswordChanged {
+    /// Always `true`.
+    pub changed: bool,
 }
 
 /// What a person asked an administrator for.
