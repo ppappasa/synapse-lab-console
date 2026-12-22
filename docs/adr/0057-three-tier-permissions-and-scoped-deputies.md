@@ -92,8 +92,8 @@ The product is under development and has never been installed, so no account hol
 1. Remove the three roles (migration, contract, console, tests, documents).
 2. One system deputy seat and the group deputy, with release rules.
 3. Group administrator's account actions on members.
-4. Intake settings: rename the signup intake switch, add a skill intake switch, group-level intake.
+4. Intake settings: group-level intake. (The signup switch was renamed `신규 사용자 접수` and the `신규 스킬 접수` switch added by PR #128.)
 5. Filter rules readable by users, group rules.
 6. `bootstrap-admin` forced password change at first sign-in and an administrator recovery command (with the product administrator discussion).
 
-Issue #49 itself covers only the structure of the settings menu categories and the visibility conditions it needs, and does not wait for the role removal.
+Issue #49 covered only the structure of the settings menu categories and the visibility conditions it needs, and did not wait for the role removal; that part is done (PR #128: four subtitled groups, the renamed `신규 사용자 접수` switch and the new `신규 스킬 접수` switch). When the roles are removed, only the visibility conditions of the menu change.
