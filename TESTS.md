@@ -1726,6 +1726,36 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-contract-tests --test skill_access`
 - Evidence: Exit 0 — passed (2026-12-07)
 
+### TEST-SKILL-010 — The Administrator Can Stop Accepting New Skills
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #49, `docs/skill-registry-design.md` (upload reservation), `docs/user-approval.md` §9 (`GET·PUT /settings`)
+- Representative input: `skillIntakeEnabled` is switched off and back on; new skills and new versions of an existing skill are reserved by two users
+- Observable expectation: The default is on and independent of `signupEnabled`; a PUT without the field is refused; the change is audited with the field; while off, a reservation without `skillId` is `403 skill_intake_disabled` for every user and a reservation with the existing `skillId` still succeeds; after switching on again new skills are accepted
+- Level: integration, contract
+- Execution group: Provider contract tests
+- Boundary: Real settings and skill upload handlers, SQLite
+- Test file: `tests/contract/tests/skill_intake.rs`
+- Test node: `test_skill_intake_001_default_is_on_and_a_change_is_saved_and_audited`, `test_skill_intake_002_off_refuses_new_skills_but_not_new_versions`
+- Command: `cargo test -p synapse-lab-contract-tests --test skill_intake`
+- Evidence: Exit 0 — passed (2026-12-22)
+
+### TEST-UI-051 — Settings Menu Groups and the Two Intake Switches
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #49, `docs/design-console.md` §7 item 8
+- Representative input: The settings menu opened by a system administrator, an account with only the personal pages, and a folded rail; the access policy page
+- Observable expectation: The menu shows four subtitled groups (`내 설정`, `사용자·승인 운영`, `보안`, `서버 운영`) in a fixed order whatever order the pages are given in, shows a subtitle for a one-page group and none for an empty group; the folded rail keeps the subtitle only for screen readers and draws no divider; the access policy page has `신규 사용자 접수` and `신규 스킬 접수` switches that save `signupEnabled` and `skillIntakeEnabled` and name the right switch when a change is refused
+- Level: component, integration
+- Execution group: Console unit tests
+- Boundary: React Testing Library with a fake fetch
+- Test file: `console/src/SettingsGroups.test.tsx`, `console/src/Retention.test.tsx`, `console/src/App.test.tsx`, `console/src/SessionTimeout.test.tsx`
+- Test node: `Settings menu groups`, `turns new skill intake off and on from the access policy page, keeping the other settings`, `names the new skill intake when its change is refused`
+- Command: `cd console && npx vitest run`
+- Evidence: Exit 0 — passed (2026-12-22)
+
 ### TEST-MIG-004 — Upgrade Recovers Skill Access History From the Audit Log
 
 - State: covered

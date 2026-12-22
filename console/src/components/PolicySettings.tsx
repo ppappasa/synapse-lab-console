@@ -48,6 +48,7 @@ export function PolicySettings({ api, section, lang = "ko", onError }: PolicySet
 
   function failedTitle(patch: Patch): string {
     if ("signupEnabled" in patch) return t.settings.signupFailed;
+    if ("skillIntakeEnabled" in patch) return t.settings.skillIntakeFailed;
     if ("autoDeleteEnabled" in patch) return t.settings.autoDeleteFailed;
     return t.settings.retentionFailed;
   }
@@ -156,6 +157,27 @@ export function PolicySettings({ api, section, lang = "ko", onError }: PolicySet
             onChange={(next) => {
               edit({ signupEnabled: next });
               commit({ signupEnabled: next });
+            }}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
+          <div>
+            <p
+              id="settings-skill-intake-label"
+              className="font-semibold text-[var(--text-primary)]"
+            >
+              {t.settings.skillIntakeLabel}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+              {t.settings.skillIntakeHelp}
+            </p>
+          </div>
+          <ToggleSwitch
+            checked={draft.skillIntakeEnabled}
+            labelledBy="settings-skill-intake-label"
+            onChange={(next) => {
+              edit({ skillIntakeEnabled: next });
+              commit({ skillIntakeEnabled: next });
             }}
           />
         </div>

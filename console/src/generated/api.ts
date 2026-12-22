@@ -3358,6 +3358,7 @@ export interface components {
              *     whatever `autoDeleteEnabled` says.
              */
             readNotificationRetentionDays: number;
+            /** @description Whether new signups are accepted. The console calls it "new user intake". */
             signupEnabled: boolean;
             /**
              * Format: int32
@@ -3365,6 +3366,12 @@ export interface components {
              *     in days (1 to 365).
              */
             skillApprovalRetentionDays: number;
+            /**
+             * @description Whether new skills are accepted. When off, registering a **new** skill (an upload
+             *     reservation without `skillId`) is refused with `403 skill_intake_disabled`; new versions of
+             *     existing skills, and reservations already issued, are not affected.
+             */
+            skillIntakeEnabled: boolean;
             /**
              * Format: int32
              * @description Days after which an unread notification is deleted, counted from creation (1 to 365).
@@ -3389,6 +3396,7 @@ export interface components {
             signupEnabled: boolean;
             /** Format: int32 */
             skillApprovalRetentionDays: number;
+            skillIntakeEnabled: boolean;
             /** Format: int32 */
             unreadNotificationRetentionDays: number;
             /** Format: int32 */
@@ -13706,7 +13714,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Skill access is switched off (`skill_access_denied`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`) */
+            /** @description Skill access is switched off (`skill_access_denied`), the administrator does not accept new skills and no `skillId` was given (`skill_intake_disabled`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`) */
             403: {
                 headers: {
                     [name: string]: unknown;

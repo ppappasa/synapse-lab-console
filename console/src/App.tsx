@@ -74,7 +74,7 @@ import { TermsAgreement } from "./components/TermsAgreement";
 import { FilterRuleSettings } from "./components/FilterRuleSettings";
 import { TermsSettings } from "./components/TermsSettings";
 import { ServerInfoSettings } from "./components/ServerInfoSettings";
-import { SettingsNav, type SettingsSection } from "./components/SettingsNav";
+import { orderSettingsSections, SettingsNav, type SettingsSection } from "./components/SettingsNav";
 import { PeriodFilter } from "./components/PeriodFilter";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
 import { DelegateSettings } from "./components/DelegateSettings";
@@ -430,16 +430,18 @@ function Console({
   // are the system administrator's. Filter rules are changed by the system administrator and read
   // by the skill administrator. Server information is read by the system administrator and the
   // auditor, the roles the server lets read it.
-  const settingsSections: readonly SettingsSection[] = [
-    "account",
-    "display",
-    "session",
-    ...(isSystemAdmin
-      ? (["policy", "twoFactor", "integrations", "inactivity", "terms", "retention", "delegates"] as const)
-      : []),
-    ...(isSystemAdmin || admin?.roles.includes("SKILL_ADMIN") ? (["filterRules"] as const) : []),
-    ...(isSystemAdmin || admin?.roles.includes("AUDITOR") ? (["server"] as const) : []),
-  ];
+  const settingsSections: readonly SettingsSection[] = orderSettingsSections(
+    new Set<SettingsSection>([
+      "account",
+      "display",
+      "session",
+      ...(isSystemAdmin
+        ? (["policy", "twoFactor", "integrations", "inactivity", "terms", "retention", "delegates"] as const)
+        : []),
+      ...(isSystemAdmin || admin?.roles.includes("SKILL_ADMIN") ? (["filterRules"] as const) : []),
+      ...(isSystemAdmin || admin?.roles.includes("AUDITOR") ? (["server"] as const) : []),
+    ])
+  );
   const activeSettings = settingsSections.includes(settingsSection) ? settingsSection : "display";
   // The settings page whose body is scrolled down, if any. Another page, or the same page opened
   // again, starts at the top with no line under the heading.

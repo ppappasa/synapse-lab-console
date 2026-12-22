@@ -105,6 +105,7 @@ function fakeApi(
       return json({
         version: 1,
         signupEnabled: true,
+        skillIntakeEnabled: true,
         maxPendingSignups: 100,
         autoDeleteEnabled: true,
         userApprovalRetentionDays: 90,
@@ -345,6 +346,7 @@ describe("Deputy console", () => {
         return json({
           version: 1,
           signupEnabled: true,
+          skillIntakeEnabled: true,
           maxPendingSignups: 100,
           autoDeleteEnabled: true,
           userApprovalRetentionDays: 90,
@@ -357,7 +359,7 @@ describe("Deputy console", () => {
     });
     render(<App client={new AdminApiClient({ fetchImpl: withSession(fetchImpl) })} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
     openSettings("접근 정책");
-    fireEvent.click(await screen.findByRole("switch", { name: "신규 가입 접수" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "신규 사용자 접수" }));
     await screen.findByRole("alert");
 
     // Signing out is on the console's rail, not in the settings.
@@ -373,7 +375,7 @@ describe("Deputy console", () => {
     openSettings();
     await screen.findByText("언어 설정");
     expect(screen.queryByText("데이터 보존")).toBeNull();
-    expect(screen.queryByRole("switch", { name: "신규 가입 접수" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "신규 사용자 접수" })).toBeNull();
   });
 
   it("returns to sign-in once no permission is left", async () => {

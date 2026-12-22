@@ -299,7 +299,7 @@ session/status (약 60초마다) 응답의 unreadNotifications ≥ 1 ─▶ 배�
 { "name": "corp.guard", "skillId": "pkg_01", "baseVersionId": "ver_02", "contributionPolicy": "open" }
 ```
 
-- `skillId` 없음(신규): 이름을 예약한다. `contributionPolicy`는 선택이며 기본 `owner_only`. 이름이 쓰이고 있으면 `409 skill_name_taken`.
+- `skillId` 없음(신규): 이름을 예약한다. `contributionPolicy`는 선택이며 기본 `owner_only`. 이름이 쓰이고 있으면 `409 skill_name_taken`. 관리자가 `설정 > 접근 정책`의 `신규 스킬 접수`를 꺼 두었으면 `403 skill_intake_disabled`(새 버전 예약과 이미 받은 예약의 업로드·확정은 막지 않는다).
 - `skillId` 있음(새 버전): `name`은 그 스킬의 이름과 같아야 한다(다르면 `400 skill_name_mismatch`). 요청자가 소유자이면 통과한다. **소유자가 아니면 정책이 `open`일 때만** 통과하고, 아니면 `403 not_skill_owner`.
   - 소유자가 아닌 사용자가 승인된 적 없는 스킬에 요청하면 `404`(기존).
   - 대기 버전이 있으면 `409 skill_review_pending`, 폐기 요청이 대기 중이면 `409 skill_deletion_pending`.
@@ -411,6 +411,7 @@ session/status (약 60초마다) 응답의 unreadNotifications ≥ 1 ─▶ 배�
 | 상태 · 코드 | 언제 |
 |---|---|
 | 403 `skill_access_denied` | 스킬 사용 권한이 꺼짐(기존) |
+| 403 `skill_intake_disabled` | 관리자가 새 스킬 접수를 꺼 두었고 `skillId` 없이 예약함 |
 | 403 `not_skill_owner` | 소유자 전용 동작, 또는 정책이 `owner_only`인 스킬의 새 버전(기존 코드 재사용) |
 | 403 `version_not_approved` · `version_blocked` | 기존 |
 | 404 | 없음, 또는 다른 사용자에게 보이지 않는 스킬·버전 |
@@ -685,6 +686,7 @@ session/status (약 60초마다) 응답의 unreadNotifications ≥ 1 ─▶ 배�
 |---|---|
 | 401·403 `account_revoked` 등 | [client-integration-auth.md](client-integration-auth.md) 8장 |
 | 403 `skill_access_denied` | 스킬 메뉴를 닫고 캐시한 스킬 내용을 지운다. 로그아웃하지 않는다 |
+| 403 `skill_intake_disabled` | "관리자가 새 스킬 등록을 받지 않고 있습니다" (새 버전 등록은 계속 가능) |
 | 403 `not_skill_owner` | "소유자가 수정본 등록을 허용하지 않았습니다" |
 | 403 `version_blocked`, `version_not_approved` | 해당 버전을 쓸 수 없다고 알리고 목록을 새로 고친다 |
 | 404 | 목록을 새로 고친다(그 사이 폐기·비공개) |

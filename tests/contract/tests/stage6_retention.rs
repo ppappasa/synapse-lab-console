@@ -155,6 +155,7 @@ fn update_body(current: &AdminSettingsDto, enabled: bool, days: u32) -> Value {
     json!({
         "version": current.version,
         "signupEnabled": current.signup_enabled,
+        "skillIntakeEnabled": current.skill_intake_enabled,
         "maxPendingSignups": current.max_pending_signups,
         "autoDeleteEnabled": enabled,
         "userApprovalRetentionDays": days,

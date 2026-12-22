@@ -512,6 +512,7 @@ pub async fn load_settings(db: &SqlitePool) -> Result<AdminSettingsDto, ApiError
     Ok(AdminSettingsDto {
         version: 1,
         signup_enabled: true,
+        skill_intake_enabled: true,
         max_pending_signups: 500,
         auto_delete_enabled: true,
         user_approval_retention_days: DEFAULT_RETENTION_DAYS,
@@ -545,6 +546,9 @@ fn parse_stored_settings(raw: &str) -> Option<AdminSettingsDto> {
     let fields = value.as_object_mut()?;
     fields
         .entry("autoDeleteEnabled")
+        .or_insert(Value::Bool(true));
+    fields
+        .entry("skillIntakeEnabled")
         .or_insert(Value::Bool(true));
     let legacy = fields
         .remove("retentionDays")

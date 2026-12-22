@@ -1213,6 +1213,8 @@ export interface ConsoleMessages {
       | "integrations",
       { title: string }
     >;
+    /** The subtitles above the groups of settings menu items in the rail. */
+    groups: Record<"mine" | "operations" | "security" | "server", string>;
     languageLabel: string;
     languageHelp: string;
     languageAria: string;
@@ -1225,10 +1227,13 @@ export interface ConsoleMessages {
     themeDark: string;
     signupEnabledLabel: string;
     signupEnabledHelp: string;
+    skillIntakeLabel: string;
+    skillIntakeHelp: string;
     invalidRetention: string;
     loadFailed: string;
     unsentNote: (count: number) => string;
     signupFailed: string;
+    skillIntakeFailed: string;
     autoDeleteFailed: string;
     retentionFailed: string;
     sessionIdleLabel: string;
@@ -2590,6 +2595,12 @@ const KO_MESSAGES: ConsoleMessages = {
       twoFactor: { title: "인증" },
       integrations: { title: "연동" },
     },
+    groups: {
+      mine: "내 설정",
+      operations: "사용자·승인 운영",
+      security: "보안",
+      server: "서버 운영",
+    },
     languageLabel: "언어 설정",
     languageHelp: "관리 콘솔 화면과 오류 메시지 표시 언어를 선택합니다. (기본값: 한국어)",
     languageAria: "언어 설정",
@@ -2600,12 +2611,16 @@ const KO_MESSAGES: ConsoleMessages = {
     themeAria: "모드 설정",
     themeLight: "라이트 모드",
     themeDark: "다크 모드",
-    signupEnabledLabel: "신규 가입 접수",
+    signupEnabledLabel: "신규 사용자 접수",
     signupEnabledHelp: "비활성화하면 신규 가입이 차단됩니다.",
+    skillIntakeLabel: "신규 스킬 접수",
+    skillIntakeHelp:
+      "비활성화하면 새 스킬을 등록할 수 없습니다. 이미 등록된 스킬의 새 버전은 계속 올릴 수 있습니다.",
     invalidRetention: "보존 기간은 1부터 365까지의 정수로 입력하세요. 저장하지 않았습니다.",
     loadFailed: "운영 정책 설정을 불러오지 못했습니다.",
     unsentNote: (count) => `이어서 바꾼 설정 ${count}건도 보내지 않았습니다.`,
-    signupFailed: "신규 가입 접수 설정을 바꾸지 못했습니다.",
+    signupFailed: "신규 사용자 접수 설정을 바꾸지 못했습니다.",
+    skillIntakeFailed: "신규 스킬 접수 설정을 바꾸지 못했습니다.",
     autoDeleteFailed: "자동 삭제 설정을 바꾸지 못했습니다.",
     retentionFailed: "보존 기간을 바꾸지 못했습니다.",
     sessionIdleLabel: "세션 만료 시간",
@@ -4201,6 +4216,12 @@ const EN_MESSAGES: ConsoleMessages = {
       twoFactor: { title: "Authentication" },
       integrations: { title: "Integrations" },
     },
+    groups: {
+      mine: "My Settings",
+      operations: "Users & Approvals",
+      security: "Security",
+      server: "Server Operations",
+    },
     languageLabel: "Language",
     languageHelp: "Select the display language for console UI and error messages. (Default: Korean)",
     languageAria: "Language",
@@ -4211,12 +4232,16 @@ const EN_MESSAGES: ConsoleMessages = {
     themeAria: "Appearance Mode",
     themeLight: "Light mode",
     themeDark: "Dark mode",
-    signupEnabledLabel: "Allow New Signups",
+    signupEnabledLabel: "Accept New Users",
     signupEnabledHelp: "When disabled, new signup requests are blocked.",
+    skillIntakeLabel: "Accept New Skills",
+    skillIntakeHelp:
+      "When disabled, new skills cannot be registered. New versions of skills that already exist can still be uploaded.",
     invalidRetention: "Enter a whole number of days from 1 to 365. Not saved.",
     loadFailed: "Could not load the policy settings.",
     unsentNote: (count) => `${count} later change(s) were not sent either.`,
-    signupFailed: "Could not change new signups.",
+    signupFailed: "Could not change new user intake.",
+    skillIntakeFailed: "Could not change new skill intake.",
     autoDeleteFailed: "Could not change automatic deletion.",
     retentionFailed: "Could not change the retention period.",
     sessionIdleLabel: "Session timeout",
