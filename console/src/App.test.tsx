@@ -596,6 +596,7 @@ describe("Console security and Stage 1 UX invariants", () => {
           JSON.stringify({
             version: 1,
             signupEnabled: true,
+            skillIntakeEnabled: true,
             maxPendingSignups: 100,
             termsVersion: "2026-01",
             termsText: "약관",
@@ -627,20 +628,20 @@ describe("Console security and Stage 1 UX invariants", () => {
       "콘솔 표시",
       "로그인 세션",
       "접근 정책",
-      "인증",
-      "연동",
-      "계정 비활성화",
       "약관 관리",
-      "데이터 보존",
+      "계정 비활성화",
       "대리 승인",
+      "인증",
       "필터 규칙",
+      "연동",
+      "데이터 보존",
       "서버 정보",
     ]);
     expect(
       within(settingsMenu).getByRole("button", { name: "콘솔 표시" }).getAttribute("aria-current")
     ).toBe("page");
     // Each page shows only its own settings.
-    expect(screen.queryByRole("switch", { name: "신규 가입 접수" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "신규 사용자 접수" })).toBeNull();
     // The settings menu and page rise into place when the settings open.
     expect(screen.getByTestId("settings-nav").className).toContain("settings-enter");
     expect(screen.getByTestId("settings-page").className).toContain("settings-enter");
@@ -674,7 +675,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     // Another page from the settings menu.
     fireEvent.click(screen.getByRole("button", { name: "Access Policy" }));
     expect(screen.getByRole("heading", { name: "Access Policy", level: 1 })).toBeTruthy();
-    const signupSwitch = await screen.findByRole("switch", { name: "Allow New Signups" });
+    const signupSwitch = await screen.findByRole("switch", { name: "Accept New Users" });
     expect(signupSwitch.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(signupSwitch);
     expect(signupSwitch.getAttribute("aria-checked")).toBe("false");

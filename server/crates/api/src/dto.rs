@@ -1409,7 +1409,12 @@ pub struct BulkApproveResponse {
 #[serde(rename_all = "camelCase")]
 pub struct AdminSettingsDto {
     pub version: i64,
+    /// Whether new signups are accepted. The console calls it "new user intake".
     pub signup_enabled: bool,
+    /// Whether new skills are accepted. When off, registering a **new** skill (an upload
+    /// reservation without `skillId`) is refused with `403 skill_intake_disabled`; new versions of
+    /// existing skills, and reservations already issued, are not affected.
+    pub skill_intake_enabled: bool,
     pub max_pending_signups: u32,
     /// Whether approval records are deleted once their retention period passes: rejected and
     /// unprocessed signups, rejected or withdrawn account deletion requests, rejected or withdrawn
@@ -1435,6 +1440,7 @@ pub struct AdminSettingsDto {
 pub struct AdminSettingsUpdateRequest {
     pub version: i64,
     pub signup_enabled: bool,
+    pub skill_intake_enabled: bool,
     pub max_pending_signups: u32,
     pub auto_delete_enabled: bool,
     pub user_approval_retention_days: u32,

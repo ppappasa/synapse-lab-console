@@ -19,6 +19,7 @@ function adminWith(...roles: ApiAdminRole[]): AdminMeResponse {
 const SETTINGS = {
   version: 3,
   signupEnabled: true,
+  skillIntakeEnabled: true,
   maxPendingSignups: 100,
   autoDeleteEnabled: true,
   userApprovalRetentionDays: 90,
@@ -108,7 +109,7 @@ describe("Server policy settings apply without a save button", () => {
     fireEvent.click(screen.getByRole("button", { name: "설정" }));
     const menu = screen.getByRole("navigation", { name: "설정 메뉴" });
     fireEvent.click(within(menu).getByRole("button", { name: page }));
-    await screen.findByRole("switch");
+    await screen.findAllByRole("switch");
     // Changes apply at once without saying so on the page.
     expect(screen.queryByText("변경하면 바로 적용됩니다.")).toBeNull();
     // Fields of the other page are not on the screen.
@@ -118,7 +119,7 @@ describe("Server policy settings apply without a save button", () => {
     const readDays = field("읽은 알림");
     const unreadDays = field("읽지 않은 알림");
     const toggle = screen.queryByRole("switch", { name: "자동 삭제" }) as HTMLElement;
-    const signup = screen.queryByRole("switch", { name: "신규 가입 접수" }) as HTMLElement;
+    const signup = screen.queryByRole("switch", { name: "신규 사용자 접수" }) as HTMLElement;
     if (page === "데이터 보존") {
       for (const f of [days, skillDays, readDays, unreadDays]) expect(f).not.toBeNull();
       expect(toggle).not.toBeNull();
@@ -297,6 +298,33 @@ describe("Server policy settings apply without a save button", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("turns new skill intake off and on from the access policy page, keeping the other settings", async () => {
+    const { saves } = await openSettings({}, "접근 정책");
+    const skillIntake = screen.getByRole("switch", { name: "신규 스킬 접수" });
+    expect(skillIntake.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(skillIntake);
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]?.body).toMatchObject({
+      version: 3,
+      skillIntakeEnabled: false,
+      signupEnabled: true,
+    });
+    await waitFor(() => expect(skillIntake.getAttribute("aria-checked")).toBe("false"));
+    fireEvent.click(skillIntake);
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]?.body).toMatchObject({ version: 4, skillIntakeEnabled: true });
+  });
+
+  it("names the new skill intake when its change is refused", async () => {
+    await openSettings(
+      { saveResponse: async () => json({ code: "version_conflict", message: "x" }, 409) },
+      "접근 정책"
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "신규 스킬 접수" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("p")?.textContent).toBe("신규 스킬 접수 설정을 바꾸지 못했습니다.");
+  });
+
   it("sends quick changes one after another, each on the version just returned", async () => {
     const waiting: (() => void)[] = [];
     const { signup, saves } = await openSettings(
@@ -328,7 +356,7 @@ describe("Server policy settings apply without a save button", () => {
     fireEvent.click(signup);
     const alert = await screen.findByRole("alert");
     expect([...alert.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
-      "신규 가입 접수 설정을 바꾸지 못했습니다.",
+      "신규 사용자 접수 설정을 바꾸지 못했습니다.",
       "다른 곳에서 먼저 변경되어 처리하지 않았습니다.",
       "다시 불러온 내용을 확인해 주세요.",
       "이어서 바꾼 설정 1건도 보내지 않았습니다.",

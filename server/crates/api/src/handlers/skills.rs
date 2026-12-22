@@ -19,7 +19,7 @@ use synapse_lab_skill_package::limits::MAX_COMPRESSED_BYTES;
 use synapse_lab_skill_package::naming::validate_bundle_name;
 use synapse_lab_skill_package::{sha256_hex, verify_bundle, ExpectedReservation};
 
-use crate::auth_extractors::{record_audit_tx, SkillAuth};
+use crate::auth_extractors::{load_settings, record_audit_tx, SkillAuth};
 use crate::dto::*;
 use crate::error::ApiError;
 use crate::extract::ApiJson;
@@ -703,7 +703,7 @@ async fn validate_caller_target_groups_tx(
         (status = 201, description = "Upload reservation issued", body = SkillUploadReserveResponse),
         (status = 400, description = "Invalid bundle name", body = ErrorBody),
         (status = 401, description = "Session revoked or unauthorized", body = ErrorBody),
-        (status = 403, description = "Skill access is switched off (`skill_access_denied`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`)", body = ErrorBody),
+        (status = 403, description = "Skill access is switched off (`skill_access_denied`), the administrator does not accept new skills and no `skillId` was given (`skill_intake_disabled`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`)", body = ErrorBody),
         (status = 404, description = "`skillId` is unknown, or has no approved version and the caller does not own it", body = ErrorBody),
         (status = 409, description = "Skill name taken (`skill_name_taken`), a version already waits for approval (`skill_review_pending`, which says only that one exists), or idempotency conflict", body = ErrorBody),
         (status = 422, description = "`baseVersionId` is not a version of the skill (`invalid_base_version`)", body = ErrorBody)
@@ -731,6 +731,14 @@ pub async fn v1_skill_upload_reserve(
 
     validate_bundle_name(&req.name)
         .map_err(|e| ApiError::bad_request("invalid_bundle_name", e.to_string()))?;
+
+    // The administrator may stop accepting new skills; new versions of existing skills go on.
+    if req.skill_id.is_none() && !load_settings(&state.db).await?.skill_intake_enabled {
+        return Err(ApiError::forbidden(
+            "skill_intake_disabled",
+            "New skills are currently not accepted by the administrator",
+        ));
+    }
 
     let now_unix = state.clock.now_unix();
     let now_iso = format_unix_utc(now_unix);

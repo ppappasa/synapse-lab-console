@@ -10272,7 +10272,7 @@
             }
           },
           "403": {
-            "description": "Skill access is switched off (`skill_access_denied`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`)",
+            "description": "Skill access is switched off (`skill_access_denied`), the administrator does not accept new skills and no `skillId` was given (`skill_intake_disabled`), or the caller is not the owner of a skill whose policy is `owner_only` (`not_skill_owner`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12593,6 +12593,7 @@
         "required": [
           "version",
           "signupEnabled",
+          "skillIntakeEnabled",
           "maxPendingSignups",
           "autoDeleteEnabled",
           "userApprovalRetentionDays",
@@ -12617,13 +12618,18 @@
             "minimum": 0
           },
           "signupEnabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether new signups are accepted. The console calls it \"new user intake\"."
           },
           "skillApprovalRetentionDays": {
             "type": "integer",
             "format": "int32",
             "description": "Retention period of skill approval records (skill versions and skill deletion requests),\nin days (1 to 365).",
             "minimum": 0
+          },
+          "skillIntakeEnabled": {
+            "type": "boolean",
+            "description": "Whether new skills are accepted. When off, registering a **new** skill (an upload\nreservation without `skillId`) is refused with `403 skill_intake_disabled`; new versions of\nexisting skills, and reservations already issued, are not affected."
           },
           "unreadNotificationRetentionDays": {
             "type": "integer",
@@ -12648,6 +12654,7 @@
         "required": [
           "version",
           "signupEnabled",
+          "skillIntakeEnabled",
           "maxPendingSignups",
           "autoDeleteEnabled",
           "userApprovalRetentionDays",
@@ -12676,6 +12683,9 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "skillIntakeEnabled": {
+            "type": "boolean"
           },
           "unreadNotificationRetentionDays": {
             "type": "integer",

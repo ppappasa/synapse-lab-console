@@ -149,6 +149,7 @@ const KO_FIELD_LABELS: Record<string, string> = {
   email: "이메일",
   phone: "전화번호",
   maxPendingSignups: "최대 가입 대기 수",
+  skillIntakeEnabled: "신규 스킬 접수",
   version: "버전",
   text: "약관 내용",
   cursor: "목록 커서",

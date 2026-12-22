@@ -3399,6 +3399,7 @@ pub async fn admin_settings_update(
     let dto = AdminSettingsDto {
         version: next_version,
         signup_enabled: req.signup_enabled,
+        skill_intake_enabled: req.skill_intake_enabled,
         max_pending_signups: req.max_pending_signups.clamp(1, 10_000),
         auto_delete_enabled: req.auto_delete_enabled,
         user_approval_retention_days: req.user_approval_retention_days,
@@ -3434,6 +3435,7 @@ pub async fn admin_settings_update(
         "SUCCESS",
         Some(&json!({
             "signupEnabled": dto.signup_enabled,
+            "skillIntakeEnabled": dto.skill_intake_enabled,
             "autoDeleteEnabled": dto.auto_delete_enabled,
             "userApprovalRetentionDays": dto.user_approval_retention_days,
             "skillApprovalRetentionDays": dto.skill_approval_retention_days,

@@ -385,7 +385,7 @@ async fn admitted(client: &TestClient, history_target: &str) -> BTreeSet<String>
     let body = json!({
         "version": 1, "reason": "probe", "name": format!("probe-{history_target}"), "roles": [], "items": [],
         "assetDisposition": "dispose", "ownerLoginId": "probe.user", "kind": "user",
-        "loginId": "probe.user", "userId": "usr_probe", "signupEnabled": true,
+        "loginId": "probe.user", "userId": "usr_probe", "signupEnabled": true, "skillIntakeEnabled": true,
         "maxPendingSignups": 10, "revision": 1, "text": "t",
         "autoDeleteEnabled": true, "userApprovalRetentionDays": 90,
         "skillApprovalRetentionDays": 90, "readNotificationRetentionDays": 30,
