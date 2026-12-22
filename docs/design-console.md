@@ -1,5 +1,7 @@
 # Synapse Lab Console 관리 콘솔 디자인 설계 (1안 채택)
 
+> **권한 용어 개정 예정 ([ADR-0057](adr/0057-three-tier-permissions-and-scoped-deputies.md), 제안)**: `USER_ADMIN`·`SKILL_ADMIN`·`AUDITOR`는 삭제되어 `SYSTEM_ADMIN`에 합쳐지고, 대리 승인자는 시스템 대리자와 그룹 대리자로 바뀐다. 이 문서의 역할명과 권한 표기는 구현이 바뀔 때까지 **현재 구현** 기준이다. 개정 권한표는 [user-approval.md](user-approval.md) 9장 "권한 모델 개정안"을 본다.
+
 전체 시스템 구조는 [architecture.md](architecture.md), 아키텍처 결정 기록은 [ADR-0001](adr/0001-rust-backend-and-react-console.md)과 알림·처리 중 표시의 [ADR-0010](adr/0010-console-failure-notices-and-busy-buttons.md), 사용자 가입·승인 화면 기능은 [user-approval.md](user-approval.md) 9장, 스킬·아티팩트 통제는 [content-sharing.md](content-sharing.md)를 본다. 채택된 1안의 인터랙티브 데스크탑 룩앤필 시안은 [synapse-lab-console-anthropic-desktop.html](design/reference/synapse-lab-console-anthropic-desktop.html)에 있다.
 
 ## 1. 채택 방향과 목표

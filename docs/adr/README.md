@@ -58,3 +58,4 @@
 | [0054](0054-mail-queue-and-email-verification.md) | Mail goes through a database queue, and an account's email address is proven by a code on the account screen | accepted | 2026-12-18 |
 | [0055](0055-recovery-by-mail.md) | An installation proves who someone is with one method, and a forgotten password or login ID can be recovered by mail | accepted | 2026-12-21 |
 | [0056](0056-sms-http-gateway.md) | Text messages go through one HTTP gateway described by the system administrator, to proven numbers only | accepted | 2026-12-21 |
+| [0057](0057-three-tier-permissions-and-scoped-deputies.md) | Permissions have three tiers (system administrator, group administrator, user) with one deputy seat per scope | proposed | 2026-12-22 |

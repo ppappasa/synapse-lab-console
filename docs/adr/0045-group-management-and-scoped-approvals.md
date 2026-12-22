@@ -1,6 +1,6 @@
 # ADR-0045: Group Management, Single Group Leader, and Per-Group Independent Skill Approval
 
-- Status: accepted
+- Status: accepted. To be amended by [ADR-0057](0057-three-tier-permissions-and-scoped-deputies.md) (proposed).
 - Date: 2026-12-17
 - Issue: `#96`
 - Design: `docs/group-management-design.md`
