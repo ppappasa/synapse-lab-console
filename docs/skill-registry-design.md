@@ -2,6 +2,8 @@
 
 > **상태: 초안** (2026-12-09, `develop` `fa853d2` 기준). `[제안]`은 승인 전까지 확정이 아니다. ADR 0017~0021에 기록된 결정은 `accepted`다. 승인하면 [content-sharing.md](content-sharing.md) 2·3장과 [user-approval.md](user-approval.md) 9장을 이 문서에 맞춰 고친다(13장).
 
+> **권한 용어 개정 예정 ([ADR-0057](adr/0057-three-tier-permissions-and-scoped-deputies.md), 제안)**: `USER_ADMIN`·`SKILL_ADMIN`·`AUDITOR`는 삭제되어 `SYSTEM_ADMIN`에 합쳐지고, 대리 승인자는 시스템 대리자와 그룹 대리자로 바뀐다. 이 문서의 역할명과 권한 표기는 구현이 바뀔 때까지 **현재 구현** 기준이다. 개정 권한표는 [user-approval.md](user-approval.md) 9장 "권한 모델 개정안"을 본다.
+
 대상은 **추후 개발할 Synapse Lab 서버 연계 버전**(이하 "클라이언트")과 이 저장소의 관리자 서버(이하 "서버")·콘솔이다. 이 문서는 **스킬 기능의 서버·콘솔·클라이언트 개발 범위를 정하는 기준 문서**다. 클라이언트는 이 문서와 `contract/openapi.json`만 보고 개발할 수 있어야 한다.
 
 ## 0. 문서의 위치와 표기

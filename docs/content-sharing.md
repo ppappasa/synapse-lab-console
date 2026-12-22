@@ -1,5 +1,7 @@
 # 스킬·아티팩트 공유 설계
 
+> **권한 용어 개정 예정 ([ADR-0057](adr/0057-three-tier-permissions-and-scoped-deputies.md), 제안)**: `USER_ADMIN`·`SKILL_ADMIN`·`AUDITOR`는 삭제되어 `SYSTEM_ADMIN`에 합쳐지고, 대리 승인자는 시스템 대리자와 그룹 대리자로 바뀐다. 이 문서의 역할명과 권한 표기는 구현이 바뀔 때까지 **현재 구현** 기준이다. 개정 권한표는 [user-approval.md](user-approval.md) 9장 "권한 모델 개정안"을 본다.
+
 전체 구조는 [architecture.md](architecture.md), 사용자 승인은 [user-approval.md](user-approval.md)를 본다.
 
 대상은 **추후 개발할 Synapse Lab 서버 연계 버전**(이하 "연계 버전")이다. 현재의 로컬 버전에는 스킬·아티팩트 공유를 제공하지 않는다.

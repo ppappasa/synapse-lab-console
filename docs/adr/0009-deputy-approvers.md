@@ -1,7 +1,7 @@
 # ADR-0009: Let system administrators appoint deputy approvers with approval-only permission
 
 **Date**: 2026-12-04
-**Status**: accepted. [ADR-0018](0018-skill-deletion-by-request-and-approval.md) keeps skill deletion requests out of what a deputy may decide.
+**Status**: accepted. [ADR-0018](0018-skill-deletion-by-request-and-approval.md) keeps skill deletion requests out of what a deputy may decide. To be amended by [ADR-0057](0057-three-tier-permissions-and-scoped-deputies.md) (proposed).
 **Deciders**: Synapse Lab Console project owner and design (`docs/user-approval.md` §9)
 
 ## Context
