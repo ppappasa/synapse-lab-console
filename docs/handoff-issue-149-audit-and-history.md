@@ -4,14 +4,11 @@
 
 ## 0. 시작하기 전에
 
-- 1~4단계는 이 브랜치의 로컬 커밋 3개다. 푸시와 PR은 아직 하지 않았으므로 원격에는 없다.
+- **5단계는 끝났다(`56f04e0`). 이어서 할 일은 [handoff-skill-read-manage-switch.md](handoff-skill-read-manage-switch.md)에서 시작한다.** 이 문서는 5단계의 기록이다.
+- 1~5단계는 모두 로컬 커밋이고 푸시와 PR 전이라 원격에 없다.
 - 작업 폴더는 `/Users/hoch/orca/workspaces/adehone-admin/bug-2`다. 다른 워크스페이스에서 하려면 `develop`이 아니라 이 브랜치에서 갈라야 한다.
 - 두 창에서 이 폴더를 동시에 고치지 않는다.
 - 이 뒤에 shadcn/ui 전환이 `ppappasa/feat-shadcn-ui-components` 브랜치에 쌓였다. 5단계도 그 브랜치에서 한다. [전환 인수인계](handoff-shadcn-ui-migration.md)를 먼저 읽는다.
-
-새 창에 붙여 넣을 첫 요청:
-
-> 이슈 #149 5단계(감사 로그와 처리 이력)를 진행해줘. `docs/handoff-issue-149-audit-and-history.md`와 `DESIGN.md` 5절을 먼저 읽어줘.
 
 ## 1. 한 줄 요약
 
@@ -100,7 +97,7 @@ DESIGN.md 5절의 항목별로 지금 있는 것과 할 일이다. 줄 번호는
 
 ### 7단계: 스킬 화면의 `읽기`·`관리` 전환
 
-시안의 콘텐츠 관리(DESIGN.md 5.1절 B안)는 유형 화면 하나에서 `읽기`와 `관리`를 바꾼다. 지금은 `둘러보기`(읽기)와 `스킬`(관리) 메뉴가 따로 있다. 합칠 때의 메뉴 구성과 그룹 관리자에게 보일 버튼은 아직 정하지 않았다.
+[별도 인수인계](handoff-skill-read-manage-switch.md)를 본다.
 
 ## 6. 확인 방법
 

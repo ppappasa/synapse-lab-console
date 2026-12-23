@@ -1,6 +1,6 @@
 # DESIGN.md: 두 가지 성격의 콘솔 디자인
 
-**상태**: 구조, 색, 6절의 항목 모두 결정됨 (이슈 #149, 2026-12-23). 1~5단계는 구현되어 [docs/design-console.md](docs/design-console.md)와 ADR-0061~0063에 반영했다. 남은 6단계와 `읽기`·`관리` 전환은 [인수인계 문서](docs/handoff-issue-149-audit-and-history.md)를 본다.
+**상태**: 구조, 색, 6절의 항목 모두 결정됨 (이슈 #149, 2026-12-23). 1~5단계는 구현되어 [docs/design-console.md](docs/design-console.md)와 ADR-0061~0063에 반영했다. 남은 6단계와 `읽기`·`관리` 전환은 [인수인계 문서](docs/handoff-skill-read-manage-switch.md)를 본다.
 
 **시안** (브라우저로 연다)
 - **[issue-149-final.html](docs/design/reference/issue-149-final.html): 선택한 구조. 콘텐츠는 B안, 결재는 C안이다. 색 보완 항목, 로그인한 사람, 테마를 바꿀 수 있다.**
