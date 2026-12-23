@@ -7,6 +7,8 @@
 /console/node_modules/
 /console/dist/
 npm-debug.log*
+# `npm ci` needs it; keeps it tracked even where a personal global gitignore leaves it out.
+!/console/package-lock.json
 
 # Local databases & runtime files
 *.db
