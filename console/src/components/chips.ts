@@ -24,3 +24,14 @@ export const CHIP_BY_TONE: Record<ChipTone, string> = {
   danger: DANGER_CHIP,
   neutral: NEUTRAL_CHIP,
 };
+
+/**
+ * An audit entry's result: green when it succeeded, orange when the server refused or cut it off on
+ * purpose (denied, revoked), red for every other result.
+ */
+export function auditResultChip(result: string): string {
+  const normalized = result.trim().toUpperCase();
+  if (normalized === "SUCCESS" || normalized === "OK") return OK_CHIP;
+  if (normalized === "DENIED" || normalized === "REVOKED") return WARN_CHIP;
+  return DANGER_CHIP;
+}

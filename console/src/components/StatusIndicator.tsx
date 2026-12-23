@@ -2,13 +2,10 @@ import {
   Ban,
   CheckCircle2,
   Clock,
-  Download,
-  KeyRound,
   Lock,
   OctagonAlert,
   RotateCcw,
   Smartphone,
-  Terminal,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -186,79 +183,6 @@ export function SkillBundleIcon({
   return (
     <Lock
       className={`${ICON_CLASS} text-[var(--status-info)]`}
-      strokeWidth={2.1}
-      aria-hidden="true"
-    />
-  );
-}
-
-export function AuditActionIcon({ action }: { action: string }) {
-  const normalized = action.toLowerCase();
-  if (normalized.includes("download")) {
-    return (
-      <Download
-        className={`${ICON_CLASS} text-[var(--status-info)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (normalized.includes("key") || normalized.includes("password")) {
-    return (
-      <KeyRound
-        className={`${ICON_CLASS} text-[var(--status-info)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (normalized.includes("block")) {
-    return (
-      <OctagonAlert
-        className={`${ICON_CLASS} text-[var(--status-danger)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (
-    normalized.includes("revoke") ||
-    normalized.includes("reject") ||
-    normalized.includes("delete")
-  ) {
-    return (
-      <Ban
-        className={`${ICON_CLASS} text-[var(--status-danger)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (normalized.includes("file") || normalized.includes("script") || normalized.includes("view")) {
-    return (
-      <Terminal
-        className={`${ICON_CLASS} text-[var(--status-warn)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (
-    normalized.includes("approve") ||
-    normalized.includes("reinstate") ||
-    normalized.includes("login")
-  ) {
-    return (
-      <CheckCircle2
-        className={`${ICON_CLASS} text-[var(--status-ok)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  return (
-    <Clock
-      className={`${ICON_CLASS} text-[var(--text-muted)]`}
       strokeWidth={2.1}
       aria-hidden="true"
     />
