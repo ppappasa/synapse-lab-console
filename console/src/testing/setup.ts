@@ -14,13 +14,3 @@ if (typeof window !== "undefined" && !window.PointerEvent) {
   }
   window.PointerEvent = TestPointerEvent as unknown as typeof PointerEvent;
 }
-
-// jsdom has no `matchMedia`, which shadcn/ui's sidebar asks for: a wide window, until a test says else.
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia;
-}

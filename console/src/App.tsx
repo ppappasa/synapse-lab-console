@@ -4,16 +4,18 @@ import {
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
+  FileClock,
   History,
-  Inbox,
   LogOut,
   OctagonAlert,
   Package,
+  PackageCheck,
   Settings,
   ShieldCheck,
+  UserCheck,
+  UserRound,
   UsersRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { SidebarFooter, SidebarHeader } from "@/components/ui/sidebar";
 import {
   AdminApiClient,
   ApiClientError,
@@ -88,7 +89,6 @@ import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/Summary
 import { ResizeHandle } from "./components/ResizeHandle";
 import { useResizableWidth } from "./components/useResizableWidth";
 import { useRailFold } from "./components/useRailFold";
-import { RailMenu, RailSidebar } from "./components/RailSidebar";
 import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
@@ -177,13 +177,13 @@ const SUMMARY_POLL_MS = 60_000;
 
 // Menu visibility only (docs/group-management-design.md §2, §6); the server enforces every permission.
 const NAV_ITEMS = [
-  { id: "pending", group: "inbox", roles: USER_ROLES, deputies: ["user"], allowLeader: true },
-  { id: "reviews", group: "inbox", roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
-  { id: "skills", group: "content", roles: [], allowAll: true },
-  { id: "users", group: "operations", roles: USER_ROLES },
-  { id: "groups", group: "operations", roles: [], allowAll: true },
-  { id: "history", group: "records", roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
-  { id: "audit", group: "records", roles: AUDIT_ROLES },
+  { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
+  { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
+  { id: "skills", group: "content", Icon: Package, roles: [], allowAll: true },
+  { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
+  { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
+  { id: "history", group: "records", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
+  { id: "audit", group: "records", Icon: FileClock, roles: AUDIT_ROLES },
 ] as const satisfies readonly {
   id: NavTab;
   group: NavGroupKey;
@@ -197,12 +197,7 @@ const NAV_ITEMS = [
   [key: string]: unknown;
 }[];
 
-const NAV_GROUPS: readonly { id: NavGroupKey; Icon: LucideIcon }[] = [
-  { id: "inbox", Icon: Inbox },
-  { id: "content", Icon: Package },
-  { id: "operations", Icon: UsersRound },
-  { id: "records", Icon: History },
-];
+const NAV_GROUPS: readonly NavGroupKey[] = ["inbox", "content", "operations", "records"];
 
 export interface AppProps {
   client?: AdminApiClient;
@@ -1065,34 +1060,6 @@ function Console({
     navigate(returnTab);
   }
 
-  // `Ctrl+B` folds the rail where it may be folded for good; a narrow window keeps it folded.
-  function toggleRail(open: boolean) {
-    if (!isNarrowDesktop) railFold.setFolded(!open);
-  }
-
-  const waitingByTab: Partial<Record<NavTab, number>> = {
-    pending:
-      (pendingCount ?? 0) +
-      (pendingUserDeletionCount ?? 0) +
-      (pendingGroupCount ?? 0) +
-      (pendingReactivationCount ?? 0) +
-      (pendingDeviceResetCount ?? 0) +
-      (pendingRecoveryCount ?? 0),
-    reviews: pendingSkillCount ?? 0,
-  };
-  const railGroups = NAV_GROUPS.map(({ id, Icon }) => ({
-    id,
-    label: t.rail.groups[id],
-    Icon,
-    items: navItems
-      .filter((item) => item.group === id)
-      .map((item) => ({
-        id: item.id as NavTab,
-        label: t.rail.tabs[item.id],
-        waiting: waitingByTab[item.id],
-      })),
-  }));
-
   const shellStyle = {
     "--active-rail-width": railStrip
       ? "var(--rail-strip-width)"
@@ -1154,7 +1121,6 @@ function Console({
         ) : !railOpen ? (
           // The folded strip: nothing but the way to open the rail. On a narrow window opening it
           // for good would crowd the ledger, so there it only floats the rail open.
-          <RailSidebar open={false} onOpenChange={toggleRail}>
           <div className="flex shrink-0 justify-center py-3">
             <Button
               variant="ghost"
@@ -1168,15 +1134,16 @@ function Console({
               <ChevronsRight strokeWidth={2} aria-hidden="true" />
             </Button>
           </div>
-          </RailSidebar>
         ) : (
-        <RailSidebar open={!railStrip} onOpenChange={toggleRail}>
-        <SidebarHeader className="flex-row items-center justify-between">
-          <div className="flex min-w-0 items-center gap-2 pl-1">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              <ShieldCheck className="size-4" aria-hidden="true" />
+        <>
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <span className="truncate text-sm font-medium">{t.common.brandName}</span>
+            <span className="truncate text-sm font-semibold tracking-tight">
+              {t.common.brandName}
+            </span>
           </div>
           {/* A narrow window keeps the rail folded, so it has nothing to fold or unfold. */}
           {!isNarrowDesktop && (
@@ -1196,21 +1163,84 @@ function Console({
               )}
             </Button>
           )}
-        </SidebarHeader>
+        </div>
 
-        <RailMenu
-          ariaLabel={t.common.navAriaLabel}
-          groups={railGroups}
-          active={tab}
-          waitingLabel={t.rail.pendingBadge}
-          onSelect={(id) => {
-            setLinkedSkill(undefined);
-            setLinkedGroupId(undefined);
-            navigate(id);
-          }}
-        />
+        <nav
+          aria-label={t.common.navAriaLabel}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-4"
+        >
+          {NAV_GROUPS.map((groupKey) => {
+            const groupItems = navItems.filter((item) => item.group === groupKey);
+            if (groupItems.length === 0) return null;
+            return (
+              <div key={groupKey}>
+                <div className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
+                  {t.rail.groups[groupKey]}
+                </div>
+                <div className="space-y-0.5">
+                  {groupItems.map(({ id, Icon }) => {
+                    const active = tab === id;
+                    const label = t.rail.tabs[id];
+                    const waiting =
+                      id === "pending"
+                        ? (pendingCount ?? 0) +
+                          (pendingUserDeletionCount ?? 0) +
+                          (pendingGroupCount ?? 0) +
+                          (pendingReactivationCount ?? 0) +
+                          (pendingDeviceResetCount ?? 0) +
+                          (pendingRecoveryCount ?? 0)
+                        : id === "reviews"
+                          ? (pendingSkillCount ?? 0)
+                          : 0;
+                    const description =
+                      waiting > 0 ? `${label}, ${t.rail.pendingBadge(waiting)}` : label;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setLinkedSkill(undefined);
+                          setLinkedGroupId(undefined);
+                          navigate(id);
+                        }}
+                        title={description}
+                        aria-label={waiting > 0 ? description : undefined}
+                        aria-current={active ? "page" : undefined}
+                        className={`relative flex w-full items-center justify-between rounded-lg h-8 px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                          active
+                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                            : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "" : "text-muted-foreground"
+                            }`}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{label}</span>
+                        </span>
+                        {waiting > 0 && (
+                          <Badge
+                            data-testid="pending-badge"
+                            aria-hidden="true"
+                            className="min-w-5 tabular-nums"
+                          >
+                            {waiting}
+                          </Badge>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </nav>
 
-        <SidebarFooter data-testid="rail-footer" className="shrink-0">
+        <div className="shrink-0 p-2.5" data-testid="rail-footer">
           {(() => {
             const avatar = admin.avatar ?? "initial";
             const permissions = permissionLabels(admin, language);
@@ -1228,13 +1258,13 @@ function Console({
               </Button>
             );
             return (
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center justify-between gap-1 rounded-lg p-1.5">
                 <button
                   type="button"
                   onClick={() => openSettings("account")}
                   title={accountTitle}
                   data-testid="rail-profile"
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 text-left outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Avatar avatar={avatar} loginId={admin.loginId} size={32} />
                   <span className="min-w-0">
@@ -1258,7 +1288,7 @@ function Console({
             );
           })()}
           <div
-            className="flex justify-between gap-1 border-t pt-2"
+            className="mt-2 flex justify-between gap-1 border-t pt-2"
           >
             <Button
               variant="ghost"
@@ -1282,8 +1312,8 @@ function Console({
               <CircleHelp strokeWidth={2} aria-hidden="true" />
             </Button>
           </div>
-        </SidebarFooter>
-        </RailSidebar>
+        </div>
+        </>
         )}
         </div>
       </aside>
