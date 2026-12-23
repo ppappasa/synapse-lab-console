@@ -657,7 +657,7 @@ describe("Skill decision history", () => {
     await screen.findByRole("heading", { name: "corp.guard" });
     expect(screen.queryByRole("button", { name: "스킬 상세로 이동" })).toBeNull();
     // Without the skill screen, the flow stays here.
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")[0]?.textContent).toContain(
+    expect(within(within(screen.getByRole("main")).getByRole("list")).getAllByRole("listitem")[0]?.textContent).toContain(
       "게시 요청"
     );
     expect(screen.queryByRole("button", { name: "처리 이력 삭제" })).toBeNull();

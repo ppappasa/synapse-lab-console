@@ -9,6 +9,7 @@ import {
 } from "./lib/api-client";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -226,7 +227,7 @@ describe("Stage 3 console skill governance", () => {
     const { calls } = setup();
     await screen.findByRole("button", { name: "corp.guard" });
     const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(pageButtons(nav).map((b) => b.textContent)).toEqual([
       "콘텐츠 결재",
       "스킬",
       "그룹",

@@ -3191,7 +3191,7 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection, specialized protection
 - Source: issue #63, [ADR-0031](docs/adr/0031-console-rail-fold-and-float.md), `docs/design-console.md` §3 (rail)
 - Representative input: Pressing `<<` and `>>`; a reload after folding; the pointer resting on, and merely passing over, the strip; keyboard focus on the strip and `Escape`; choosing a menu in the floating rail; opening the settings from a floating rail and returning; a narrow window (`matchMedia` 1199px) with the console and with the settings
-- Observable expectation: Folding leaves a strip of `--rail-strip-width` with only the open button (no menu, footer or resize handle) and remembers it in `console:rail-folded`; `>>` unfolds and forgets it; resting on the strip floats the full rail over the page while the page column keeps the strip's width, with the pending badges and footer, and leaving folds it back without touching the remembered choice; a pass over the strip shorter than the delay opens nothing; focus opens it and `Escape` closes it; a menu chosen in the floating rail works and the rail stays open while the pointer is on it; the settings rail is full width with no fold button or floating and the console returns as a closed strip; on a narrow window the console rail is always the strip with no fold or unfold button (its `사이드바 열기` button only floats the rail) and the settings rail is the `62px` icon rail
+- Observable expectation: Folding leaves a strip of `--rail-strip-width` with only the open button (no menu, footer or resize handle) and remembers it in `console:rail-folded`; `>>` unfolds and forgets it; `Ctrl+B` does both, and nothing on a narrow window; resting on the strip floats the full rail over the page while the page column keeps the strip's width, with the pending badges and footer, and leaving folds it back without touching the remembered choice; a pass over the strip shorter than the delay opens nothing; focus opens it and `Escape` closes it; a menu chosen in the floating rail works and the rail stays open while the pointer is on it; the settings rail is full width with no fold button or floating and the console returns as a closed strip; on a narrow window the console rail is always the strip with no fold or unfold button (its `사이드바 열기` button only floats the rail) and the settings rail is the `62px` icon rail
 - Level: unit
 - Execution group: Consumer contract tests
 - Boundary: Vitest jsdom with a fake `fetch`; the strip's hover delays run on real timers. The overlay's look in a real browser is not covered by a test
@@ -5397,6 +5397,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test file: `console/src/components/CodeText.test.tsx`
 - Test node: `comes from the file's ending, or the script line of a file without one`, `takes only listed names from a fence, whatever its author wrote`, `is coloured without changing a character or making an element of it`, `stays plain without a language, and when it is too long to colour`, `colours a fence of a known language in a document, and leaves the others plain`, `copies the stored text and says so in the console's language`, `says so when the browser offers no clipboard, as over plain HTTP`
 - Command: `cd console && npx vitest run src/components/CodeText.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-060 — Menu Groups Open at First, and a Closed One Hides Nothing That Waits
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, ADR-0064 decision 5, `docs/design-console.md` §3
+- Representative input: A system administrator with five waiting sign-ups closes and opens `결재`, the group of the page on screen
+- Observable expectation: Every group is open at first; the closed group hides its pages, shows and reads out the sum of what waits in them, and carries the selected face; opening it brings the pages back
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom with a fake `fetch`
+- Test file: `console/src/ApprovalInbox.test.tsx`
+- Test node: `opens with every group open, and a closed group keeps its count and says where the reader is`
+- Command: `cd console && npx vitest run src/ApprovalInbox.test.tsx`
 - Evidence: Exit 0 (2026-12-23)
 
 ## 5. Manual Verification Exits

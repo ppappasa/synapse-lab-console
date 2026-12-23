@@ -11,6 +11,7 @@ import {
 } from "./lib/api-client";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 beforeEach(() => {
   vi.stubEnv("TZ", "Asia/Seoul");
@@ -130,9 +131,7 @@ const openSettings = (page?: string) => {
 };
 
 const menus = () =>
-  within(screen.getByRole("navigation", { name: "관리 메뉴" }))
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("title")?.split(",")[0]);
+  pageButtons(screen.getByRole("navigation", { name: "관리 메뉴" })).map((b) => b.getAttribute("title")?.split(",")[0]);
 
 function confirmWithPassword(button: string) {
   const dialog = screen.getByRole("dialog");

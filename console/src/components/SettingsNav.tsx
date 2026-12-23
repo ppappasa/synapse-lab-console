@@ -12,9 +12,17 @@ import {
   UserCog,
   UserRound,
   UserX,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import {
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
+import { RailMenu, RailSidebar } from "./RailSidebar";
 
 export type SettingsSection =
   | "account"
@@ -47,9 +55,16 @@ export const SETTINGS_SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
 
 export type SettingsGroupId = "mine" | "operations" | "security" | "server";
 
+const SETTINGS_GROUP_ICONS: Record<SettingsGroupId, LucideIcon> = {
+  mine: UserRound,
+  operations: UsersRound,
+  security: ShieldCheck,
+  server: Server,
+};
+
 /**
- * The settings menu in the order it is shown: each group has a subtitle in the rail, and the pages
- * in it are listed under it. A group is shown even with one page, and not at all when the
+ * The settings menu in the order it is shown: each group opens and closes in the rail, with the
+ * pages in it listed under it. A group is shown even with one page, and not at all when the
  * administrator may open none of its pages.
  */
 export const SETTINGS_GROUPS: readonly {
@@ -90,80 +105,44 @@ export function SettingsNav({
   onBack,
 }: SettingsNavProps) {
   const t = getMessages(lang).settings;
+  const groups = SETTINGS_GROUPS.map((group) => ({
+    id: group.id,
+    label: t.groups[group.id],
+    Icon: SETTINGS_GROUP_ICONS[group.id],
+    items: group.sections
+      .filter((section) => sections.includes(section))
+      .map((section) => ({
+        id: section,
+        label: t.sections[section].title,
+        Icon: SETTINGS_SECTION_ICONS[section],
+      })),
+  }));
   return (
     <div data-testid="settings-nav" className="settings-enter flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-2.5 py-2.5">
-        <button
-          type="button"
-          onClick={onBack}
-          title={t.backToConsole}
-          className={`flex w-full min-w-0 items-center gap-2 h-8 rounded-lg text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50 ${
-            collapsed ? "justify-center px-2" : "px-2.5"
-          }`}
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span className={collapsed ? "sr-only" : "truncate"}>{t.backToConsole}</span>
-        </button>
-      </div>
-
-      <nav aria-label={t.navAriaLabel} className="min-h-0 flex-1 overflow-y-auto px-2.5 py-4">
-        {SETTINGS_GROUPS.map((group, index) => {
-          const shown = group.sections.filter((section) => sections.includes(section));
-          if (shown.length === 0) return null;
-          const titleId = `settings-group-${group.id}`;
-          return (
-            <div
-              key={group.id}
-              role="group"
-              aria-labelledby={titleId}
-              className={index === 0 ? "" : collapsed ? "mt-2" : "mt-4"}
-            >
-              <div
-                id={titleId}
-                className={
-                  collapsed
-                    ? "sr-only"
-                    : "mb-1 px-2.5 text-xs font-medium text-muted-foreground"
-                }
+      <RailSidebar>
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                type="button"
+                onClick={onBack}
+                title={t.backToConsole}
+                className={collapsed ? "justify-center" : "font-medium"}
               >
-                {t.groups[group.id]}
-              </div>
-              <div className="space-y-0.5">
-                {shown.map((section) => {
-                  const Icon = SETTINGS_SECTION_ICONS[section];
-                  const label = t.sections[section].title;
-                  const current = section === active;
-                  return (
-                    <button
-                      key={section}
-                      type="button"
-                      onClick={() => onSelect(section)}
-                      title={label}
-                      aria-current={current ? "page" : undefined}
-                      className={`flex w-full items-center gap-2 h-8 rounded-lg text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                        collapsed ? "justify-center px-2" : "px-2.5"
-                      } ${
-                        current
-                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                          : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          current ? "" : "text-muted-foreground"
-                        }`}
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                      <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </nav>
+                <ArrowLeft aria-hidden="true" />
+                <span className={collapsed ? "sr-only" : "truncate"}>{t.backToConsole}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        <RailMenu
+          ariaLabel={t.navAriaLabel}
+          groups={groups}
+          active={active}
+          iconsOnly={collapsed}
+          onSelect={onSelect}
+        />
+      </RailSidebar>
     </div>
   );
 }

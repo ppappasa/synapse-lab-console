@@ -5,6 +5,7 @@ import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { SignupApi } from "./signup/api";
 import { SignupPage } from "./signup/SignupPage";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -34,9 +35,7 @@ function userOf(overrides: Partial<AdminMeResponse> = {}): AdminMeResponse {
 
 function menuLabels() {
   const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-  return within(nav)
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("title")?.split(",")[0]);
+  return pageButtons(nav).map((b) => b.getAttribute("title")?.split(",")[0]);
 }
 
 describe("Groups & Scoped Approvals UI (#96)", () => {

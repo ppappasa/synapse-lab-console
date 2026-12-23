@@ -5,6 +5,7 @@ import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { json, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -622,7 +623,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     expect(await screen.findByRole("heading", { name: "콘솔 표시", level: 1 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "관리 메뉴" })).toBeNull();
     const settingsMenu = screen.getByRole("navigation", { name: "설정 메뉴" });
-    expect(within(settingsMenu).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(pageButtons(settingsMenu).map((b) => b.textContent)).toEqual([
       "계정",
       "콘솔 표시",
       "로그인 세션",
@@ -700,7 +701,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     const menu = screen.getByRole("navigation", { name: "설정 메뉴" });
     // Server settings and deputies are the system administrator's; the account, the own session
     // and the display are everyone's.
-    expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(pageButtons(menu).map((b) => b.textContent)).toEqual([
       "계정",
       "콘솔 표시",
       "로그인 세션",
@@ -789,7 +790,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     expect(rail.className).toContain("min-h-0");
     expect(nav.className).toContain("min-h-0");
     expect(nav.className).toContain("flex-1");
-    expect(nav.className).toContain("overflow-y-auto");
+    expect(nav.querySelector("[data-slot=sidebar-content]")!.className).toContain("overflow-auto");
     expect(footer.className).toContain("shrink-0");
   });
 });
