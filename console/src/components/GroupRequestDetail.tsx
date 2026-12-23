@@ -135,7 +135,7 @@ export function GroupRequestDetail({
                 busy={busy && modal === null}
                 busyText={t.common.processing}
                 onClick={() => void approveCreate()}
-                className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+                className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
               >
                 {t.pending.groupApproveCreate}
               </BusyButton>

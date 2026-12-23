@@ -1,7 +1,7 @@
 # ADR-0037: Make the light theme neutral grey with an ink-black key colour, and give buttons three tiers
 
 **Date**: 2026-12-15
-**Status**: accepted. Supersedes the orange key colour and the cool-slate light greys of [ADR-0001](0001-rust-backend-and-react-console.md) (dark theme unchanged).
+**Status**: accepted. Supersedes the orange key colour and the cool-slate light greys of [ADR-0001](0001-rust-backend-and-react-console.md) (dark theme unchanged). Selected-row bar, muted text and button use amended by [ADR-0063](0063-grey-selection-and-filled-confirm-button.md).
 **Deciders**: Synapse Lab Console project owner and design (issue #81)
 
 ## Context

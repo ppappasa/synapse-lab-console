@@ -86,7 +86,7 @@ export function ReactivationDetail({
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+              className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {t.pending.reactivationApprove}
             </BusyButton>

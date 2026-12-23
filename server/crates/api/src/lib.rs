@@ -46,9 +46,9 @@ use crate::dto::{HealthResponse, ReadyzResponse};
 use crate::error::ApiError;
 use crate::handlers::{
     admin, admin_skill_deletions, admin_skills, admin_terms, admin_user_deletions, approvals,
-    artifacts, delegates, device_reset, email_verification, groups, mail_settings, notifications,
-    phone_verification, reactivation, recovery, recovery_code, recovery_request, secret_scan_rules,
-    skill_contribution, skill_deletion, skill_files, skills, sms_settings,
+    artifacts, content, delegates, device_reset, email_verification, groups, mail_settings,
+    notifications, phone_verification, reactivation, recovery, recovery_code, recovery_request,
+    secret_scan_rules, skill_contribution, skill_deletion, skill_files, skills, sms_settings,
     two_factor as two_factor_routes, user_auth, user_deletion,
 };
 pub use crate::state::{bootstrap_system_admin, AppState};
@@ -488,6 +488,22 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/admin/api/groups/:id/enable",
             post(groups::admin_group_enable),
+        )
+        .route(
+            "/admin/api/content/skills",
+            get(content::content_skills_list),
+        )
+        .route(
+            "/admin/api/content/skills/:id",
+            get(content::content_skill_detail),
+        )
+        .route(
+            "/admin/api/content/skills/:id/versions/:version_id/files",
+            get(content::content_skill_version_files),
+        )
+        .route(
+            "/admin/api/content/skills/:id/versions/:version_id/files/content",
+            get(content::content_skill_version_file_content),
         )
         .route("/admin/api/skills", get(admin_skills::admin_skills_list))
         .route(

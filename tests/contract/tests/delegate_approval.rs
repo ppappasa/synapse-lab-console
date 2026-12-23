@@ -406,7 +406,7 @@ async fn admitted(client: &TestClient, history_target: &str) -> BTreeSet<String>
             let end = url.find('}').unwrap();
             url.replace_range(start..=end, "missing");
         }
-        if path.ends_with("/files") {
+        if path.ends_with("/files") || path.ends_with("/files/content") {
             url.push_str("?skill=s&path=p");
         }
         // Terms carry their name in `version`, a string; every other body's `version` is a number.
@@ -449,8 +449,13 @@ fn set(operations: &[&str]) -> BTreeSet<String> {
 }
 
 /// A user-approval deputy also decides requests to activate an account (ADR-0047), reveals contact details, audited, of what it may read (ADR-0026),
-/// plus the normal-user group routes available to every active console account (#96).
-const USER_DEPUTY: [&str; 21] = [
+/// plus the normal-user group routes (#96) and content reading (ADR-0061) open to every active
+/// console account.
+const USER_DEPUTY: [&str; 25] = [
+    "GET /admin/api/content/skills",
+    "GET /admin/api/content/skills/{id}",
+    "GET /admin/api/content/skills/{id}/versions/{version_id}/files",
+    "GET /admin/api/content/skills/{id}/versions/{version_id}/files/content",
     "GET /admin/api/users/device-reset-requests",
     "POST /admin/api/users/device-reset-requests/{request_id}/approve",
     "POST /admin/api/users/device-reset-requests/{request_id}/reject",
@@ -474,7 +479,11 @@ const USER_DEPUTY: [&str; 21] = [
     "DELETE /admin/api/groups/requests/{request_id}",
 ];
 
-const SKILL_DEPUTY: [&str; 15] = [
+const SKILL_DEPUTY: [&str; 19] = [
+    "GET /admin/api/content/skills",
+    "GET /admin/api/content/skills/{id}",
+    "GET /admin/api/content/skills/{id}/versions/{version_id}/files",
+    "GET /admin/api/content/skills/{id}/versions/{version_id}/files/content",
     "GET /admin/api/approvals/summary",
     "GET /admin/api/approvals/skills",
     "GET /admin/api/approvals/skill-queue",

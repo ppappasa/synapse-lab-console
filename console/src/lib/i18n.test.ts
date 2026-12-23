@@ -7,6 +7,7 @@ describe("console copy", () => {
     (lang) => {
       const t = getMessages(lang);
       const pages = {
+        browse: t.browse.title,
         pending: t.pending.title,
         reviews: t.reviews.title,
         history: t.history.title,

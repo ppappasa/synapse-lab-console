@@ -272,35 +272,35 @@ describe("Approval inbox navigation", () => {
     [
       "a system administrator",
       { roles: ["SYSTEM_ADMIN"] },
-      [["결재", DECIDE], ["콘텐츠", ["스킬"]], ["운영", ["사용자", "그룹"]], ["기록", RECORDS]],
+      [["결재", DECIDE], ["콘텐츠", ["둘러보기", "스킬"]], ["운영", ["사용자", "그룹"]], ["기록", RECORDS]],
     ],
     [
       "a user administrator",
       { roles: ["USER_ADMIN"] },
-      [["결재", ["계정·그룹 결재"]], ["운영", ["사용자", "그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["계정·그룹 결재"]], ["콘텐츠", ["둘러보기"]], ["운영", ["사용자", "그룹"]], ["기록", ["처리 이력"]]],
     ],
     [
       "a skill administrator",
       { roles: ["SKILL_ADMIN"] },
-      [["결재", ["스킬 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["스킬 결재"]], ["콘텐츠", ["둘러보기", "스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
-    ["an auditor", { roles: ["AUDITOR"] }, [["운영", ["그룹"]], ["기록", RECORDS]]],
+    ["an auditor", { roles: ["AUDITOR"] }, [["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", RECORDS]]],
     [
       "a group leader",
       { leaderGroups: [{ id: "grp_1", name: "프론트엔드팀", isLeader: true }] },
-      [["결재", DECIDE], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", DECIDE], ["콘텐츠", ["둘러보기", "스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
     [
       "a user deputy",
       { delegations: ["user"] },
-      [["결재", ["계정·그룹 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["계정·그룹 결재"]], ["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
     [
       "a skill deputy",
       { delegations: ["skill"] },
-      [["결재", ["스킬 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["스킬 결재"]], ["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
-    ["a user with no permission", {}, [["운영", ["그룹"]]]],
+    ["a user with no permission", {}, [["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]]]],
   ])("shows %s only the menu groups holding a permitted screen, in order", (_who, account, groups) => {
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={{ ...adminWith(), ...account }} />);
@@ -375,7 +375,7 @@ describe("Approval inbox navigation", () => {
     const { client, calls } = fakeApi({ pending: 5 });
     render(<App client={client} initialAdmin={adminWith("AUDITOR")} />);
 
-    expect(menuLabels()).toEqual(["그룹", "처리 이력", "감사 로그"]);
+    expect(menuLabels()).toEqual(["둘러보기", "그룹", "처리 이력", "감사 로그"]);
     fireEvent.click(screen.getByRole("button", { name: "처리 이력" }));
     fireEvent.click(await screen.findByText("(alice.kim)"));
     // Without access to the user screen, the flow stays here.
@@ -412,7 +412,7 @@ describe("Approval inbox navigation", () => {
   it("offers skill administrators the skill queue and history, never the user queue", () => {
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={adminWith("SKILL_ADMIN")} />);
-    expect(menuLabels()).toEqual(["스킬 결재", "스킬", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["스킬 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
     expect(screen.getByRole("heading", { name: "스킬 결재" })).toBeTruthy();
   });
 });

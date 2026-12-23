@@ -119,6 +119,7 @@ API의 "스킬"은 번들 하나(스킬 1개 이상)다. `{id}`는 매니페스�
 - 승인되지 않은 버전의 `content` 요청은 게시자에게 `403 version_not_approved`, 다른 사용자에게 `404`다.
 - 승인된 적이 있는 버전이 없는 스킬에 소유자가 아닌 사용자가 새 버전 예약, 폐기 요청, 요청 취소를 시도해도 `404`다. 번들 이름이 사용 중이라는 사실(`409 skill_name_taken`)은 알 수 있다.
 - 반려 사유는 게시자에게만 보인다.
+- 콘솔 둘러보기(`/admin/api/content/skills*`)는 로그인한 사람 본인의 ID로 같은 규칙과 같은 감사 기록(`skill.file_view`)을 쓴다. 관리자 역할이 있어도 더 보이지 않는다.
 - 관리자도 사용자 API에서는 위 규칙을 따른다. 승인 전 내용 검토는 콘솔의 감사되는 평문 열람으로 한다.
 
 **기록**
@@ -152,7 +153,8 @@ API의 "스킬"은 번들 하나(스킬 1개 이상)다. `{id}`는 매니페스�
 - 권한 검사는 인증 직후에 하므로 존재하지 않는 스킬을 요청해도 같은 `403`이다. 승인·차단 규칙은 그대로이며 권한은 그 위에 더해지는 검사다.
 - 이미 PC에 내려받은 내용은 회수하지 못한다. 막는 것은 이후의 요청이다.
 - 앱은 `GET /me`의 `skillAccess`와 스킬 API의 `403 skill_access_denied`로 현재 값을 안다. 로그인과 `session/status` 응답에는 이 값이 없다. 값이 `false`이거나 `403 skill_access_denied`를 받으면 연계 버전은 스킬 화면을 닫고 캐시한 스킬 내용을 지운다. 로그아웃하지 않는다([skill-registry-design.md](skill-registry-design.md) 10.4).
-- 콘솔의 평문 열람·관리 API는 이 권한과 무관하다. 권한을 바꾸는 사람과 규칙은 [user-approval.md](user-approval.md) 9장을 따른다.
+- 콘솔 둘러보기의 읽기 API(`/admin/api/content/*`, [ADR-0061](adr/0061-content-store-in-the-console.md))에는 앱과 똑같이 이 권한을 적용한다(`403 skill_access_denied`).
+- 콘솔의 관리자용 평문 열람·관리 API는 이 권한과 무관하다. 권한을 바꾸는 사람과 규칙은 [user-approval.md](user-approval.md) 9장을 따른다.
 
 **권한 인수 기준** (시험 클라이언트로 확인)
 1. 권한을 끈 사용자의 스킬 API 요청은 목록, 상세, 내려받기, 게시, 링크 모두 `403 skill_access_denied`이고, 켜면 곧바로 이전과 같이 동작한다.

@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
@@ -98,6 +99,7 @@ import { RecoveryRequestDetail } from "./components/RecoveryRequestDetail";
 import { SessionSettings } from "./components/SessionSettings";
 import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
+import { ContentBrowser, type ContentBrowserView } from "./components/ContentBrowser";
 import { InspectorPane } from "./components/InspectorPane";
 import { SkillReviewPanel } from "./components/SkillReviewPanel";
 import { SkillsPanel, type SkillsPanelView } from "./components/SkillsPanel";
@@ -109,6 +111,7 @@ import {
 } from "./components/StatusIndicator";
 
 type NavTab =
+  | "browse"
   | "pending"
   | "reviews"
   | "history"
@@ -124,6 +127,8 @@ interface ScreenState {
   tab: NavTab;
   section: SettingsSection;
   returnTab: NavTab;
+  /** The skill being read in the content store. */
+  reading?: string | null;
 }
 
 /** The user list as it was left, to come back to with back and forward. */
@@ -138,6 +143,7 @@ interface UsersView {
 
 /** Each panel's own view, as it last reported it. */
 interface PanelViews {
+  browse?: ContentBrowserView;
   history?: HistoryPanelView;
   groups?: GroupsPanelView;
   skills?: SkillsPanelView;
@@ -205,6 +211,7 @@ type PendingRow =
 const NAV_ITEMS = [
   { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
   { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
+  { id: "browse", group: "content", Icon: BookOpen, roles: [], allowAll: true },
   { id: "skills", group: "content", Icon: Package, roles: SKILL_ROLES, allowLeader: true },
   { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
   { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
@@ -506,6 +513,9 @@ function Console({
   >(null);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  /** The skill open in the content store; `null` shows the store itself. */
+  const [readingSkill, setReadingSkill] = useState<string | null>(null);
+
   // Browser back and forward (issue #113).
   const panelViews = useRef<PanelViews>({});
   /** The view the last back or forward brought, for the screen it landed on. */
@@ -519,7 +529,7 @@ function Console({
 
   const pushScreen = useScreenHistory<ScreenState>({
     active: admin !== null,
-    screen: { tab, section: activeSettings, returnTab },
+    screen: { tab, section: activeSettings, returnTab, reading: readingSkill },
     capture: () => {
       if (tab !== "users") return panelViews.current[tab as keyof PanelViews];
       const view: UsersView = {
@@ -543,6 +553,7 @@ function Console({
       setScrolledSettings(null);
       setSettingsSection(screen.section);
       setReturnTab(screen.returnTab);
+      setReadingSkill(screen.reading ?? null);
       setTab(screen.tab);
       setReturned({ tab: screen.tab, view });
       setVisit((n) => n + 1);
@@ -570,12 +581,23 @@ function Console({
 
   /** Moves to another screen, leaving the one on display one step back in the browser history. */
   function navigate(next: NavTab, section: SettingsSection = activeSettings, back = returnTab) {
-    if (next === tab && (next !== "settings" || section === activeSettings)) return;
+    if (next === tab && (next !== "settings" || section === activeSettings)) {
+      // Its own menu item leads from a skill back to the store.
+      if (next === "browse" && readingSkill !== null) readSkill(null);
+      return;
+    }
     pushScreen({ tab: next, section, returnTab: back });
     setReturned(null);
+    setReadingSkill(null);
     setSettingsSection(section);
     setReturnTab(back);
     setTab(next);
+  }
+
+  /** Opens a skill to read, or the store again, each a step of its own in the browser history. */
+  function readSkill(skillId: string | null) {
+    pushScreen({ tab: "browse", section: activeSettings, returnTab, reading: skillId });
+    setReadingSkill(skillId);
   }
 
   useEffect(() => {
@@ -1713,7 +1735,7 @@ function Console({
                   <BusyButton
                     {...whileRunning("bulk-approve")}
                     onClick={handleBulkApprove}
-                    className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+                    className="btn-confirm rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
                     disabled={
                       selectedPendingIds.size + checkedPendingDeletions.size === 0 ||
                       running !== null
@@ -2262,7 +2284,7 @@ function Console({
                           <BusyButton
                             {...whileRunning(`approve:${selectedPendingDetail.id}`)}
                             onClick={() => void handleApprove(selectedPendingDetail)}
-                            className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+                            className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
                           >
                             {t.pending.approveConfirm}
                           </BusyButton>
@@ -2913,6 +2935,19 @@ function Console({
                   })
                   .catch(() => undefined);
               }}
+              onError={setFailure}
+            />
+          )}
+
+          {tab === "browse" && (
+            // No `key={visit}`: going back from a skill finds the list still loaded and in place.
+            <ContentBrowser
+              restore={returnedView<ContentBrowserView>("browse")}
+              onView={(view) => (panelViews.current.browse = view)}
+              api={api}
+              lang={language}
+              readingId={readingSkill}
+              onRead={readSkill}
               onError={setFailure}
             />
           )}

@@ -54,12 +54,26 @@ describe("Light theme tone", () => {
     }
   });
 
-  it("marks the selected row of every list with a Hanwha-orange bar, not the ink key colour", () => {
-    expect(light.get("--row-bar")).toBe("#f37321");
-    expect(tokens(block(".dark")).get("--row-bar")).toBe("#f07b32");
+  it("marks the selected row of every list with the rail's grey face alone, with no bar", () => {
+    expect(css).not.toContain("--row-bar");
     const rule = css.slice(css.indexOf(".ledger-row-selected {"), css.indexOf("}", css.indexOf(".ledger-row-selected {")));
-    expect(rule).toContain("inset 3px 0 0 0 var(--row-bar)");
-    expect(rule).not.toContain("--accent-primary");
+    expect(rule).toContain("background-color: var(--nav-selected)");
+    expect(rule).not.toContain("box-shadow");
+    expect(rule).not.toContain("--accent-");
+  });
+
+  it("keeps secondary text and status colours at 4.5:1 on the grey selected face", () => {
+    const dark = tokens(block(".dark"));
+    const onRow = tokens(css.slice(css.indexOf(":root:not(.dark) .ledger-row-selected {")).split("}")[0]!);
+    for (const [name, theme] of [
+      ["light", new Map([...light, ...onRow])],
+      ["dark", new Map([...dark, ...tokens(css.slice(css.indexOf("\n.dark .ledger-row-selected {")).split("}")[0]!)])],
+    ] as const) {
+      for (const fg of ["--text-muted", "--text-soft", "--text-secondary", "--status-warn", "--status-danger"]) {
+        expect(contrast(theme.get(fg)!, theme.get("--nav-selected")!), `${fg} in ${name}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(theme.get("--confirm-fg")!, theme.get("--confirm-bg")!), name).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("matches the reference rail: grey rail, grey selected item with an edge, lighter hover", () => {
@@ -140,14 +154,14 @@ describe("Pill colours", () => {
 
 describe("Button colour classes", () => {
   it("defines hover and pressed faces that skip disabled buttons", () => {
-    for (const cls of ["btn-outline", "btn-primary", "btn-danger", "btn-danger-solid"]) {
+    for (const cls of ["btn-outline", "btn-primary", "btn-confirm", "btn-danger", "btn-danger-solid"]) {
       expect(css, `${cls} hover`).toContain(`.${cls}:hover:not(:disabled)`);
       expect(css, `${cls} pressed`).toContain(`.${cls}:active:not(:disabled)`);
       expect(css, `${cls} focus`).toContain(`.${cls}:focus-visible`);
     }
   });
 
-  it("keeps the black important button for the account sign-out and the sign-in button alone; every other action is a default button", () => {
+  it("keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled confirm button", () => {
     const black = Object.entries(sources)
       .filter(([, text]) => text.includes("btn-primary"))
       .map(([file]) => file)
@@ -161,6 +175,10 @@ describe("Button colour classes", () => {
     expect(app.match(/btn-primary/g)).toHaveLength(1);
     const login = app.slice(app.indexOf("onClick={() => void handleLoginSubmit()}"), app.indexOf("{t.login.submit}"));
     expect(login).toContain("btn-primary");
+    for (const label of ["{t.pending.bulkApprove(", "{t.pending.approveConfirm}"]) {
+      expect(app.slice(0, app.indexOf(label)).split("className=").at(-1), label).toContain("btn-confirm");
+    }
+    expect(sources["./components/ActionConfirmModal.tsx"]).toContain("btn-confirm");
   });
 
   it("is used by every button, so none carries its own accent hover face", () => {

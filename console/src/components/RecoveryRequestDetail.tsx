@@ -134,7 +134,7 @@ export function RecoveryRequestDetail({
               type="button"
               disabled={busy || blockedReason !== null}
               onClick={() => open("approve")}
-              className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+              className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {isPassword ? t.pending.recoveryApprovePassword : t.pending.recoveryApproveLoginId}
             </button>

@@ -39,6 +39,11 @@ export function localDayOf(value: string): string | null {
   return date ? localToday(date) : null;
 }
 
+/** The local day of a server timestamp, for screens where the time does not matter. */
+export function formatDate(value: string): string {
+  return localDayOf(value) ?? value;
+}
+
 /** The local time of day of a server timestamp (`HH:mm`); other values are returned unchanged. */
 export function formatTimeOfDay(value: string): string {
   const date = parse(value);

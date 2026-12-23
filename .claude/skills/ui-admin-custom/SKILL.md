@@ -33,9 +33,9 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - Row-oriented forms (`settings`): hide inspector and constrain sheet body to `max-w-[720px]`.
 - **Tokens only (`console/src/styles/tokens.css`)**:
   - Never hardcode hex/rgb values in TSX components; use the semantic CSS custom properties (`--surface-canvas`, `--surface-rail`, `--surface-sheet`, `--surface-subtle`, `--surface-hover`, `--border-default`, `--border-soft`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent-primary`, `--accent-soft`, `--accent-ink`, `--monolith-bg`, `--monolith-border`, `--status-ok/-warn/-danger/-info` and their `-soft` pairs).
-  - Restrict `--accent-primary` (light ink `#171717` / dark `#F07B32`, ADR-0037) strictly to the brand mark and the single primary confirming action per flow (the selected table row 3px left bar is `--row-bar`, Hanwha orange `#F37321` / dark `#F07B32`); the pending count badge is a white pill with an edge.
+  - Restrict `--accent-primary` (light ink `#171717` / dark `#F07B32`, ADR-0037) strictly to the brand mark and the single primary confirming action per flow (a selected row or menu item is the grey face `--nav-selected` alone, with no bar, ADR-0063); the pending count badge is a white pill with an edge.
   - The kind of a request and the state or detail of a row are pills from `components/chips.ts` (`--pill-*` tokens, ADR-0038): green positive, orange needs a look, red negative, grey information. Never hand-write a chip.
-  - Buttons take their colours from `.btn-outline` (the default), `.btn-primary` (black, important; used only by the sign-out button of 설정 > 계정, every other action including approve, save and confirm is `.btn-outline`), `.btn-danger` and `.btn-danger-solid` in `tokens.css`; size and padding stay on the button. Never write per-button hover or pressed colours.
+  - Buttons take their colours from `.btn-outline` (the default), `.btn-primary` (black, important; used only by sign-in and by the sign-out button of 설정 > 계정), `.btn-confirm` (filled, neutral in both themes: approve, approve chosen, the confirming button of a dialog, ADR-0063), `.btn-danger` and `.btn-danger-solid` in `tokens.css`; size and padding stay on the button. Never write per-button hover or pressed colours.
 - **Light & dark mode**: Every screen, dark monolith code viewer, modal, and inspector must work cleanly in both modes.
 - **Orca inline status icon language**:
   - Always place a `14px` `lucide-react` status icon inline before entity identifiers and status labels:
@@ -77,7 +77,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - `script-src 'self'` — zero inline scripts in built HTML. Verify built `console/dist/index.html` and CSS assets with `npm --prefix console run check:csp`.
   - Verify no external `http://` or `https://` URLs exist in built HTML or CSS.
 - **Plaintext rendering (XSS defense)**:
-  - Render all user-submitted fields (`name`, `department`, `purpose`, `reason`, skill descriptions, script contents) strictly as **plain text**. Never use `dangerouslySetInnerHTML` for untrusted content.
+  - Render all user-submitted fields (`name`, `department`, `purpose`, `reason`, skill descriptions, script contents) strictly as **plain text**. Never use `dangerouslySetInnerHTML` for untrusted content. The one exception to plain text is the content reading page, which draws Markdown through `lib/markdown.tsx` (React elements, no HTML, images or unsafe links, ADR-0062).
   - Skill file/script inspection must render in a `--monolith-bg` plain-text `<pre>` block with explicit notice that the view is audit-logged.
 - **Cookie + CSRF API client**:
   - Use generated TypeScript types from `contract/openapi.json` (never hand-duplicate API DTOs).

@@ -540,7 +540,7 @@ export function SkillReviewPanel({
                 busy={approvingThis}
                 busyText={t.common.processing}
                 onClick={() => void approve(current)}
-                className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+                className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
               >
                 {t.reviews.approve}
               </BusyButton>
@@ -816,7 +816,7 @@ export function SkillReviewPanel({
               busy={bulkApproving}
               busyText={t.common.processing}
               onClick={bulkApprove}
-              className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+              className="btn-confirm rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
               disabled={checked.size + checkedDeletions.size === 0 || busy}
             >
               {t.reviews.bulkApprove(checked.size + checkedDeletions.size)}

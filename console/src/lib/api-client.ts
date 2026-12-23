@@ -98,6 +98,12 @@ export type SecretScanRuleCreateRequest = components["schemas"]["SecretScanRuleC
 export type SecretScanRuleUpdateRequest = components["schemas"]["SecretScanRuleUpdateRequest"];
 export type SecretScanTestRequest = components["schemas"]["SecretScanTestRequest"];
 export type SecretScanTestResponse = components["schemas"]["SecretScanTestResponse"];
+export type SkillListResponse = components["schemas"]["SkillListResponse"];
+export type SkillDetailResponse = components["schemas"]["SkillDetailResponse"];
+export type SkillVersionDto = components["schemas"]["SkillVersionDto"];
+export type SkillFilesResponse = components["schemas"]["SkillFilesResponse"];
+/** Orders of the content store; the contract types `sort` as a plain string. */
+export type ContentSkillSort = "recent" | "popular" | "name";
 export type ApiSkillScope = components["schemas"]["ApiSkillScope"];
 export type ApiSkillVersionGroupReviewStatus =
   components["schemas"]["ApiSkillVersionGroupReviewStatus"];
@@ -167,7 +173,8 @@ export class AdminApiClient {
     this.csrfToken = token;
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Sends a request and throws `ApiClientError` for any answer that is not a success. */
+  private async send(method: string, path: string, body?: unknown): Promise<Response> {
     const headers = new Headers();
     if (body !== undefined) {
       headers.set("Content-Type", "application/json");
@@ -192,7 +199,11 @@ export class AdminApiClient {
       }
       throw new ApiClientError(res.status, errorBody);
     }
+    return res;
+  }
 
+  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await this.send(method, path, body);
     if (res.status === 204 || res.headers.get("content-length") === "0") {
       return undefined as T;
     }
@@ -1038,6 +1049,42 @@ export class AdminApiClient {
   }
 
   /** `managed` keeps only skills that have had an approved version (ADR-0039). */
+  /** Skills the signed-in account may use, as its own linked client would list them (ADR-0061). */
+  async listContentSkills(
+    params: { q?: string; sort?: ContentSkillSort; cursor?: string } = {}
+  ): Promise<SkillListResponse> {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set("q", params.q);
+    if (params.sort) qs.set("sort", params.sort);
+    if (params.cursor) qs.set("cursor", params.cursor);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.request<SkillListResponse>("GET", `/admin/api/content/skills${suffix}`);
+  }
+
+  async getContentSkill(skillId: string): Promise<SkillDetailResponse> {
+    return this.request<SkillDetailResponse>(
+      "GET",
+      `/admin/api/content/skills/${encodeURIComponent(skillId)}`
+    );
+  }
+
+  async getContentSkillFiles(skillId: string, versionId: string): Promise<SkillFilesResponse> {
+    return this.request<SkillFilesResponse>(
+      "GET",
+      `/admin/api/content/skills/${encodeURIComponent(skillId)}/versions/${encodeURIComponent(versionId)}/files`
+    );
+  }
+
+  /** The text of one file. The server records every call as a file view. */
+  async getContentSkillFile(skillId: string, versionId: string, path: string): Promise<string> {
+    const qs = new URLSearchParams({ path });
+    const res = await this.send(
+      "GET",
+      `/admin/api/content/skills/${encodeURIComponent(skillId)}/versions/${encodeURIComponent(versionId)}/files/content?${qs.toString()}`
+    );
+    return res.text();
+  }
+
   async listSkills(
     params: { q?: string; status?: string; managed?: boolean; cursor?: string } = {}
   ): Promise<AdminSkillListResponse> {

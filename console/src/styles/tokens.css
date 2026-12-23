@@ -26,13 +26,13 @@
   /* Typography */
   --text-primary: #171717;
   --text-secondary: #4a4a4a;
-  --text-muted: #6e6e6e;
+  --text-muted: #636363;
   /* Between secondary and muted: the lighter text of lists that carry a lot of lines. */
   --text-soft: #5c5c5c;
 
   /*
    * Key colour (issue #81). Light mode is neutral grey with an ink-black key colour: it fills
-   * the important button (`.btn-primary`), the brand mark and the selected-row bar.
+   * the important button (`.btn-primary`) and the brand mark.
    */
   --accent-primary: #171717;
   --accent-primary-hover: #3a3a3a;
@@ -55,8 +55,11 @@
   --nav-selected: #e7e7e7;
   --nav-selected-border: #dcdcdc;
 
-  /* Selected row of every list: the 3px bar at its left edge. Hanwha orange (R243 G115 B33). */
-  --row-bar: #f37321;
+  /* The button that carries out an approval or a confirmation (ADR-0063). */
+  --confirm-bg: #171717;
+  --confirm-hover: #3a3a3a;
+  --confirm-active: #000000;
+  --confirm-fg: #ffffff;
 
   /* The waiting-count badge on the rail menu (ink black with white digits). */
   --count-bg: #171717;
@@ -342,7 +345,7 @@
 
   --text-primary: #d4d4d4;
   --text-secondary: #cccccc;
-  --text-muted: #9a9a9a;
+  --text-muted: #a8a8a8;
   --text-soft: #a8a8a8;
 
   --accent-primary: #f07b32;
@@ -362,7 +365,10 @@
 
   --nav-selected: #37373d;
   --nav-selected-border: #454547;
-  --row-bar: #f07b32;
+  --confirm-bg: #d4d4d4;
+  --confirm-hover: #e6e6e6;
+  --confirm-active: #bdbdbd;
+  --confirm-fg: #1e1e1e;
 
   --count-bg: #d4d4d4;
   --count-fg: #1e1e1e;
@@ -660,9 +666,18 @@ button[aria-busy="true"]:disabled {
   text-overflow: ellipsis;
 }
 
+/* What is selected is one grey face everywhere, the rail's own (ADR-0063). */
 .ledger-row-selected {
-  background-color: var(--accent-soft);
-  box-shadow: inset 3px 0 0 0 var(--row-bar);
+  background-color: var(--nav-selected);
+}
+
+/* On that grey some status colours fall just under 4.5:1, so they go a step further from it. */
+:root:not(.dark) .ledger-row-selected {
+  --status-warn: #9a4708;
+  --status-danger: #ab3225;
+}
+.dark .ledger-row-selected {
+  --status-danger: #f5897f;
 }
 
 /*
@@ -672,6 +687,7 @@ button[aria-busy="true"]:disabled {
  *
  *   .btn-outline       the default button: white face, thin edge
  *   .btn-primary       the important button: one per area (the confirming action)
+ *   .btn-confirm       carries out an approval or a confirmation: filled, neutral in both themes
  *   .btn-danger        a risky action before it is confirmed: red edge, white face
  *   .btn-danger-solid  the final confirming step of a destructive flow
  *
@@ -679,6 +695,7 @@ button[aria-busy="true"]:disabled {
  */
 .btn-outline,
 .btn-primary,
+.btn-confirm,
 .btn-danger,
 .btn-danger-solid {
   transition: background-color 120ms, border-color 120ms;
@@ -686,6 +703,7 @@ button[aria-busy="true"]:disabled {
 
 .btn-outline:focus-visible,
 .btn-primary:focus-visible,
+.btn-confirm:focus-visible,
 .btn-danger:focus-visible,
 .btn-danger-solid:focus-visible {
   outline: 2px solid var(--accent-primary);
@@ -716,6 +734,18 @@ button[aria-busy="true"]:disabled {
   background-color: var(--accent-primary-active);
 }
 
+.btn-confirm {
+  border: 1px solid transparent;
+  background-color: var(--confirm-bg);
+  color: var(--confirm-fg);
+}
+.btn-confirm:hover:not(:disabled) {
+  background-color: var(--confirm-hover);
+}
+.btn-confirm:active:not(:disabled) {
+  background-color: var(--confirm-active);
+}
+
 .btn-danger {
   border: 1px solid var(--danger-border);
   background-color: var(--surface-sheet);
@@ -738,6 +768,155 @@ button[aria-busy="true"]:disabled {
 }
 .btn-danger-solid:active:not(:disabled) {
   background-color: var(--status-danger-active);
+}
+
+/* The content store (ADR-0061): cards as wide as reading needs, and the reader's text and side. */
+.content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.content-reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 680px) 240px;
+  justify-content: space-between;
+  gap: 48px;
+}
+
+@media (max-width: 1199px) {
+  .content-reader-grid {
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 32px;
+  }
+}
+
+/* A document written in Markdown, drawn by `lib/markdown.tsx` (ADR-0062). */
+.md {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md :is(h2, h3, h4, h5, h6) {
+  margin: 1.8em 0 0.5em;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.md [data-depth="1"] {
+  font-size: 24px;
+}
+.md [data-depth="2"] {
+  font-size: 20px;
+}
+.md [data-depth="3"] {
+  font-size: 17.5px;
+}
+.md :is(h2, h3, h4, h5, h6):focus {
+  outline: none;
+}
+.md :is(p, ul, ol, pre, blockquote, .md-table) {
+  margin: 0 0 1em;
+}
+.md :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li {
+  margin: 0.25em 0;
+}
+.md li p {
+  margin-bottom: 0.4em;
+}
+.md li :is(ul, ol) {
+  margin-bottom: 0;
+}
+.md .md-task {
+  display: flex;
+  gap: 8px;
+  margin-left: -1.5em;
+  list-style: none;
+}
+.md a {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.md code {
+  padding: 0.12em 0.36em;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-hover);
+  font-size: 0.88em;
+}
+.md pre {
+  overflow: auto;
+  padding: 14px 18px;
+  border: 1px solid var(--monolith-border);
+  border-radius: 10px;
+  background-color: var(--monolith-bg);
+  color: var(--monolith-text);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.md pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+.md blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+.md blockquote > :last-child {
+  margin-bottom: 0;
+}
+.md hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--border-default);
+}
+.md .md-table {
+  overflow: auto;
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 14.5px;
+  overflow-wrap: normal;
+}
+.md :is(th, td) {
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background-color: var(--surface-subtle);
+  font-weight: 600;
+}
+.md .md-image {
+  padding: 0.1em 0.5em;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.9em;
+}
+.md .md-raw {
+  white-space: pre-wrap;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
 }
 
 /*

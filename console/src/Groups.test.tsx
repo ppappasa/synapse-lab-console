@@ -40,7 +40,7 @@ function menuLabels() {
 }
 
 describe("Groups & Scoped Approvals UI (#96)", () => {
-  it("lands a regular active user on Groups and lets them submit a group creation request", async () => {
+  it("shows a regular active user the store and Groups, and lets them submit a group creation request", async () => {
     const calls: { method: string; url: string; body?: unknown }[] = [];
     let requests: unknown[] = [];
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
@@ -91,7 +91,8 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     const client = new AdminApiClient({ fetchImpl: withSession(fetchImpl) });
     render(<App client={client} initialAdmin={userOf()} />);
 
-    expect(menuLabels()).toEqual(["그룹"]);
+    expect(menuLabels()).toEqual(["둘러보기", "그룹"]);
+    fireEvent.click(screen.getByRole("button", { name: "그룹" }));
     expect(screen.getByRole("heading", { name: "그룹" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "그룹 생성" })).toBeNull();
 
@@ -702,7 +703,7 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     render(<App client={client} initialAdmin={leader} />);
 
     // Leader sees scoped menus, never Users or Audit Logs.
-    expect(menuLabels()).toEqual(["계정·그룹 결재", "스킬 결재", "스킬", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["계정·그룹 결재", "스킬 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
 
     // Skill review approval sends groupId and groupReviewVersion.
     fireEvent.click(screen.getByRole("button", { name: /^스킬 결재/ }));

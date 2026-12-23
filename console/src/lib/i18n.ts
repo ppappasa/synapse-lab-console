@@ -344,6 +344,7 @@ export interface ConsoleMessages {
       records: string;
     };
     tabs: {
+      browse: string;
       pending: string;
       reviews: string;
       history: string;
@@ -938,6 +939,68 @@ export interface ConsoleMessages {
     rolesModalTitle: string;
     rolesModalDesc: (loginId: string, nextRolesText: string) => string;
     rolesModalConfirm: string;
+  };
+  /** 콘텐츠 > 둘러보기 and the reading screen (ADR-0061). */
+  browse: {
+    title: string;
+    subtitle: string;
+    searchLabel: string;
+    skills: string;
+    skillsAbout: string;
+    sortLabel: string;
+    sortRecent: string;
+    sortPopular: string;
+    sortName: string;
+    loading: string;
+    more: string;
+    noDescription: string;
+    emptyTitle: string;
+    emptyBody: string;
+    noMatchTitle: string;
+    noMatchBody: string;
+    clear: string;
+    failedTitle: string;
+    failedBody: string;
+    retry: string;
+    deniedTitle: string;
+    deniedBody: string;
+    loadFailed: string;
+    readFailed: string;
+    goneTitle: string;
+    goneBody: string;
+    blockedTitle: string;
+    blockedBody: string;
+    backToList: string;
+    tabsLabel: string;
+    tabBody: string;
+    tabVersions: string;
+    viewRecorded: string;
+    viewMode: string;
+    modeRead: string;
+    modeRaw: string;
+    bundledLabel: string;
+    noBody: string;
+    info: string;
+    owner: string;
+    versionLabel: string;
+    published: string;
+    scope: string;
+    scopeOrg: string;
+    last30Days: string;
+    toc: string;
+    chooseFile: string;
+    fileFailed: string;
+    binaryFile: string;
+    executable: string;
+    noNotes: string;
+    blockedChip: string;
+    currentChip: string;
+    resultsFor: (q: string) => string;
+    version: (n: number) => string;
+    recentUsers: (count: number) => string;
+    sharedWith: (first: string, more: number) => string;
+    tabFiles: (count: number) => string;
+    scripts: (count: number) => string;
   };
   skills: {
     statusFilterLabel: string;
@@ -1623,6 +1686,7 @@ const KO_MESSAGES: ConsoleMessages = {
       records: "기록",
     },
     tabs: {
+      browse: "둘러보기",
       pending: "계정·그룹 결재",
       reviews: "스킬 결재",
       history: "처리 이력",
@@ -2314,6 +2378,67 @@ const KO_MESSAGES: ConsoleMessages = {
     rolesModalDesc: (loginId, nextRolesText) =>
       `${loginId}의 관리자 역할을 [${nextRolesText}](으)로 변경합니다.`,
     rolesModalConfirm: "역할 저장",
+  },
+  browse: {
+    title: "둘러보기",
+    subtitle: "사내에 공유된 콘텐츠를 찾아 읽습니다.",
+    searchLabel: "스킬 이름 검색",
+    skills: "스킬",
+    skillsAbout: "연결된 앱에서 설치해 쓰는 작업 도구입니다.",
+    sortLabel: "정렬",
+    sortRecent: "최신순",
+    sortPopular: "많이 받은 순",
+    sortName: "이름순",
+    loading: "불러오는 중...",
+    more: "더 보기",
+    noDescription: "설명이 없습니다.",
+    emptyTitle: "아직 공유된 스킬이 없습니다.",
+    emptyBody: "승인된 스킬이 생기면 여기에 나타납니다.",
+    noMatchTitle: "검색 결과가 없습니다.",
+    noMatchBody: "다른 이름으로 검색해 보세요.",
+    clear: "검색 지우기",
+    failedTitle: "내용을 불러오지 못했습니다.",
+    failedBody: "잠시 후 다시 시도해 주세요.",
+    retry: "다시 불러오기",
+    deniedTitle: "스킬을 볼 수 없는 계정입니다.",
+    deniedBody: "스킬 사용 권한이 꺼져 있습니다. 관리자에게 문의해 주세요.",
+    loadFailed: "스킬 목록을 불러오지 못했습니다.",
+    readFailed: "스킬 내용을 불러오지 못했습니다.",
+    goneTitle: "볼 수 없는 스킬입니다.",
+    goneBody: "삭제되었거나 공유 범위가 바뀌었을 수 있습니다.",
+    blockedTitle: "지금은 읽을 수 없는 스킬입니다.",
+    blockedBody: "승인된 버전이 없거나 관리자가 차단했습니다.",
+    backToList: "목록으로",
+    tabsLabel: "스킬 내용",
+    tabBody: "본문",
+    tabVersions: "버전 이력",
+    viewRecorded: "본문이나 파일을 열면 열람 기록이 남습니다.",
+    viewMode: "본문 표시 방식",
+    modeRead: "읽기",
+    modeRaw: "원문",
+    bundledLabel: "읽을 스킬",
+    noBody: "이 스킬에는 본문 파일(SKILL.md)이 없습니다.",
+    info: "정보",
+    owner: "소유자",
+    versionLabel: "버전",
+    published: "등록일",
+    scope: "공유 범위",
+    scopeOrg: "전체 공유",
+    last30Days: "최근 30일",
+    toc: "목차",
+    chooseFile: "왼쪽에서 읽을 파일을 선택하세요.",
+    fileFailed: "이 파일을 열지 못했습니다.",
+    binaryFile: "바이너리",
+    executable: "실행",
+    noNotes: "변경 설명이 없습니다.",
+    blockedChip: "차단됨",
+    currentChip: "현재 버전",
+    resultsFor: (q) => `‘${q}’ 검색 결과`,
+    version: (n) => `버전 ${n}`,
+    recentUsers: (count) => `${count}명 설치`,
+    sharedWith: (first, more) => (more > 0 ? `${first} 외 ${more}` : first),
+    tabFiles: (count) => `파일 ${count}`,
+    scripts: (count) => `실행 파일 ${count}개 포함`,
   },
   skills: {
     statusFilterLabel: "상태",
@@ -3243,6 +3368,7 @@ const EN_MESSAGES: ConsoleMessages = {
       records: "Records",
     },
     tabs: {
+      browse: "Browse",
       pending: "Account & Group Approvals",
       reviews: "Skill Approvals",
       history: "Decision History",
@@ -3942,6 +4068,67 @@ const EN_MESSAGES: ConsoleMessages = {
     rolesModalDesc: (loginId, nextRolesText) =>
       `Change admin roles for ${loginId} to [${nextRolesText}].`,
     rolesModalConfirm: "Save Roles",
+  },
+  browse: {
+    title: "Browse",
+    subtitle: "Find and read content shared in your organization.",
+    searchLabel: "Search skill names",
+    skills: "Skills",
+    skillsAbout: "Working tools you install from a linked app.",
+    sortLabel: "Sort",
+    sortRecent: "Newest",
+    sortPopular: "Most installed",
+    sortName: "Name",
+    loading: "Loading...",
+    more: "Show more",
+    noDescription: "No description.",
+    emptyTitle: "No skills have been shared yet.",
+    emptyBody: "Approved skills will appear here.",
+    noMatchTitle: "No matching skills.",
+    noMatchBody: "Try a different name.",
+    clear: "Clear search",
+    failedTitle: "This could not be loaded.",
+    failedBody: "Please try again in a moment.",
+    retry: "Try again",
+    deniedTitle: "This account cannot view skills.",
+    deniedBody: "Skill access is switched off. Please contact an administrator.",
+    loadFailed: "Could not load the skills.",
+    readFailed: "Could not load the skill.",
+    goneTitle: "This skill is not available.",
+    goneBody: "It may have been deleted or is no longer shared with you.",
+    blockedTitle: "This skill cannot be read right now.",
+    blockedBody: "It has no approved version, or an administrator blocked it.",
+    backToList: "Back to the list",
+    tabsLabel: "Skill content",
+    tabBody: "Text",
+    tabVersions: "Versions",
+    viewRecorded: "Opening the text or a file is recorded.",
+    viewMode: "How to show the text",
+    modeRead: "Read",
+    modeRaw: "Raw",
+    bundledLabel: "Skill to read",
+    noBody: "This skill has no text file (SKILL.md).",
+    info: "Details",
+    owner: "Owner",
+    versionLabel: "Version",
+    published: "Published",
+    scope: "Shared with",
+    scopeOrg: "Everyone",
+    last30Days: "Last 30 days",
+    toc: "Contents",
+    chooseFile: "Choose a file on the left to read it.",
+    fileFailed: "This file could not be opened.",
+    binaryFile: "Binary",
+    executable: "Script",
+    noNotes: "No release notes.",
+    blockedChip: "Blocked",
+    currentChip: "Current",
+    resultsFor: (q) => `Results for “${q}”`,
+    version: (n) => `Version ${n}`,
+    recentUsers: (count) => `${count} installed`,
+    sharedWith: (first, more) => (more > 0 ? `${first} +${more}` : first),
+    tabFiles: (count) => `Files ${count}`,
+    scripts: (count) => `Contains ${count} executable file${count === 1 ? "" : "s"}`,
   },
   skills: {
     statusFilterLabel: "Status",

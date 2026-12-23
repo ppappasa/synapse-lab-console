@@ -191,7 +191,7 @@ export function ActionConfirmModal({
             className={
               destructive
                 ? "btn-danger-solid rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
-                : "btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
+                : "btn-confirm rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
             }
           >
             {confirmLabel}

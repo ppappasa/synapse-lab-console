@@ -227,6 +227,7 @@ describe("Stage 3 console skill governance", () => {
     const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "스킬 결재",
+      "둘러보기",
       "스킬",
       "그룹",
       "처리 이력",

@@ -705,7 +705,7 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Execution group: Consumer contract tests
 - Boundary: Vitest jsdom; the stylesheet is read from disk because Vitest does not load CSS
 - Test file: `console/src/ButtonTone.test.tsx`, `console/src/UserDeletion.test.tsx`, `console/src/SkillReview.test.tsx`, `console/src/ListFilters.test.tsx`, `console/src/SkillDeletion.test.tsx`, `console/src/SkillGovernance.test.tsx`
-- Test node: `takes its greys from neutral values, with no blue cast`, `uses an ink-black key colour and no orange`, `matches the reference rail: grey rail, grey selected item with an edge, lighter hover`, `gives the dark theme the same set of button and rail tokens`, `defines hover and pressed faces that skip disabled buttons`, `keeps the black important button for the account sign-out and the sign-in button alone; every other action is a default button`, `is used by every button, so none carries its own accent hover face`, `marks the selected row of every list with a Hanwha-orange bar, not the ink key colour`, `takes the reference colours for the three meanings`, `keeps the text of every pill readable (4.5:1) in both themes`, `is drawn by the shared chip classes as a fully round pill on the pill tokens`, `heads a signup's detail with the request kind, as in the list, instead of its status`, `tells signups from resubmissions and filters by kind` (including the column order 선택·아이디·이름·구분·부서·신청 시각, no icon before the login ID, and the pills of the kind menu), `filter skill requests by kind and period`, `lists deletion requests among share requests under 전체 and decides them there (issue #61)`, `draws the request kind as pills in the list and the detail header: a change needs a look, a contribution is only information` (the contribution is said in the header and a note, not as a list chip), `lists 선택, 스킬, 게시자, 구분, 요청 시각, 검토 결과, with the publisher as name (ID) and the review as plain pills`, `shows a dash in the review column when a request has no scripts and no warnings`
+- Test node: `takes its greys from neutral values, with no blue cast`, `uses an ink-black key colour and no orange`, `matches the reference rail: grey rail, grey selected item with an edge, lighter hover`, `gives the dark theme the same set of button and rail tokens`, `defines hover and pressed faces that skip disabled buttons`, `keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled confirm button`, `keeps secondary text and status colours at 4.5:1 on the grey selected face`, `is used by every button, so none carries its own accent hover face`, `marks the selected row of every list with the rail's grey face alone, with no bar`, `takes the reference colours for the three meanings`, `keeps the text of every pill readable (4.5:1) in both themes`, `is drawn by the shared chip classes as a fully round pill on the pill tokens`, `heads a signup's detail with the request kind, as in the list, instead of its status`, `tells signups from resubmissions and filters by kind` (including the column order 선택·아이디·이름·구분·부서·신청 시각, no icon before the login ID, and the pills of the kind menu), `filter skill requests by kind and period`, `lists deletion requests among share requests under 전체 and decides them there (issue #61)`, `draws the request kind as pills in the list and the detail header: a change needs a look, a contribution is only information` (the contribution is said in the header and a note, not as a list chip), `lists 선택, 스킬, 게시자, 구분, 요청 시각, 검토 결과, with the publisher as name (ID) and the review as plain pills`, `shows a dash in the review column when a request has no scripts and no warnings`
 - Command: `npm --prefix console test`
 - Evidence: Exit 0 — 268 passed across the console suite (2026-12-15)
 
@@ -5258,6 +5258,66 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test node: `test_cause_005_a_failed_readiness_check_says_why`
 - Command: `cargo test -p synapse-lab-contract-tests --test request_log`
 - Evidence: Exit 0 — 5 passed (2026-12-23)
+
+### TEST-CONTENT-001 — The Console Reads Shared Skills Under the Linked Client's Rules
+
+- State: covered
+- Purpose: security invariant
+- Source: issue #149, ADR-0061
+- Representative input: a console session of a user without a role over a skill before and after its approval
+- Observable expectation: A skill waiting for approval does not exist for anyone else, the system administrator included; once approved it is listed, opened and read; only the read of a file is audited, as the reader, and is not counted as a download; an unknown `sort` is refused
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: In-process server with SQLite
+- Test file: `tests/contract/tests/console_content.rs`
+- Test node: `test_content_001_user_reads_an_approved_skill_with_audit`
+- Command: `cargo test -p synapse-lab-contract-tests --test console_content`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-CONTENT-002 — Skill Access, Blocks and Sign-In Also Close the Console's Content
+
+- State: covered
+- Purpose: security invariant
+- Source: issue #149, ADR-0011, ADR-0061
+- Representative input: a group-only skill, a blocked version, an account with skill access off, and an app token
+- Observable expectation: A person outside the group does not see the skill, whatever their role; a blocked version is not read; with skill access off every content route answers `403 skill_access_denied`; an app token gets `401`
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: In-process server with SQLite
+- Test file: `tests/contract/tests/console_content.rs`
+- Test node: `test_content_002_scope_block_and_access_rules_hold`
+- Command: `cargo test -p synapse-lab-contract-tests --test console_content`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-053 — Users' Markdown Is Drawn Without Running or Loading Anything
+
+- State: covered
+- Purpose: security invariant
+- Source: issue #149, ADR-0062
+- Representative input: Markdown with HTML, `javascript:` and `data:` links, images, front matter, lists, tables and code
+- Observable expectation: No script, frame or image element appears; HTML shows as text; only `http` and `https` links open; headings start at level 2 with prefixed IDs
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom
+- Test file: `console/src/lib/markdown.test.tsx`
+- Test node: `shows raw HTML as the characters it was written with`, `names an image and never loads it`, `opens only http and https links`, `leaves out the front matter and nothing else`, `starts one level below the page title and lists the headings with their IDs`, `draws lists, tasks, tables, quotes and code`
+- Command: `cd console && npx vitest run src/lib/markdown.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-054 — Everyone Finds and Reads Shared Skills in the Console
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, ADR-0061, `docs/design-console.md` §8
+- Representative input: a plain user and a system administrator with stubbed content endpoints
+- Observable expectation: The store is a plain user's first screen and one menu away for an administrator; search runs on Enter and not during Korean composition; the newest approved version is read once; binary files do not open; a fully blocked skill asks for no text; browser back returns to the list without loading it again
+- Level: integration
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom, API client stubbed
+- Test file: `console/src/ContentBrowser.test.tsx`
+- Test node: `is the first screen of a plain user, who is not offered skill administration`, `leaves an administrator on the approvals, with the store one click away`, `searches on Enter but not while Korean is being composed, and clears`, `adds the next page without repeating a skill`, `says so when skill access is switched off`, `reads the newest approved version, with its contents, and the raw text on request`, `opens a file only when chosen, and never a binary one`, `lists the versions and marks the blocked one`, `asks for no text when every version is blocked`, `goes back to the list as it was with the browser's back, without loading it again`
+- Command: `cd console && npx vitest run src/ContentBrowser.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
 
 ## 5. Manual Verification Exits
 

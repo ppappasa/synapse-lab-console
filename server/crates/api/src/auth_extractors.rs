@@ -312,6 +312,43 @@ impl FromRequestParts<Arc<AppState>> for AdminAuth {
     }
 }
 
+/// A console session that may read shared skills: any signed-in account, whatever its roles, whose
+/// skill access is on (ADR-0011, ADR-0061). Derefs to [`AdminAuth`].
+#[derive(Debug, Clone)]
+pub struct ConsoleSkillAuth(pub AdminAuth);
+
+impl std::ops::Deref for ConsoleSkillAuth {
+    type Target = AdminAuth;
+    fn deref(&self) -> &AdminAuth {
+        &self.0
+    }
+}
+
+#[async_trait]
+impl FromRequestParts<Arc<AppState>> for ConsoleSkillAuth {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &Arc<AppState>,
+    ) -> Result<Self, Self::Rejection> {
+        let auth = AdminAuth::from_request_parts(parts, state).await?;
+        let (denied,): (bool,) =
+            sqlx::query_as("SELECT skill_access_revoked_at IS NOT NULL FROM users WHERE id = ?")
+                .bind(&auth.user_id)
+                .fetch_one(&state.db)
+                .await
+                .map_err(ApiError::internal_from("console skill access lookup"))?;
+        if denied {
+            return Err(ApiError::forbidden(
+                "skill_access_denied",
+                "Skill access is switched off for this account",
+            ));
+        }
+        Ok(Self(auth))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum IdleTimeout {
     Slide,

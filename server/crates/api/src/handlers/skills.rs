@@ -188,6 +188,15 @@ pub async fn v1_skills_list(
     auth: SkillAuth,
     Query(query): Query<SkillsCatalogQuery>,
 ) -> Result<Json<SkillListResponse>, ApiError> {
+    list_skills(&state, &auth.user_id, query).await.map(Json)
+}
+
+/// The catalog as `caller_id` may see it. Shared by the app and the console (ADR-0061).
+pub(crate) async fn list_skills(
+    state: &AppState,
+    caller_id: &str,
+    query: SkillsCatalogQuery,
+) -> Result<SkillListResponse, ApiError> {
     let mine = match query.mine.as_deref() {
         None | Some("" | "false") => false,
         Some("true") => true,
@@ -252,8 +261,8 @@ pub async fn v1_skills_list(
                  END"#
     ))
     .bind(&q_like)
-    .bind(mine.then_some(auth.user_id.as_str()))
-    .bind(&auth.user_id)
+    .bind(mine.then_some(caller_id))
+    .bind(caller_id)
     .fetch_all(&state.db)
     .await
     .map_err(ApiError::internal_from("list skills"))?;
@@ -314,7 +323,7 @@ pub async fn v1_skills_list(
                LIMIT 1"#
         ))
         .bind(&id)
-        .bind(&auth.user_id)
+        .bind(caller_id)
         .fetch_optional(&state.db)
         .await
         .map_err(ApiError::internal_from("latest skill version"))?;
@@ -345,7 +354,7 @@ pub async fn v1_skills_list(
         };
 
         let latest_request = if mine {
-            latest_request(&state, &id, &auth.user_id).await?
+            latest_request(state, &id, caller_id).await?
         } else {
             None
         };
@@ -384,7 +393,7 @@ pub async fn v1_skills_list(
         None
     };
 
-    Ok(Json(SkillListResponse { items, next_cursor }))
+    Ok(SkillListResponse { items, next_cursor })
 }
 
 fn policy_to_db(policy: ApiContributionPolicy) -> &'static str {
@@ -485,6 +494,18 @@ pub async fn v1_skill_detail(
     auth: SkillAuth,
     Path(skill_id): Path<String>,
 ) -> Result<Json<SkillDetailResponse>, ApiError> {
+    skill_detail(&state, &auth.user_id, &skill_id)
+        .await
+        .map(Json)
+}
+
+/// A skill and its versions as `caller_id` may see them. Shared by the app and the console
+/// (ADR-0061).
+pub(crate) async fn skill_detail(
+    state: &AppState,
+    caller_id: &str,
+    skill_id: &str,
+) -> Result<SkillDetailResponse, ApiError> {
     #[allow(clippy::type_complexity)]
     let skill_row = sqlx::query_as::<
         _,
@@ -505,7 +526,7 @@ pub async fn v1_skill_detail(
            LEFT JOIN users u ON u.id = s.owner_id
            WHERE s.id = ? AND s.deleted_at IS NULL"#,
     )
-    .bind(&skill_id)
+    .bind(skill_id)
     .fetch_optional(&state.db)
     .await
     .map_err(ApiError::internal_from("skill detail lookup"))?;
@@ -516,12 +537,12 @@ pub async fn v1_skill_detail(
         return Err(ApiError::not_found());
     };
 
-    let can_manage = owner_id == auth.user_id;
+    let can_manage = owner_id == caller_id;
     // An inactive skill is shown only to those who already have it or published a version.
     let disabled = is_skill_disabled(&state.db, &id).await?;
     if disabled
-        && !holds_skill(&state.db, &id, &auth.user_id).await?
-        && !has_published_version(&state.db, &id, &auth.user_id).await?
+        && !holds_skill(&state.db, &id, caller_id).await?
+        && !has_published_version(&state.db, &id, caller_id).await?
     {
         return Err(ApiError::not_found());
     }
@@ -535,7 +556,7 @@ pub async fn v1_skill_detail(
            )"#
     ))
     .bind(&id)
-    .bind(&auth.user_id)
+    .bind(caller_id)
     .fetch_one(&state.db)
     .await
     .map_err(ApiError::internal_from("check visible approved version"))?;
@@ -543,7 +564,7 @@ pub async fn v1_skill_detail(
     // A skill exists for others once a version is approved and visible in their group scope.
     if !can_manage
         && !has_visible_approved
-        && !has_published_version(&state.db, &id, &auth.user_id).await?
+        && !has_published_version(&state.db, &id, caller_id).await?
     {
         return Err(ApiError::not_found());
     }
@@ -556,19 +577,19 @@ pub async fn v1_skill_detail(
            ORDER BY created_at DESC, id DESC"#
     ))
     .bind(&id)
-    .bind(&auth.user_id)
+    .bind(caller_id)
     .fetch_all(&state.db)
     .await
     .map_err(ApiError::internal_from("skill versions lookup"))?;
 
     let mut versions = Vec::with_capacity(version_rows.len());
     for row in version_rows {
-        let is_publisher = row.publisher_id.as_deref() == Some(auth.user_id.as_str());
+        let is_publisher = row.publisher_id.as_deref() == Some(caller_id);
         let is_approved = matches!(row.status.as_str(), "ACTIVE" | "BLOCKED");
         if is_approved
             && !can_manage
             && !is_publisher
-            && !is_version_visible_to_user(&state.db, &id, &row.id, &auth.user_id).await?
+            && !is_version_visible_to_user(&state.db, &id, &row.id, caller_id).await?
         {
             continue;
         }
@@ -577,7 +598,7 @@ pub async fn v1_skill_detail(
         } else {
             Vec::new()
         };
-        versions.push(row.into_dto(&auth.user_id, group_reviews)?);
+        versions.push(row.into_dto(caller_id, group_reviews)?);
     }
 
     let allowed_groups = if visibility == "groups" {
@@ -618,7 +639,7 @@ pub async fn v1_skill_detail(
         None
     };
 
-    Ok(Json(SkillDetailResponse {
+    Ok(SkillDetailResponse {
         owner: SkillPersonDto {
             id: owner_id.clone(),
             login_id: owner_login,
@@ -636,7 +657,7 @@ pub async fn v1_skill_detail(
         disabled,
         versions,
         deletion_request,
-    }))
+    })
 }
 
 /// Validates and deduplicates `target_group_ids` for a `groups`-scoped upload reservation:
