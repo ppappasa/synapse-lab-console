@@ -81,7 +81,7 @@ pub async fn v1_me_deletion_request_get(
     .bind(&auth.user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load own deletion request"))?;
+    .map_err(ApiError::internal_from("load own deletion request"))?;
     Ok(Json(UserDeletionRequestStateResponse {
         request: row.map(RequestRow::into_dto).transpose()?,
     }))
@@ -116,14 +116,14 @@ pub async fn v1_me_deletion_request_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin user deletion request tx"))?;
+        .map_err(ApiError::internal_from("begin user deletion request tx"))?;
     // Writing first takes the write lock, so the status check and the insert see the same state.
     let locked =
         sqlx::query("UPDATE users SET version = version WHERE id = ? AND status = 'ACTIVE'")
             .bind(&auth.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lock user for deletion request"))?;
+            .map_err(ApiError::internal_from("lock user for deletion request"))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::unauthorized(
             "session_revoked",
@@ -136,7 +136,9 @@ pub async fn v1_me_deletion_request_create(
     .bind(&auth.user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending user deletion request"))?;
+    .map_err(ApiError::internal_from(
+        "check pending user deletion request",
+    ))?;
     if pending.is_some() {
         return Err(ApiError::conflict(
             "deletion_request_pending",
@@ -155,7 +157,7 @@ pub async fn v1_me_deletion_request_create(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert user deletion request"))?;
+    .map_err(ApiError::internal_from("insert user deletion request"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -170,7 +172,7 @@ pub async fn v1_me_deletion_request_create(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit user deletion request"))?;
+        .map_err(ApiError::internal_from("commit user deletion request"))?;
 
     Ok((
         StatusCode::CREATED,
@@ -213,19 +215,19 @@ pub async fn v1_me_deletion_request_withdraw(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin user deletion withdraw tx"))?;
+        .map_err(ApiError::internal_from("begin user deletion withdraw tx"))?;
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for deletion withdraw"))?;
+        .map_err(ApiError::internal_from("lock user for deletion withdraw"))?;
     let request: Option<(String,)> =
         sqlx::query_as("SELECT status FROM user_deletion_requests WHERE id = ? AND user_id = ?")
             .bind(&request_id)
             .bind(&auth.user_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup user deletion request"))?;
+            .map_err(ApiError::internal_from("lookup user deletion request"))?;
     match request {
         None => return Err(ApiError::not_found()),
         Some((status,)) if status != "PENDING" => return Err(closed_request()),
@@ -240,7 +242,7 @@ pub async fn v1_me_deletion_request_withdraw(
     .bind(&request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw user deletion request"))?;
+    .map_err(ApiError::internal_from("withdraw user deletion request"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -255,6 +257,6 @@ pub async fn v1_me_deletion_request_withdraw(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit user deletion withdraw"))?;
+        .map_err(ApiError::internal_from("commit user deletion withdraw"))?;
     Ok(StatusCode::NO_CONTENT)
 }

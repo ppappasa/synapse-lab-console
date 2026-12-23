@@ -75,7 +75,7 @@ pub(crate) async fn is_skill_disabled<'e>(
     .bind(skill_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check skill state"))?;
+    .map_err(ApiError::internal_from("check skill state"))?;
     Ok(disabled)
 }
 
@@ -95,7 +95,7 @@ pub(crate) async fn holds_skill<'e>(
     .bind(user_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check skill holder"))?;
+    .map_err(ApiError::internal_from("check skill holder"))?;
     Ok(holds)
 }
 
@@ -157,7 +157,7 @@ async fn insert_review_tx(
     .bind(group_name)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("insert skill review history"))?;
+    .map_err(ApiError::internal_from("insert skill review history"))?;
     Ok(())
 }
 
@@ -208,7 +208,7 @@ pub(crate) async fn is_version_visible_to_user<'e>(
     .bind(user_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check version visibility"))?;
+    .map_err(ApiError::internal_from("check version visibility"))?;
     Ok(visible)
 }
 
@@ -224,7 +224,7 @@ pub(crate) async fn has_approved_version<'e>(
     .bind(skill_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check approved versions"))?;
+    .map_err(ApiError::internal_from("check approved versions"))?;
     Ok(found)
 }
 
@@ -241,7 +241,7 @@ pub(crate) async fn has_published_version<'e>(
     .bind(user_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check published versions"))?;
+    .map_err(ApiError::internal_from("check published versions"))?;
     Ok(found)
 }
 
@@ -255,7 +255,7 @@ pub(crate) async fn has_pending_version<'e>(
     .bind(skill_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check pending version"))?;
+    .map_err(ApiError::internal_from("check pending version"))?;
     Ok(found)
 }
 
@@ -285,7 +285,9 @@ pub(crate) async fn record_skill_deletion_tx(
     .bind(skill_id)
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw pending version of deleted skill"))?;
+    .map_err(ApiError::internal_from(
+        "withdraw pending version of deleted skill",
+    ))?;
     sqlx::query(
         r#"UPDATE skill_version_group_reviews
            SET status = 'WITHDRAWN', decided_by = ?, decision_reason = ?, decided_at = ?,
@@ -299,7 +301,9 @@ pub(crate) async fn record_skill_deletion_tx(
     .bind(skill_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw pending group reviews of deleted skill"))?;
+    .map_err(ApiError::internal_from(
+        "withdraw pending group reviews of deleted skill",
+    ))?;
     // A deletion request that is still open has just been fulfilled by another route.
     sqlx::query(
         r#"UPDATE skill_deletion_requests
@@ -314,7 +318,9 @@ pub(crate) async fn record_skill_deletion_tx(
     .bind(skill_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("close deletion request of deleted skill"))?;
+    .map_err(ApiError::internal_from(
+        "close deletion request of deleted skill",
+    ))?;
     record_review_tx(
         tx,
         now_unix,
@@ -349,7 +355,7 @@ pub(crate) async fn has_pending_deletion_request<'e>(
     .bind(skill_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check pending deletion request"))?;
+    .map_err(ApiError::internal_from("check pending deletion request"))?;
     Ok(found)
 }
 
@@ -384,7 +390,7 @@ pub(crate) async fn delete_skill_tx(
     .bind(skill_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("soft delete skill"))?;
+    .map_err(ApiError::internal_from("soft delete skill"))?;
     record_skill_deletion_tx(
         tx,
         now_unix,

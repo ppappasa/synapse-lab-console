@@ -104,19 +104,21 @@ pub async fn admin_phone_verification_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin phone verification tx"))?;
+        .map_err(ApiError::internal_from("begin phone verification tx"))?;
     // Writing first takes the write lock, so the checks below cannot change before the insert.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock account for phone verification"))?;
+        .map_err(ApiError::internal_from(
+            "lock account for phone verification",
+        ))?;
     let (sealed, mark): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT contact_sealed, phone_verified_mac FROM users WHERE id = ?")
             .bind(&admin.user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load account contact"))?;
+            .map_err(ApiError::internal_from("load account contact"))?;
     let own = contact::open(
         &state,
         &contact::user_aad(&admin.user_id),
@@ -217,7 +219,7 @@ pub async fn admin_phone_verification_request(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit phone verification"))?;
+        .map_err(ApiError::internal_from("commit phone verification"))?;
     state.wake_sms_outbox();
     Ok((
         StatusCode::ACCEPTED,
@@ -260,18 +262,18 @@ pub async fn admin_phone_verification_confirm(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin phone confirm tx"))?;
+        .map_err(ApiError::internal_from("begin phone confirm tx"))?;
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock account for phone confirm"))?;
+        .map_err(ApiError::internal_from("lock account for phone confirm"))?;
     let sealed: Option<String> =
         sqlx::query_scalar("SELECT contact_sealed FROM users WHERE id = ?")
             .bind(&admin.user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load account contact"))?;
+            .map_err(ApiError::internal_from("load account contact"))?;
     let own = contact::open(
         &state,
         &contact::user_aad(&admin.user_id),
@@ -304,7 +306,7 @@ pub async fn admin_phone_verification_confirm(
             .bind(&admin.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("mark phone verified"))?;
+            .map_err(ApiError::internal_from("mark phone verified"))?;
         verification::delete_code_tx(&mut tx, &admin.user_id, Purpose::PhoneVerification).await?;
     }
     record_audit_tx(
@@ -326,7 +328,7 @@ pub async fn admin_phone_verification_confirm(
     // Committed whatever the answer is: a wrong try must count even though it is refused.
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit phone confirm"))?;
+        .map_err(ApiError::internal_from("commit phone confirm"))?;
     match checked {
         CodeCheck::Right => super::admin::load_own_account(&state, &admin.user_id)
             .await

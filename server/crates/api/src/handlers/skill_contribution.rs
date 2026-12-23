@@ -44,20 +44,20 @@ pub async fn v1_skill_policy_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin policy tx"))?;
+        .map_err(ApiError::internal_from("begin policy tx"))?;
     // Writing first takes the write lock, so the owner check and the change see the same state.
     sqlx::query("UPDATE skills SET version = version WHERE id = ? AND deleted_at IS NULL")
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock skill for policy"))?;
+        .map_err(ApiError::internal_from("lock skill for policy"))?;
     let row = sqlx::query_as::<_, (String, String)>(
         "SELECT owner_id, contribution_policy FROM skills WHERE id = ? AND deleted_at IS NULL",
     )
     .bind(&skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup skill for policy"))?;
+    .map_err(ApiError::internal_from("lookup skill for policy"))?;
     let Some((owner_id, current)) = row else {
         return Err(ApiError::not_found());
     };
@@ -81,7 +81,7 @@ pub async fn v1_skill_policy_update(
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("update contribution policy"))?;
+        .map_err(ApiError::internal_from("update contribution policy"))?;
         record_audit_tx(
             &mut tx,
             state.clock.now_unix(),
@@ -97,7 +97,7 @@ pub async fn v1_skill_policy_update(
     }
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit policy change"))?;
+        .map_err(ApiError::internal_from("commit policy change"))?;
 
     super::skills::v1_skill_detail(State(state), auth, Path(skill_id)).await
 }

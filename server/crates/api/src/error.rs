@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 use synapse_lab_domain::DomainError;
 use utoipa::ToSchema;
 
+use crate::error_cause::LogCause;
+
 /// Unified error response payload shared across `/v1/synapse-lab/*` and `/admin/api/*`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -97,6 +99,27 @@ impl ApiError {
 
     pub fn internal(context: &str) -> Self {
         tracing::error!(context, "internal server error");
+        Self::internal_answer()
+    }
+
+    /// For `map_err`: like [`ApiError::internal`], and the log also says what went wrong
+    /// underneath. The answer stays the same.
+    pub(crate) fn internal_from<E: LogCause>(context: &str) -> impl FnOnce(E) -> Self + '_ {
+        move |err| {
+            tracing::error!(context, cause = %err.log_cause(), "internal server error");
+            Self::internal_answer()
+        }
+    }
+
+    /// For `map_err`: a dependency of the readiness probe that failed, with the cause in the log.
+    pub(crate) fn unavailable_from<E: LogCause>(message: &'static str) -> impl FnOnce(E) -> Self {
+        move |err| {
+            tracing::error!(context = message, cause = %err.log_cause(), "service unavailable");
+            Self::service_unavailable(message)
+        }
+    }
+
+    fn internal_answer() -> Self {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_error",

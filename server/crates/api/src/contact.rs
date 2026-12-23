@@ -59,7 +59,7 @@ impl Contact {
 /// Encrypts `contact` for the row identified by `aad`.
 pub(crate) fn seal(state: &AppState, aad: &[u8], contact: &Contact) -> Result<String, ApiError> {
     let plaintext = Zeroizing::new(
-        serde_json::to_vec(contact).map_err(|_| ApiError::internal("encode contact"))?,
+        serde_json::to_vec(contact).map_err(ApiError::internal_from("encode contact"))?,
     );
     seal_bytes(state, aad, &plaintext)
 }
@@ -76,7 +76,7 @@ pub(crate) fn open(
     let plaintext = open_bytes(state, aad, sealed)?;
     serde_json::from_slice(&plaintext)
         .map(Some)
-        .map_err(|_| ApiError::internal("decode contact"))
+        .map_err(ApiError::internal_from("decode contact"))
 }
 
 /// The masked values of a sealed column, for detail screens.
@@ -102,7 +102,7 @@ pub(crate) fn email_mac(state: &AppState, user_id: &str, email: &str) -> Result<
             email.trim().to_lowercase()
         ),
     )
-    .map_err(|_| ApiError::internal("hmac email"))
+    .map_err(ApiError::internal_from("hmac email"))
 }
 
 /// Whether `stored_mark` (the account's `email_verified_mac`) proves the address on file now.
@@ -142,7 +142,7 @@ pub(crate) fn phone_mac(
         state.hmac_secret.as_ref(),
         &phone_mark_message(user_id, international),
     )
-    .map_err(|_| ApiError::internal("hmac phone"))
+    .map_err(ApiError::internal_from("hmac phone"))
 }
 
 /// Whether `stored_mark` (the account's `phone_verified_mac`) proves the number on file, given in

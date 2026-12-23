@@ -64,7 +64,7 @@ fn field_error(field: &'static str, message: &'static str) -> ApiError {
 }
 
 fn encode<T: serde::Serialize>(value: &T) -> Result<String, ApiError> {
-    serde_json::to_string(value).map_err(|_| ApiError::internal("encode sms settings"))
+    serde_json::to_string(value).map_err(ApiError::internal_from("encode sms settings"))
 }
 
 /// Reads the SMS gateway. No secret value is part of the answer.
@@ -172,12 +172,12 @@ pub async fn admin_sms_settings_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin sms settings tx"))?;
+        .map_err(ApiError::internal_from("begin sms settings tx"))?;
     // Writing first takes the write lock, so the version checked is the one replaced.
     sqlx::query("UPDATE sms_settings SET version = version WHERE id = 1")
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock sms settings"))?;
+        .map_err(ApiError::internal_from("lock sms settings"))?;
     let current = sms::load(&mut *tx).await?;
     if current.version != req.version {
         return Err(version_conflict());
@@ -187,7 +187,7 @@ pub async fn admin_sms_settings_update(
     // value.
     let same_origin = match current.url.as_deref() {
         Some(saved) => sms::parse_url(saved)
-            .map_err(|_| ApiError::internal("stored sms url"))?
+            .map_err(ApiError::internal_from("stored sms url"))?
             .same_origin(&target),
         None => false,
     };
@@ -279,7 +279,7 @@ pub async fn admin_sms_settings_update(
     .bind(format_unix_utc(now))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save sms settings"))?;
+    .map_err(ApiError::internal_from("save sms settings"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -299,7 +299,7 @@ pub async fn admin_sms_settings_update(
     let saved = sms::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit sms settings"))?;
+        .map_err(ApiError::internal_from("commit sms settings"))?;
     Ok(Json(dto(&state, &saved).await?))
 }
 
@@ -331,11 +331,11 @@ pub async fn admin_sms_settings_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin sms delete tx"))?;
+        .map_err(ApiError::internal_from("begin sms delete tx"))?;
     sqlx::query("UPDATE sms_settings SET version = version WHERE id = 1")
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock sms settings"))?;
+        .map_err(ApiError::internal_from("lock sms settings"))?;
     let current = sms::load(&mut *tx).await?;
     if current.version != req.version {
         return Err(version_conflict());
@@ -357,7 +357,7 @@ pub async fn admin_sms_settings_delete(
     .bind(format_unix_utc(now))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("delete sms settings"))?;
+    .map_err(ApiError::internal_from("delete sms settings"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -373,7 +373,7 @@ pub async fn admin_sms_settings_delete(
     let saved = sms::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit sms delete"))?;
+        .map_err(ApiError::internal_from("commit sms delete"))?;
     Ok(Json(dto(&state, &saved).await?))
 }
 
@@ -426,7 +426,7 @@ pub async fn admin_sms_settings_test(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin sms test tx"))?;
+        .map_err(ApiError::internal_from("begin sms test tx"))?;
     if outcome.is_ok() {
         // Only the version that was tested is marked; a save in between keeps its cleared mark.
         sqlx::query("UPDATE sms_settings SET tested_at = ? WHERE id = 1 AND version = ?")
@@ -434,7 +434,7 @@ pub async fn admin_sms_settings_test(
             .bind(stored.version)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("mark sms tested"))?;
+            .map_err(ApiError::internal_from("mark sms tested"))?;
     }
     record_audit_tx(
         &mut tx,
@@ -455,7 +455,7 @@ pub async fn admin_sms_settings_test(
     let after = sms::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit sms test"))?;
+        .map_err(ApiError::internal_from("commit sms test"))?;
     Ok(Json(AdminSmsTestResponse {
         ok: outcome.is_ok(),
         failure: outcome.err().map(|f| f.code().to_owned()),

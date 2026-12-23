@@ -44,7 +44,7 @@ pub(crate) async fn lookup_idempotency(
     .bind(key)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("idempotency lookup"))?;
+    .map_err(ApiError::internal_from("idempotency lookup"))?;
 
     if let Some((stored_hash, stored_status, stored_body)) = existing {
         if stored_hash != req_hash {
@@ -91,7 +91,7 @@ pub(crate) async fn claim_idempotency_tx(
     match inserted {
         Ok(_) => Ok(Claim::Claimed),
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(Claim::Duplicate),
-        Err(_) => Err(ApiError::internal("claim idempotency key")),
+        Err(err) => Err(ApiError::internal_from("claim idempotency key")(err)),
     }
 }
 
@@ -115,6 +115,6 @@ pub(crate) async fn complete_idempotency_tx(
     .bind(key)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("complete idempotency key"))?;
+    .map_err(ApiError::internal_from("complete idempotency key"))?;
     Ok(())
 }

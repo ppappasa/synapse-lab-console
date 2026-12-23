@@ -63,7 +63,7 @@ pub async fn v1_reactivation_request_create(
     .bind(&login_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("reactivation user lookup"))?;
+    .map_err(ApiError::internal_from("reactivation user lookup"))?;
     let Some((user_id, password_hash, status, locked_until)) =
         row.filter(|(_, _, status, _)| status != "DELETED")
     else {
@@ -90,7 +90,7 @@ pub async fn v1_reactivation_request_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin reactivation request tx"))?;
+        .map_err(ApiError::internal_from("begin reactivation request tx"))?;
     let locked = sqlx::query(
         r#"UPDATE users SET failed_count = 0, locked_until = NULL
            WHERE id = ? AND status = 'REVOKED' AND revoked_reason = 'INACTIVITY'"#,
@@ -98,7 +98,9 @@ pub async fn v1_reactivation_request_create(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock user for reactivation request"))?;
+    .map_err(ApiError::internal_from(
+        "lock user for reactivation request",
+    ))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::conflict(
             "invalid_status_transition",
@@ -111,7 +113,7 @@ pub async fn v1_reactivation_request_create(
     .bind(&user_id)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending reactivation request"))?;
+    .map_err(ApiError::internal_from("check pending reactivation request"))?;
     if pending {
         return Err(ApiError::conflict(
             "reactivation_request_pending",
@@ -128,7 +130,7 @@ pub async fn v1_reactivation_request_create(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert reactivation request"))?;
+    .map_err(ApiError::internal_from("insert reactivation request"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -143,7 +145,7 @@ pub async fn v1_reactivation_request_create(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit reactivation request"))?;
+        .map_err(ApiError::internal_from("commit reactivation request"))?;
 
     Ok((
         StatusCode::ACCEPTED,
@@ -176,7 +178,7 @@ fn leader_scope(admin: &AdminAuth) -> Result<Option<String>, ApiError> {
     ids.sort_unstable();
     serde_json::to_string(&ids)
         .map(Some)
-        .map_err(|_| ApiError::internal("encode leader groups"))
+        .map_err(ApiError::internal_from("encode leader groups"))
 }
 
 const FILTERS: &str = r#"r.status = 'PENDING' AND u.status = 'REVOKED'
@@ -214,7 +216,7 @@ pub(crate) async fn pending_reactivations_page(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list reactivation requests"))?;
+    .map_err(ApiError::internal_from("list reactivation requests"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM user_reactivation_requests r
            JOIN users u ON u.id = r.user_id
@@ -226,7 +228,7 @@ pub(crate) async fn pending_reactivations_page(
     .bind(&scope)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count reactivation requests"))?;
+    .map_err(ApiError::internal_from("count reactivation requests"))?;
 
     Ok(KeyedPage {
         rows: rows
@@ -305,13 +307,13 @@ async fn decide(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin reactivation decision tx"))?;
+        .map_err(ApiError::internal_from("begin reactivation decision tx"))?;
     // Writing first takes the write lock, so two decisions cannot both see the request pending.
     sqlx::query("UPDATE user_reactivation_requests SET version = version WHERE id = ?")
         .bind(request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock reactivation request"))?;
+        .map_err(ApiError::internal_from("lock reactivation request"))?;
     let row: Option<(String, String, i64)> = sqlx::query_as(
         r#"SELECT r.user_id, r.status, r.version FROM user_reactivation_requests r
            WHERE r.id = ?1 AND (?2 IS NULL OR EXISTS(
@@ -322,7 +324,7 @@ async fn decide(
     .bind(&scope)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load reactivation request"))?;
+    .map_err(ApiError::internal_from("load reactivation request"))?;
     let Some((user_id, status, current_version)) = row else {
         return Err(ApiError::not_found());
     };
@@ -353,7 +355,7 @@ async fn decide(
     .bind(request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("close reactivation request"))?;
+    .map_err(ApiError::internal_from("close reactivation request"))?;
 
     if approved {
         let updated = sqlx::query(
@@ -367,7 +369,7 @@ async fn decide(
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("activate account"))?;
+        .map_err(ApiError::internal_from("activate account"))?;
         if updated.rows_affected() == 0 {
             return Err(request_closed());
         }
@@ -382,7 +384,7 @@ async fn decide(
         .bind(&now_iso)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("insert reactivation history"))?;
+        .map_err(ApiError::internal_from("insert reactivation history"))?;
     }
     record_audit_tx(
         &mut tx,
@@ -402,7 +404,7 @@ async fn decide(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit reactivation decision"))?;
+        .map_err(ApiError::internal_from("commit reactivation decision"))?;
     Ok(())
 }
 

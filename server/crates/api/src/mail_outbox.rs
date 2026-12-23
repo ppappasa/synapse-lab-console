@@ -217,7 +217,7 @@ pub(crate) fn recipient_mac(state: &AppState, address: &str) -> Result<String, A
             address.trim().to_lowercase()
         ),
     )
-    .map_err(|_| ApiError::internal("hmac mail recipient"))
+    .map_err(ApiError::internal_from("hmac mail recipient"))
 }
 
 /// The same for a phone number, over its international form, so two spellings are one number.
@@ -226,7 +226,7 @@ pub(crate) fn sms_recipient_mac(state: &AppState, international: &str) -> Result
         state.hmac_secret.as_ref(),
         &format!("synapse-lab:v1:sms-recipient:{international}"),
     )
-    .map_err(|_| ApiError::internal("hmac sms recipient"))
+    .map_err(ApiError::internal_from("hmac sms recipient"))
 }
 
 /// One message to queue.
@@ -316,7 +316,7 @@ async fn count_since(
     query
         .fetch_one(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("count queued messages"))
+        .map_err(ApiError::internal_from("count queued messages"))
 }
 
 /// Queues one message inside the caller's transaction. The caller has checked the limits and wakes
@@ -334,7 +334,7 @@ pub(crate) async fn enqueue_tx(
             to: message.to.to_owned(),
             value: message.value.to_owned(),
         })
-        .map_err(|_| ApiError::internal("encode mail envelope"))?,
+        .map_err(ApiError::internal_from("encode mail envelope"))?,
     );
     let sealed = seal_bytes(state, &aad(&id), &envelope)?;
     sqlx::query(
@@ -354,7 +354,7 @@ pub(crate) async fn enqueue_tx(
     .bind(now)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("queue mail"))?;
+    .map_err(ApiError::internal_from("queue mail"))?;
     Ok(id)
 }
 
@@ -383,19 +383,19 @@ pub(crate) async fn discard_for_user_tx(
         .bind(channel.as_db_str())
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("discard queued messages"))?;
+        .map_err(ApiError::internal_from("discard queued messages"))?;
         sqlx::query("DELETE FROM verification_codes WHERE user_id = ? AND method = ?")
             .bind(user_id)
             .bind(channel.method())
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("discard verification codes"))?;
+            .map_err(ApiError::internal_from("discard verification codes"))?;
         if channel == Channel::Mail {
             sqlx::query("DELETE FROM email_verifications WHERE user_id = ?")
                 .bind(user_id)
                 .execute(&mut **tx)
                 .await
-                .map_err(|_| ApiError::internal("discard email verification"))?;
+                .map_err(ApiError::internal_from("discard email verification"))?;
         }
     }
     Ok(())
@@ -423,13 +423,13 @@ pub(crate) async fn discard_recovery_tx(
     .bind(kinds[1].as_db_str())
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("discard queued recovery messages"))?;
+    .map_err(ApiError::internal_from("discard queued recovery messages"))?;
     sqlx::query("DELETE FROM verification_codes WHERE method = ? AND purpose <> ?")
         .bind(channel.method())
         .bind(Purpose::PhoneVerification.as_str())
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("discard recovery codes"))?;
+        .map_err(ApiError::internal_from("discard recovery codes"))?;
     Ok(())
 }
 
@@ -446,7 +446,7 @@ pub(crate) async fn delivery_of(db: &SqlitePool, id: &str) -> Result<Option<Deli
         .bind(id)
         .fetch_optional(db)
         .await
-        .map_err(|_| ApiError::internal("read queued mail"))?;
+        .map_err(ApiError::internal_from("read queued mail"))?;
     Ok(status.map(|(s,)| match s.as_str() {
         "SENT" => Delivery::Sent,
         "FAILED" => Delivery::Failed,
@@ -484,7 +484,7 @@ pub(crate) async fn summary(
     .bind(channel.as_db_str())
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("summarize mail outbox"))?;
+    .map_err(ApiError::internal_from("summarize mail outbox"))?;
     let last_failure: Option<(Option<String>,)> = sqlx::query_as(
         "SELECT failure FROM mail_outbox WHERE channel = ? AND status = 'FAILED' \
          ORDER BY finished_at DESC, id DESC LIMIT 1",
@@ -492,7 +492,7 @@ pub(crate) async fn summary(
     .bind(channel.as_db_str())
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("read last send failure"))?;
+    .map_err(ApiError::internal_from("read last send failure"))?;
     Ok(Summary {
         queued,
         sent_last_24h: sent,
@@ -537,7 +537,7 @@ async fn take_next(db: &SqlitePool, channel: Channel, now: i64) -> Result<Option
     .bind(channel.as_db_str())
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("take queued message"))?;
+    .map_err(ApiError::internal_from("take queued message"))?;
     Ok(row.map(|(id, kind, attempts, sealed, expires_at)| Taken {
         id,
         kind,
@@ -559,7 +559,7 @@ async fn end_interrupted_texts(db: &SqlitePool, now: i64) -> Result<(), ApiError
     .bind(Channel::Sms.as_db_str())
     .execute(db)
     .await
-    .map_err(|_| ApiError::internal("end interrupted texts"))?;
+    .map_err(ApiError::internal_from("end interrupted texts"))?;
     Ok(())
 }
 
@@ -581,7 +581,7 @@ async fn finish(
     .bind(id)
     .execute(db)
     .await
-    .map_err(|_| ApiError::internal("finish queued mail"))?;
+    .map_err(ApiError::internal_from("finish queued mail"))?;
     Ok(())
 }
 
@@ -594,7 +594,7 @@ async fn retry_later(db: &SqlitePool, id: &str, failure: &str, at: i64) -> Resul
     .bind(id)
     .execute(db)
     .await
-    .map_err(|_| ApiError::internal("requeue mail"))?;
+    .map_err(ApiError::internal_from("requeue mail"))?;
     Ok(())
 }
 
@@ -631,7 +631,7 @@ async fn open_row(state: &AppState, job: Taken, now: i64) -> Result<Option<Ready
     };
     let opened = open_bytes(state, &aad(&job.id), sealed)?;
     let envelope: Envelope =
-        serde_json::from_slice(&opened).map_err(|_| ApiError::internal("decode mail envelope"))?;
+        serde_json::from_slice(&opened).map_err(ApiError::internal_from("decode mail envelope"))?;
     Ok(Some(Ready {
         id: job.id,
         kind,
@@ -751,17 +751,17 @@ pub async fn sweep(state: &AppState) -> Result<(), ApiError> {
         .bind(now - KEEP_FINISHED_SECONDS)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("sweep mail outbox"))?;
+        .map_err(ApiError::internal_from("sweep mail outbox"))?;
     sqlx::query("DELETE FROM email_verifications WHERE expires_at < ?")
         .bind(now - 600)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("sweep email verifications"))?;
+        .map_err(ApiError::internal_from("sweep email verifications"))?;
     sqlx::query("DELETE FROM verification_codes WHERE expires_at < ?")
         .bind(now - 600)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("sweep verification codes"))?;
+        .map_err(ApiError::internal_from("sweep verification codes"))?;
     Ok(())
 }
 

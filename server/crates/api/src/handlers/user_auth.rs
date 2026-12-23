@@ -110,7 +110,7 @@ async fn insert_signup_application_tx(
     .bind(created_at)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("insert signup application"))?;
+    .map_err(ApiError::internal_from("insert signup application"))?;
     Ok(())
 }
 
@@ -138,7 +138,7 @@ pub(crate) async fn issue_app_session_tx(
     .bind(expires_unix.to_string())
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("app session insert"))?;
+    .map_err(ApiError::internal_from("app session insert"))?;
 
     Ok(SessionDto {
         access_token,
@@ -165,20 +165,20 @@ pub(crate) async fn record_failed_login_attempt(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin failed_count tx"))?;
+        .map_err(ApiError::internal_from("begin failed_count tx"))?;
     // Writing first takes the write lock, so only one of several parallel answers sees the
     // account go from unlocked to locked.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for failed_count"))?;
+        .map_err(ApiError::internal_from("lock user for failed_count"))?;
     let (before,): (Option<String>,) =
         sqlx::query_as("SELECT locked_until FROM users WHERE id = ?")
             .bind(user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read locked_until"))?;
+            .map_err(ApiError::internal_from("read locked_until"))?;
     let was_locked = before
         .and_then(|s| s.parse::<i64>().ok())
         .is_some_and(|until| until > now_unix);
@@ -194,12 +194,12 @@ pub(crate) async fn record_failed_login_attempt(
     .bind(user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update failed_count"))?;
+    .map_err(ApiError::internal_from("update failed_count"))?;
     let (attempts,): (i64,) = sqlx::query_as("SELECT failed_count FROM users WHERE id = ?")
         .bind(user_id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("read failed_count"))?;
+        .map_err(ApiError::internal_from("read failed_count"))?;
     let locked = attempts >= LOCKOUT_MAX_FAILURES;
     record_audit_tx(
         &mut tx,
@@ -229,7 +229,7 @@ pub(crate) async fn record_failed_login_attempt(
     }
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit failed_count"))?;
+        .map_err(ApiError::internal_from("commit failed_count"))?;
     Ok(())
 }
 
@@ -345,7 +345,7 @@ pub async fn v1_signups(
         .bind(key)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("idempotency lookup"))?;
+        .map_err(ApiError::internal_from("idempotency lookup"))?;
 
         if let Some((stored_hash, stored_status, stored_body)) = existing {
             if stored_hash != req_hash {
@@ -355,7 +355,7 @@ pub async fn v1_signups(
                 ));
             }
             let parsed: SignupAcceptedResponse = serde_json::from_str(&stored_body)
-                .map_err(|_| ApiError::internal("idempotency decode"))?;
+                .map_err(ApiError::internal_from("idempotency decode"))?;
             let status = StatusCode::from_u16(stored_status as u16).unwrap_or(StatusCode::ACCEPTED);
             return Ok((status, Json(parsed)));
         }
@@ -390,20 +390,20 @@ pub async fn v1_signups(
         sqlx::query_as("SELECT COUNT(*) FROM users WHERE status = 'PENDING'")
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("pending count"))?;
+            .map_err(ApiError::internal_from("pending count"))?;
     if pending_count >= i64::from(settings.max_pending_signups) {
         return Err(ApiError::too_many_attempts(300));
     }
 
     // Check reserved deleted login IDs (HMAC) and active/existing users
     let login_hmac = hmac_login_id(state.hmac_secret.as_ref(), &normalized_login)
-        .map_err(|_| ApiError::internal("hmac login_id"))?;
+        .map_err(ApiError::internal_from("hmac login_id"))?;
     let reserved =
         sqlx::query_as::<_, (i64,)>("SELECT 1 FROM reserved_login_ids WHERE login_id_hmac = ?")
             .bind(&login_hmac)
             .fetch_optional(&state.db)
             .await
-            .map_err(|_| ApiError::internal("reserved login check"))?;
+            .map_err(ApiError::internal_from("reserved login check"))?;
     if reserved.is_some() {
         return Err(ApiError::conflict(
             "login_id_unavailable",
@@ -415,7 +415,7 @@ pub async fn v1_signups(
         .bind(&normalized_login)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("existing login check"))?;
+        .map_err(ApiError::internal_from("existing login check"))?;
     if existing_user.is_some() {
         return Err(ApiError::conflict(
             "login_id_unavailable",
@@ -441,7 +441,7 @@ pub async fn v1_signups(
     };
 
     // Hash password outside write transaction so SQLite write lock is held minimally.
-    let pw_hash = hash_password(&req.password).map_err(|_| ApiError::internal("hash password"))?;
+    let pw_hash = hash_password(&req.password).map_err(ApiError::internal_from("hash password"))?;
     let user_id = generate_prefixed_id("usr");
     let now_iso = format_unix_utc(now_unix);
 
@@ -449,7 +449,7 @@ pub async fn v1_signups(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin signup tx"))?;
+        .map_err(ApiError::internal_from("begin signup tx"))?;
 
     let insert_res = sqlx::query(
         r#"INSERT INTO users
@@ -481,7 +481,7 @@ pub async fn v1_signups(
                 "This login ID cannot be used",
             ));
         }
-        return Err(ApiError::internal("insert user"));
+        return Err(ApiError::internal_from("insert user")(err));
     }
 
     let consent_id = generate_prefixed_id("cns");
@@ -496,7 +496,7 @@ pub async fn v1_signups(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert consent"))?;
+    .map_err(ApiError::internal_from("insert consent"))?;
 
     let hist_id = generate_prefixed_id("ush");
     sqlx::query(
@@ -509,7 +509,7 @@ pub async fn v1_signups(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert status history"))?;
+    .map_err(ApiError::internal_from("insert status history"))?;
     insert_signup_application_tx(
         &state,
         &mut tx,
@@ -552,12 +552,12 @@ pub async fn v1_signups(
         .bind(&exp)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("save idempotency"))?;
+        .map_err(ApiError::internal_from("save idempotency"))?;
     }
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit signup"))?;
+        .map_err(ApiError::internal_from("commit signup"))?;
 
     Ok((StatusCode::ACCEPTED, Json(resp)))
 }
@@ -598,7 +598,7 @@ pub async fn v1_signups_resubmit(
     .bind(&normalized_login)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("resubmit user lookup"))?;
+    .map_err(ApiError::internal_from("resubmit user lookup"))?;
 
     let Some((user_id, password_hash_opt, status_str, locked_until)) = row else {
         let _ = verify_password(&req.current_password, &state.dummy_password_hash);
@@ -671,7 +671,7 @@ pub async fn v1_signups_resubmit(
 
     let new_hash = if let Some(ref np) = req.new_password {
         validate_password(np, &normalized_login)?;
-        Some(hash_password(np).map_err(|_| ApiError::internal("hash new password"))?)
+        Some(hash_password(np).map_err(ApiError::internal_from("hash new password"))?)
     } else {
         None
     };
@@ -681,7 +681,7 @@ pub async fn v1_signups_resubmit(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin resubmit tx"))?;
+        .map_err(ApiError::internal_from("begin resubmit tx"))?;
 
     let updated = sqlx::query(
         r#"UPDATE users
@@ -711,7 +711,7 @@ pub async fn v1_signups_resubmit(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update resubmitted user"))?;
+    .map_err(ApiError::internal_from("update resubmitted user"))?;
 
     if updated.rows_affected() == 0 {
         return Err(ApiError::conflict(
@@ -732,7 +732,7 @@ pub async fn v1_signups_resubmit(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert resubmit consent"))?;
+    .map_err(ApiError::internal_from("insert resubmit consent"))?;
 
     let hist_id = generate_prefixed_id("ush");
     sqlx::query(
@@ -745,7 +745,7 @@ pub async fn v1_signups_resubmit(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert resubmit history"))?;
+    .map_err(ApiError::internal_from("insert resubmit history"))?;
     insert_signup_application_tx(
         &state,
         &mut tx,
@@ -772,7 +772,7 @@ pub async fn v1_signups_resubmit(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit resubmit"))?;
+        .map_err(ApiError::internal_from("commit resubmit"))?;
 
     Ok((
         StatusCode::ACCEPTED,
@@ -849,7 +849,7 @@ async fn login_checked(
     .bind(&normalized_login)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("login lookup"))?;
+    .map_err(ApiError::internal_from("login lookup"))?;
 
     let Some((
         user_id,
@@ -966,7 +966,7 @@ async fn login_checked(
         .bind(&expires_str)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("insert password_change_token"))?;
+        .map_err(ApiError::internal_from("insert password_change_token"))?;
 
         return Err(ApiError::forbidden(
             "password_change_required",
@@ -986,7 +986,7 @@ async fn login_checked(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin login tx"))?;
+        .map_err(ApiError::internal_from("begin login tx"))?;
 
     let session = issue_app_session_tx(&mut tx, &user_id, now_unix).await?;
 
@@ -995,7 +995,7 @@ async fn login_checked(
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("update last_login_at"))?;
+        .map_err(ApiError::internal_from("update last_login_at"))?;
     touch_activity_tx(&mut tx, &user_id, now_unix).await?;
 
     record_audit_tx(
@@ -1013,7 +1013,7 @@ async fn login_checked(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit login"))?;
+        .map_err(ApiError::internal_from("commit login"))?;
 
     Ok(Json(AuthLoginResponse { session }))
 }
@@ -1057,7 +1057,7 @@ pub async fn v1_auth_password(
     .bind(&token_hash)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("change token lookup"))?;
+    .map_err(ApiError::internal_from("change token lookup"))?;
 
     enum AuthSource {
         ChangeToken { token_id: String, user_id: String },
@@ -1082,7 +1082,9 @@ pub async fn v1_auth_password(
         .bind(&token_hash)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("session lookup for password change"))?;
+        .map_err(ApiError::internal_from(
+            "session lookup for password change",
+        ))?;
 
         let Some((user_id, exp_str, sess_rev)) = sess_row else {
             return Err(ApiError::unauthorized("session_revoked", "Invalid token"));
@@ -1119,7 +1121,7 @@ pub async fn v1_auth_password(
     .bind(&user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("user lookup for password change"))?;
+    .map_err(ApiError::internal_from("user lookup for password change"))?;
 
     let Some((login_id, pw_hash_opt, status_str, temp_exp_opt, locked_until)) = user_row else {
         return Err(ApiError::unauthorized("session_revoked", "User not found"));
@@ -1167,7 +1169,7 @@ pub async fn v1_auth_password(
     }
     validate_password(&req.new_password, &login_id)?;
     let new_hash =
-        hash_password(&req.new_password).map_err(|_| ApiError::internal("hash new password"))?;
+        hash_password(&req.new_password).map_err(ApiError::internal_from("hash new password"))?;
 
     let now_iso = format_unix_utc(now_unix);
     let now_str = now_unix.to_string();
@@ -1182,7 +1184,7 @@ pub async fn v1_auth_password(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin password change tx"))?;
+        .map_err(ApiError::internal_from("begin password change tx"))?;
 
     if let AuthSource::ChangeToken { ref token_id, .. } = source {
         let marked = sqlx::query(
@@ -1192,7 +1194,7 @@ pub async fn v1_auth_password(
         .bind(token_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("consume change token"))?;
+        .map_err(ApiError::internal_from("consume change token"))?;
         if marked.rows_affected() == 0 {
             return Err(ApiError::unauthorized(
                 "invalid_change_token",
@@ -1214,7 +1216,7 @@ pub async fn v1_auth_password(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update password"))?;
+    .map_err(ApiError::internal_from("update password"))?;
     touch_activity_tx(&mut tx, &user_id, now_unix).await?;
 
     // Revoke all previous app sessions on password change.
@@ -1225,7 +1227,7 @@ pub async fn v1_auth_password(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke old sessions"))?;
+    .map_err(ApiError::internal_from("revoke old sessions"))?;
 
     let session = if sign_in_again {
         None
@@ -1248,7 +1250,7 @@ pub async fn v1_auth_password(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit password change"))?;
+        .map_err(ApiError::internal_from("commit password change"))?;
 
     Ok(match session {
         Some(session) => Json(AuthLoginResponse { session }).into_response(),
@@ -1286,7 +1288,7 @@ pub async fn v1_session_status(
     .bind(&token_hash)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("session status lookup"))?;
+    .map_err(ApiError::internal_from("session status lookup"))?;
 
     let Some((expires_at, session_revoked_at, revoke_reason, status_str, user_id)) = row else {
         return Err(ApiError::unauthorized(
@@ -1345,7 +1347,7 @@ pub async fn v1_me(
             .bind(&auth.user_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("me lookup"))?;
+            .map_err(ApiError::internal_from("me lookup"))?;
     // The account holder reads their own details in full, without an audit entry (ADR-0026).
     let own = contact::open(&state, &contact::user_aad(&auth.user_id), sealed.as_deref())?
         .unwrap_or_default();
@@ -1417,7 +1419,7 @@ pub async fn v1_auth_refresh(
     .bind(&token_hash)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("refresh lookup"))?;
+    .map_err(ApiError::internal_from("refresh lookup"))?;
 
     let Some((
         session_id,
@@ -1477,7 +1479,7 @@ pub async fn v1_auth_refresh(
             .db
             .begin()
             .await
-            .map_err(|_| ApiError::internal("begin family revoke tx"))?;
+            .map_err(ApiError::internal_from("begin family revoke tx"))?;
         sqlx::query(
             "UPDATE app_sessions SET revoked_at = ?, revoke_reason = 'refresh_reuse_detected', grace_response_enc = NULL WHERE family_id = ? AND revoked_at IS NULL",
         )
@@ -1485,7 +1487,7 @@ pub async fn v1_auth_refresh(
         .bind(&family_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("revoke family"))?;
+        .map_err(ApiError::internal_from("revoke family"))?;
 
         record_audit_tx(
             &mut tx,
@@ -1501,7 +1503,7 @@ pub async fn v1_auth_refresh(
         .await?;
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit family revoke"))?;
+            .map_err(ApiError::internal_from("commit family revoke"))?;
 
         return Err(ApiError::unauthorized(
             "session_revoked",
@@ -1542,7 +1544,7 @@ pub async fn v1_auth_refresh(
     .bind(&current_refresh_hash)
     .execute(&state.db)
     .await
-    .map_err(|_| ApiError::internal("rotate session"))?;
+    .map_err(ApiError::internal_from("rotate session"))?;
 
     if rotated.rows_affected() == 1 {
         let _ = sqlx::query("UPDATE users SET last_active_at = ? WHERE id = ?")
@@ -1568,7 +1570,7 @@ pub async fn v1_auth_refresh(
     .bind(&current_refresh_hash)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("refresh race lookup"))?;
+    .map_err(ApiError::internal_from("refresh race lookup"))?;
     if let Some((Some(until), Some(enc_json))) = stored {
         if until.parse::<i64>().is_ok_and(|until| now_unix <= until) {
             if let Ok(payload) = decrypt_grace_session(&state, &aad, &enc_json) {
@@ -1597,29 +1599,30 @@ fn encrypt_grace_session(
     let wrapped_key = state
         .master_keys
         .wrap_content_key(&ephem_key, aad)
-        .map_err(|_| ApiError::internal("wrap grace key"))?;
-    let pt = serde_json::to_vec(session).map_err(|_| ApiError::internal("encode grace session"))?;
+        .map_err(ApiError::internal_from("wrap grace key"))?;
+    let pt =
+        serde_json::to_vec(session).map_err(ApiError::internal_from("encode grace session"))?;
     let ct = encrypt_content(&ephem_key, aad, &pt)
-        .map_err(|_| ApiError::internal("encrypt grace session"))?;
+        .map_err(ApiError::internal_from("encrypt grace session"))?;
     let blob = EncryptedGraceBlob {
         wrapped_key,
         ciphertext_b64: B64.encode(ct),
     };
-    serde_json::to_string(&blob).map_err(|_| ApiError::internal("serialize grace blob"))
+    serde_json::to_string(&blob).map_err(ApiError::internal_from("serialize grace blob"))
 }
 
 fn decrypt_grace_session(state: &AppState, aad: &[u8], raw: &str) -> Result<SessionDto, ApiError> {
     let blob: EncryptedGraceBlob =
-        serde_json::from_str(raw).map_err(|_| ApiError::internal("parse grace blob"))?;
+        serde_json::from_str(raw).map_err(ApiError::internal_from("parse grace blob"))?;
     let key = state
         .master_keys
         .unwrap_content_key(&blob.wrapped_key, aad)
-        .map_err(|_| ApiError::internal("unwrap grace key"))?;
+        .map_err(ApiError::internal_from("unwrap grace key"))?;
     let ct = B64
         .decode(&blob.ciphertext_b64)
-        .map_err(|_| ApiError::internal("decode grace ct"))?;
-    let pt = decrypt_content(&key, aad, &ct).map_err(|_| ApiError::internal("decrypt grace"))?;
-    serde_json::from_slice(&pt).map_err(|_| ApiError::internal("decode grace json"))
+        .map_err(ApiError::internal_from("decode grace ct"))?;
+    let pt = decrypt_content(&key, aad, &ct).map_err(ApiError::internal_from("decrypt grace"))?;
+    serde_json::from_slice(&pt).map_err(ApiError::internal_from("decode grace json"))
 }
 
 /// Logs out the current session (revokes session and clears grace cache).
@@ -1643,7 +1646,7 @@ pub async fn v1_auth_logout(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin logout tx"))?;
+        .map_err(ApiError::internal_from("begin logout tx"))?;
 
     sqlx::query(
         "UPDATE app_sessions SET revoked_at = ?, revoke_reason = 'logout', grace_response_enc = NULL WHERE id = ? AND revoked_at IS NULL",
@@ -1652,7 +1655,7 @@ pub async fn v1_auth_logout(
     .bind(&auth.session_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke session on logout"))?;
+    .map_err(ApiError::internal_from("revoke session on logout"))?;
 
     record_audit_tx(
         &mut tx,
@@ -1669,6 +1672,6 @@ pub async fn v1_auth_logout(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit logout"))?;
+        .map_err(ApiError::internal_from("commit logout"))?;
     Ok(StatusCode::NO_CONTENT)
 }

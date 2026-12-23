@@ -256,7 +256,7 @@ pub async fn v1_skills_list(
     .bind(&auth.user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list skills"))?;
+    .map_err(ApiError::internal_from("list skills"))?;
 
     // The catalog is small, so every sort is applied in memory over the filtered rows. Each row
     // gets a sort key; `recent` runs newest first, the others ascending.
@@ -317,7 +317,7 @@ pub async fn v1_skills_list(
         .bind(&auth.user_id)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("latest skill version"))?;
+        .map_err(ApiError::internal_from("latest skill version"))?;
 
         let (latest_version_id, latest_version_number, description, updated_at) = match latest {
             Some((ver_id, manifest_json, number, approved_at)) => {
@@ -420,7 +420,7 @@ async fn check_base_version(
     .bind(caller_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check base version"))?;
+    .map_err(ApiError::internal_from("check base version"))?;
     if found {
         Ok(())
     } else {
@@ -455,7 +455,7 @@ async fn latest_request(
     .bind(caller_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("latest share request"))?
+    .map_err(ApiError::internal_from("latest share request"))?
     .map(|(version_id, status, rejection_reason, requested_at)| {
         Ok(SkillRequestDto {
             status: version_status(&status)?,
@@ -508,7 +508,7 @@ pub async fn v1_skill_detail(
     .bind(&skill_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill detail lookup"))?;
+    .map_err(ApiError::internal_from("skill detail lookup"))?;
 
     let Some((id, name, owner_id, visibility, created_at, policy, owner_login, owner_name)) =
         skill_row
@@ -538,7 +538,7 @@ pub async fn v1_skill_detail(
     .bind(&auth.user_id)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check visible approved version"))?;
+    .map_err(ApiError::internal_from("check visible approved version"))?;
 
     // A skill exists for others once a version is approved and visible in their group scope.
     if !can_manage
@@ -559,7 +559,7 @@ pub async fn v1_skill_detail(
     .bind(&auth.user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill versions lookup"))?;
+    .map_err(ApiError::internal_from("skill versions lookup"))?;
 
     let mut versions = Vec::with_capacity(version_rows.len());
     for row in version_rows {
@@ -603,7 +603,7 @@ pub async fn v1_skill_detail(
         .bind(&id)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("deletion request lookup"))?
+        .map_err(ApiError::internal_from("deletion request lookup"))?
         .map(|(rid, status, reason, decision_reason, requested_at)| {
             Ok::<_, ApiError>(SkillDeletionRequestDto {
                 id: rid,
@@ -669,7 +669,7 @@ async fn validate_caller_target_groups_tx(
         .bind(gid)
         .fetch_optional(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("check target group exists"))?;
+        .map_err(ApiError::internal_from("check target group exists"))?;
         if exists.is_none() {
             return Err(ApiError::bad_request(
                 "invalid_group",
@@ -682,7 +682,7 @@ async fn validate_caller_target_groups_tx(
                 .bind(user_id)
                 .fetch_optional(&mut **tx)
                 .await
-                .map_err(|_| ApiError::internal("check caller group membership"))?;
+                .map_err(ApiError::internal_from("check caller group membership"))?;
         if is_member.is_none() {
             return Err(ApiError::forbidden(
                 "not_group_member",
@@ -724,7 +724,7 @@ pub async fn v1_skill_upload_reserve(
             lookup_idempotency(&state.db, &auth.user_id, route, key, &req_hash).await?
         {
             let parsed: SkillUploadReserveResponse = serde_json::from_str(&body_json)
-                .map_err(|_| ApiError::internal("decode idempotent reserve"))?;
+                .map_err(ApiError::internal_from("decode idempotent reserve"))?;
             return Ok((status, Json(parsed)));
         }
     }
@@ -748,7 +748,7 @@ pub async fn v1_skill_upload_reserve(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin upload reserve tx"))?;
+        .map_err(ApiError::internal_from("begin upload reserve tx"))?;
 
     let (skill_id, target_scope, target_group_ids) = if let Some(ref existing_skill_id) =
         req.skill_id
@@ -759,7 +759,7 @@ pub async fn v1_skill_upload_reserve(
         .bind(existing_skill_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lookup target skill"))?;
+        .map_err(ApiError::internal_from("lookup target skill"))?;
 
         let Some((owner_id, existing_name, policy, current_visibility)) = row else {
             return Err(ApiError::not_found());
@@ -780,7 +780,7 @@ pub async fn v1_skill_upload_reserve(
             .bind(&auth.user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check contributor visibility"))?;
+            .map_err(ApiError::internal_from("check contributor visibility"))?;
             if !visible_approved {
                 return Err(ApiError::not_found());
             }
@@ -835,7 +835,7 @@ pub async fn v1_skill_upload_reserve(
                 .bind(existing_skill_id)
                 .fetch_all(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("load inherited skill group scopes"))?;
+                .map_err(ApiError::internal_from("load inherited skill group scopes"))?;
                 let inherited: Vec<String> = scoped.into_iter().map(|(id,)| id).collect();
                 if inherited.is_empty() {
                     return Err(ApiError::bad_request(
@@ -901,7 +901,7 @@ pub async fn v1_skill_upload_reserve(
         .bind(&req.name)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("check skill name"))?;
+        .map_err(ApiError::internal_from("check skill name"))?;
         if taken_skill.is_some() {
             return Err(ApiError::conflict(
                 "skill_name_taken",
@@ -920,7 +920,7 @@ pub async fn v1_skill_upload_reserve(
         .bind(now_unix)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("check upload reservation name"))?;
+        .map_err(ApiError::internal_from("check upload reservation name"))?;
         if taken_upload.is_some() {
             return Err(ApiError::conflict(
                 "skill_name_taken",
@@ -935,7 +935,7 @@ pub async fn v1_skill_upload_reserve(
         .as_ref()
         .map(serde_json::to_string)
         .transpose()
-        .map_err(|_| ApiError::internal("serialize target group ids"))?;
+        .map_err(ApiError::internal_from("serialize target group ids"))?;
 
     let upload_id = generate_prefixed_id("upl");
     let version_id = generate_prefixed_id("ver");
@@ -965,7 +965,7 @@ pub async fn v1_skill_upload_reserve(
     .bind(&target_group_ids_json)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert skill_uploads"))?;
+    .map_err(ApiError::internal_from("insert skill_uploads"))?;
 
     let resp = SkillUploadReserveResponse {
         upload_id,
@@ -990,12 +990,12 @@ pub async fn v1_skill_upload_reserve(
         .bind(&exp)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("save reserve idempotency"))?;
+        .map_err(ApiError::internal_from("save reserve idempotency"))?;
     }
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit upload reserve"))?;
+        .map_err(ApiError::internal_from("commit upload reserve"))?;
 
     Ok((StatusCode::CREATED, Json(resp)))
 }
@@ -1041,7 +1041,7 @@ pub async fn v1_skill_upload_content(
     .bind(&upload_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("lookup upload for content"))?;
+    .map_err(ApiError::internal_from("lookup upload for content"))?;
 
     let Some((owner_id, status, expires_str, old_temp_blob)) = row else {
         return Err(ApiError::not_found());
@@ -1066,19 +1066,19 @@ pub async fn v1_skill_upload_content(
     let temp_key = generate_content_key();
     let aad = temp_upload_aad(&upload_id);
     let ciphertext = encrypt_content(&temp_key, &aad, &body)
-        .map_err(|_| ApiError::internal("encrypt temporary upload"))?;
+        .map_err(ApiError::internal_from("encrypt temporary upload"))?;
     let wrapped_temp_key = state
         .master_keys
         .wrap_content_key(&temp_key, &aad)
-        .map_err(|_| ApiError::internal("wrap temporary upload key"))?;
+        .map_err(ApiError::internal_from("wrap temporary upload key"))?;
     let wrapped_json = serde_json::to_string(&wrapped_temp_key)
-        .map_err(|_| ApiError::internal("serialize temp wrapped key"))?;
+        .map_err(ApiError::internal_from("serialize temp wrapped key"))?;
 
     let temp_blob_sha = state
         .blobs
         .put_ciphertext(&ciphertext)
         .await
-        .map_err(|_| ApiError::internal("store temporary ciphertext"))?;
+        .map_err(ApiError::internal_from("store temporary ciphertext"))?;
 
     let updated = sqlx::query(
         r#"UPDATE skill_uploads
@@ -1091,7 +1091,7 @@ pub async fn v1_skill_upload_content(
     .bind(&auth.user_id)
     .execute(&state.db)
     .await
-    .map_err(|_| ApiError::internal("update upload content metadata"))?;
+    .map_err(ApiError::internal_from("update upload content metadata"))?;
 
     if updated.rows_affected() == 0 {
         let _ = state.blobs.delete_ciphertext(&temp_blob_sha).await;
@@ -1143,7 +1143,7 @@ pub async fn v1_skill_upload_finalize(
             lookup_idempotency(&state.db, &auth.user_id, &route, key, &req_hash).await?
         {
             let parsed: SkillVersionDto = serde_json::from_str(&body_json)
-                .map_err(|_| ApiError::internal("decode idempotent finalize"))?;
+                .map_err(ApiError::internal_from("decode idempotent finalize"))?;
             return Ok((status, Json(parsed)));
         }
     }
@@ -1178,7 +1178,7 @@ pub async fn v1_skill_upload_finalize(
     .bind(&upload_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("lookup upload for finalize"))?;
+    .map_err(ApiError::internal_from("lookup upload for finalize"))?;
 
     let Some((
         owner_id,
@@ -1243,16 +1243,16 @@ pub async fn v1_skill_upload_finalize(
         .blobs
         .get_ciphertext(&temp_blob_sha)
         .await
-        .map_err(|_| ApiError::internal("read temporary ciphertext"))?;
+        .map_err(ApiError::internal_from("read temporary ciphertext"))?;
     let temp_wrapped: WrappedKey = serde_json::from_str(&temp_key_json)
-        .map_err(|_| ApiError::internal("parse temp wrapped key"))?;
+        .map_err(ApiError::internal_from("parse temp wrapped key"))?;
     let temp_aad = temp_upload_aad(&upload_id);
     let temp_key = state
         .master_keys
         .unwrap_content_key(&temp_wrapped, &temp_aad)
-        .map_err(|_| ApiError::internal("unwrap temp upload key"))?;
+        .map_err(ApiError::internal_from("unwrap temp upload key"))?;
     let plaintext = decrypt_content(&temp_key, &temp_aad, &temp_ct)
-        .map_err(|_| ApiError::internal("decrypt temp upload"))?;
+        .map_err(ApiError::internal_from("decrypt temp upload"))?;
 
     if plaintext.len() as u64 != req.compressed_bytes {
         return Err(ApiError::bad_request(
@@ -1294,7 +1294,7 @@ pub async fn v1_skill_upload_finalize(
         (plaintext, scanned)
     })
     .await
-    .map_err(|_| ApiError::internal("run secret scan"))?;
+    .map_err(ApiError::internal_from("run secret scan"))?;
     let scan = match scanned {
         Ok(scan) => scan,
         Err(ScanFailure::Timeout) => {
@@ -1308,8 +1308,8 @@ pub async fn v1_skill_upload_finalize(
                 "The secret scan did not finish in time; finalize the same upload again later",
             ));
         }
-        Err(ScanFailure::Archive) => {
-            return Err(ApiError::internal("read archive for secret scan"))
+        Err(ScanFailure::Archive(err)) => {
+            return Err(ApiError::internal_from("read archive for secret scan")(err))
         }
     };
     let (rejection, scan_warnings) = if scan.reject.total > 0 {
@@ -1328,19 +1328,19 @@ pub async fn v1_skill_upload_finalize(
         let final_key = generate_content_key();
         let final_aad = skill_aad(&skill_id, &version_id);
         let final_ct = encrypt_content(&final_key, &final_aad, &plaintext)
-            .map_err(|_| ApiError::internal("encrypt finalized skill archive"))?;
+            .map_err(ApiError::internal_from("encrypt finalized skill archive"))?;
         let final_wrapped = state
             .master_keys
             .wrap_content_key(&final_key, &final_aad)
-            .map_err(|_| ApiError::internal("wrap finalized content key"))?;
+            .map_err(ApiError::internal_from("wrap finalized content key"))?;
         let final_wrapped_json = serde_json::to_string(&final_wrapped)
-            .map_err(|_| ApiError::internal("serialize finalized wrapped key"))?;
+            .map_err(ApiError::internal_from("serialize finalized wrapped key"))?;
         Some((final_ct, final_wrapped_json))
     } else {
         None
     };
     let manifest_json = serde_json::to_string(&verified.manifest)
-        .map_err(|_| ApiError::internal("serialize manifest"))?;
+        .map_err(ApiError::internal_from("serialize manifest"))?;
     let manifest_val = serde_json::to_value(&verified.manifest).unwrap_or(Value::Null);
 
     // Explicitly release zeroizing plaintext buffer and validation permit before DB transaction.
@@ -1353,7 +1353,7 @@ pub async fn v1_skill_upload_finalize(
                 .blobs
                 .put_ciphertext(&final_ct)
                 .await
-                .map_err(|_| ApiError::internal("store finalized skill ciphertext"))?,
+                .map_err(ApiError::internal_from("store finalized skill ciphertext"))?,
             final_wrapped_json,
         ),
         None => (String::new(), "{}".to_owned()),
@@ -1435,7 +1435,7 @@ async fn record_scan_timeout(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin scan timeout audit tx"))?;
+        .map_err(ApiError::internal_from("begin scan timeout audit tx"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -1450,7 +1450,7 @@ async fn record_scan_timeout(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit scan timeout audit"))
+        .map_err(ApiError::internal_from("commit scan timeout audit"))
 }
 
 struct ShareRequest<'a> {
@@ -1482,7 +1482,7 @@ async fn commit_share_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin finalize tx"))?;
+        .map_err(ApiError::internal_from("begin finalize tx"))?;
 
     // Claiming the upload first takes the write lock, so the checks below hold until commit.
     let finalized_upload = sqlx::query(
@@ -1493,7 +1493,7 @@ async fn commit_share_request(
     .bind(request.upload_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("mark upload finalized"))?;
+    .map_err(ApiError::internal_from("mark upload finalized"))?;
     if finalized_upload.rows_affected() == 0 {
         return Err(ApiError::conflict(
             "upload_already_closed",
@@ -1508,7 +1508,7 @@ async fn commit_share_request(
     .bind(skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check skill in finalize"))?;
+    .map_err(ApiError::internal_from("check skill in finalize"))?;
 
     match existing_skill {
         Some((existing_owner, policy)) => {
@@ -1533,7 +1533,7 @@ async fn commit_share_request(
                 .bind(skill_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("bump skill version"))?;
+                .map_err(ApiError::internal_from("bump skill version"))?;
             // Supersede any remaining pending per-group reviews on older (partially-approved)
             // versions so queues never accumulate stale reviews alongside the new version.
             sqlx::query(
@@ -1548,7 +1548,7 @@ async fn commit_share_request(
             .bind(skill_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("withdraw superseded group reviews"))?;
+            .map_err(ApiError::internal_from("withdraw superseded group reviews"))?;
         }
         None => {
             let insert_skill = sqlx::query(
@@ -1571,7 +1571,7 @@ async fn commit_share_request(
                         "A skill with this bundle name already exists",
                     ));
                 }
-                return Err(ApiError::internal("insert skill"));
+                return Err(ApiError::internal_from("insert skill")(err));
             }
         }
     }
@@ -1586,7 +1586,7 @@ async fn commit_share_request(
         (None, None) => None,
     }
     .transpose()
-    .map_err(|_| ApiError::internal("serialize scan findings"))?;
+    .map_err(ApiError::internal_from("serialize scan findings"))?;
     sqlx::query(
         r#"INSERT INTO skill_versions
            (id, skill_id, bundle_digest, archive_sha256, blob_sha256, compressed_bytes,
@@ -1620,7 +1620,7 @@ async fn commit_share_request(
     .bind(request.target_scope.as_db_str())
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert skill_version"))?;
+    .map_err(ApiError::internal_from("insert skill_version"))?;
 
     if auto_rejection.is_none() && request.target_scope == ApiSkillScope::Groups {
         let mut active_count = 0usize;
@@ -1630,7 +1630,9 @@ async fn commit_share_request(
                     .bind(gid)
                     .fetch_optional(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("check target group active on finalize"))?;
+                    .map_err(ApiError::internal_from(
+                        "check target group active on finalize",
+                    ))?;
             if active.is_some() {
                 sqlx::query(
                     r#"INSERT OR IGNORE INTO skill_version_group_reviews
@@ -1642,7 +1644,7 @@ async fn commit_share_request(
                 .bind(&version.created_at)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("insert skill version group review"))?;
+                .map_err(ApiError::internal_from("insert skill version group review"))?;
                 active_count += 1;
             }
         }
@@ -1713,12 +1715,12 @@ async fn commit_share_request(
         .bind(&exp)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("save finalize idempotency"))?;
+        .map_err(ApiError::internal_from("save finalize idempotency"))?;
     }
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit finalize"))
+        .map_err(ApiError::internal_from("commit finalize"))
 }
 
 /// Records the system's rejection in the transaction that stores the version: history, audit log
@@ -1813,14 +1815,14 @@ pub async fn v1_skill_version_withdraw(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin withdraw tx"))?;
+        .map_err(ApiError::internal_from("begin withdraw tx"))?;
     // Writing first takes the write lock, so an administrator cannot decide in between.
     sqlx::query("UPDATE skill_versions SET version = version WHERE id = ? AND skill_id = ?")
         .bind(&version_id)
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock withdrawn version"))?;
+        .map_err(ApiError::internal_from("lock withdrawn version"))?;
     let current = sqlx::query_as::<_, (String, String)>(
         r#"SELECT v.status, COALESCE(v.published_by, s.owner_id) FROM skill_versions v
            JOIN skills s ON s.id = v.skill_id
@@ -1830,7 +1832,7 @@ pub async fn v1_skill_version_withdraw(
     .bind(&skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup withdrawn version"))?;
+    .map_err(ApiError::internal_from("lookup withdrawn version"))?;
     let Some((status, publisher_id)) = current else {
         return Err(ApiError::not_found());
     };
@@ -1859,7 +1861,7 @@ pub async fn v1_skill_version_withdraw(
     .bind(&version_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw version"))?;
+    .map_err(ApiError::internal_from("withdraw version"))?;
     sqlx::query(
         r#"UPDATE skill_version_group_reviews
            SET status = 'WITHDRAWN', decided_by = ?, decided_at = ?, version = version + 1
@@ -1870,12 +1872,12 @@ pub async fn v1_skill_version_withdraw(
     .bind(&version_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw version group reviews"))?;
+    .map_err(ApiError::internal_from("withdraw version group reviews"))?;
     sqlx::query("UPDATE skills SET version = version + 1 WHERE id = ?")
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("bump skill version"))?;
+        .map_err(ApiError::internal_from("bump skill version"))?;
     record_review_tx(
         &mut tx,
         now_unix,
@@ -1905,10 +1907,10 @@ pub async fn v1_skill_version_withdraw(
         .bind(&version_id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("read withdrawn version"))?;
+        .map_err(ApiError::internal_from("read withdrawn version"))?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit withdraw"))?;
+        .map_err(ApiError::internal_from("commit withdraw"))?;
     let group_reviews = if withdrawn_row.target_scope == "groups" {
         load_version_group_reviews(&state.db, &version_id, None).await?
     } else {
@@ -1959,7 +1961,7 @@ pub async fn v1_skill_version_content(
     .bind(&version_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill version content lookup"))?;
+    .map_err(ApiError::internal_from("skill version content lookup"))?;
 
     let Some((blob_sha256, status, owner_id, wrapped_key_json, archive_sha256, published_by)) = row
     else {
@@ -1991,23 +1993,23 @@ pub async fn v1_skill_version_content(
         .blobs
         .get_ciphertext(&blob_sha256)
         .await
-        .map_err(|_| ApiError::internal("read skill ciphertext"))?;
+        .map_err(ApiError::internal_from("read skill ciphertext"))?;
     let wrapped: WrappedKey = serde_json::from_str(&wrapped_key_json)
-        .map_err(|_| ApiError::internal("parse skill wrapped key"))?;
+        .map_err(ApiError::internal_from("parse skill wrapped key"))?;
     let aad = skill_aad(&skill_id, &version_id);
     let content_key = state
         .master_keys
         .unwrap_content_key(&wrapped, &aad)
-        .map_err(|_| ApiError::internal("unwrap skill content key"))?;
+        .map_err(ApiError::internal_from("unwrap skill content key"))?;
     let archive = decrypt_content(&content_key, &aad, &ciphertext)
-        .map_err(|_| ApiError::internal("decrypt skill archive"))?;
+        .map_err(ApiError::internal_from("decrypt skill archive"))?;
 
     // Commit the audit record first: if it cannot be written, no plaintext is returned.
     let mut tx = state
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin download audit tx"))?;
+        .map_err(ApiError::internal_from("begin download audit tx"))?;
     record_audit_tx(
         &mut tx,
         state.clock.now_unix(),
@@ -2035,7 +2037,7 @@ pub async fn v1_skill_version_content(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit download audit"))?;
+        .map_err(ApiError::internal_from("commit download audit"))?;
 
     let mut headers = HeaderMap::new();
     headers.insert(

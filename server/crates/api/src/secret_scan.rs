@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use regex::{Regex, RegexBuilder};
 use sqlx::SqlitePool;
 use synapse_lab_skill_package::tar_ustar::parse_gzip_ustar;
-use synapse_lab_skill_package::{classify_bytes, FileClassification};
+use synapse_lab_skill_package::{classify_bytes, FileClassification, SkillPackageError};
 
 use crate::dto::{
     ApiSecretScanAllowKind, ApiSecretScanMatchType, SecretScanAllowEntryDto,
@@ -218,7 +218,7 @@ pub(crate) enum ScanFailure {
     /// The time budget ran out.
     Timeout,
     /// The archive could not be read again (it was verified before, so this is a fault).
-    Archive,
+    Archive(SkillPackageError),
 }
 
 /// Reads the rules that are on (`reject` or `warn`) with the current rule set version.
@@ -229,7 +229,7 @@ pub(crate) async fn load_rules(db: &SqlitePool) -> Result<RuleSet, ApiError> {
     )
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load secret scan rules"))?;
+    .map_err(ApiError::internal_from("load secret scan rules"))?;
     let version = load_rules_version(db).await?;
 
     let mut rules = Vec::with_capacity(rows.len());
@@ -239,11 +239,11 @@ pub(crate) async fn load_rules(db: &SqlitePool) -> Result<RuleSet, ApiError> {
         let match_type = ApiSecretScanMatchType::from_db(&match_type)
             .ok_or_else(|| ApiError::internal("read secret scan rule match type"))?;
         let regex = compile_pattern(&pattern, match_type, case_insensitive != 0)
-            .map_err(|_| ApiError::internal("compile secret scan rule"))?;
+            .map_err(ApiError::internal_from("compile secret scan rule"))?;
         let entries: Vec<SecretScanAllowEntryDto> = serde_json::from_str(&allow_json)
-            .map_err(|_| ApiError::internal("read secret scan allow-list"))?;
+            .map_err(ApiError::internal_from("read secret scan allow-list"))?;
         let allow = AllowList::compile(&entries)
-            .map_err(|_| ApiError::internal("compile secret scan allow-list"))?;
+            .map_err(ApiError::internal_from("compile secret scan allow-list"))?;
         rules.push(Rule {
             id,
             name,
@@ -264,7 +264,7 @@ where
         sqlx::query_as("SELECT version FROM policies WHERE key = 'secret_scan_rules'")
             .fetch_optional(db)
             .await
-            .map_err(|_| ApiError::internal("load secret scan rule version"))?;
+            .map_err(ApiError::internal_from("load secret scan rule version"))?;
     Ok(version.and_then(|(v,)| u32::try_from(v).ok()).unwrap_or(1))
 }
 
@@ -276,7 +276,7 @@ pub(crate) fn scan_archive(
     budget: Duration,
 ) -> Result<Scan, ScanFailure> {
     let started = Instant::now();
-    let entries = parse_gzip_ustar(archive).map_err(|_| ScanFailure::Archive)?;
+    let entries = parse_gzip_ustar(archive).map_err(ScanFailure::Archive)?;
     let mut scan = Scan {
         reject: Findings::default(),
         warn: Findings::default(),

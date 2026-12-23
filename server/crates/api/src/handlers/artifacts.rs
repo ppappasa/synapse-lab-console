@@ -89,7 +89,7 @@ async fn load_live(db: &SqlitePool, id: &str, now_unix: i64) -> Result<LiveRow, 
         .bind(now_unix)
         .fetch_optional(db)
         .await
-        .map_err(|_| ApiError::internal("artifact lookup"))?
+        .map_err(ApiError::internal_from("artifact lookup"))?
         .ok_or_else(ApiError::not_found)
 }
 
@@ -112,7 +112,7 @@ async fn authorize_mutation(
     .bind(&auth.user_id)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("artifact admin lookup"))?;
+    .map_err(ApiError::internal_from("artifact admin lookup"))?;
     if admin.is_some() {
         Ok(true)
     } else {
@@ -138,18 +138,18 @@ async fn encrypt_and_store(
     let key = generate_content_key();
     let aad = artifact_aad(artifact_id, revision);
     let ciphertext = encrypt_content(&key, &aad, content.as_bytes())
-        .map_err(|_| ApiError::internal("encrypt artifact"))?;
+        .map_err(ApiError::internal_from("encrypt artifact"))?;
     let wrapped = state
         .master_keys
         .wrap_content_key(&key, &aad)
-        .map_err(|_| ApiError::internal("wrap artifact key"))?;
+        .map_err(ApiError::internal_from("wrap artifact key"))?;
     let wrapped_key_json = serde_json::to_string(&wrapped)
-        .map_err(|_| ApiError::internal("serialize artifact key"))?;
+        .map_err(ApiError::internal_from("serialize artifact key"))?;
     let blob_sha256 = state
         .blobs
         .put_ciphertext(&ciphertext)
         .await
-        .map_err(|_| ApiError::internal("store artifact ciphertext"))?;
+        .map_err(ApiError::internal_from("store artifact ciphertext"))?;
     Ok(Encrypted {
         blob_sha256,
         wrapped_key_json,
@@ -224,7 +224,7 @@ pub async fn v1_artifacts_list(
     .bind(&after_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list artifacts"))?;
+    .map_err(ApiError::internal_from("list artifacts"))?;
 
     let has_more = rows.len() > PAGE_SIZE;
     rows.truncate(PAGE_SIZE);
@@ -320,7 +320,7 @@ async fn replay_created(
         return Ok(None);
     };
     let dto: ArtifactMetadataDto = serde_json::from_str(&body_json)
-        .map_err(|_| ApiError::internal("decode idempotent artifact"))?;
+        .map_err(ApiError::internal_from("decode idempotent artifact"))?;
     Ok(Some((status, Json(dto))))
 }
 
@@ -341,7 +341,7 @@ async fn insert_artifact(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin artifact create tx"))?;
+        .map_err(ApiError::internal_from("begin artifact create tx"))?;
 
     if let Some((route, key, req_hash)) = idempotency {
         let claim = claim_idempotency_tx(
@@ -375,7 +375,7 @@ async fn insert_artifact(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert artifact"))?;
+    .map_err(ApiError::internal_from("insert artifact"))?;
 
     record_audit_tx(
         &mut tx,
@@ -418,7 +418,7 @@ async fn insert_artifact(
     }
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit artifact create"))?;
+        .map_err(ApiError::internal_from("commit artifact create"))?;
     Ok(Some(dto))
 }
 
@@ -508,7 +508,7 @@ async fn commit_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin artifact update tx"))?;
+        .map_err(ApiError::internal_from("begin artifact update tx"))?;
 
     // The revision and owner guards make a concurrent update or transfer fail instead of racing.
     let updated = sqlx::query(
@@ -529,7 +529,7 @@ async fn commit_update(
     .bind(&current.owner_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update artifact"))?;
+    .map_err(ApiError::internal_from("update artifact"))?;
     if updated.rows_affected() == 0 {
         drop(tx);
         let latest = load_live(&state.db, id, now_unix).await?;
@@ -563,10 +563,10 @@ async fn commit_update(
             .bind(id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("reload updated artifact"))?;
+            .map_err(ApiError::internal_from("reload updated artifact"))?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit artifact update"))?;
+        .map_err(ApiError::internal_from("commit artifact update"))?;
 
     Ok(ArtifactMetadataDto {
         id: id.to_owned(),
@@ -605,7 +605,7 @@ pub async fn v1_artifact_delete(
     .bind(&id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("artifact delete lookup"))?;
+    .map_err(ApiError::internal_from("artifact delete lookup"))?;
     let Some((owner_id, blob_sha256)) = row else {
         return Err(ApiError::not_found());
     };
@@ -615,7 +615,7 @@ pub async fn v1_artifact_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin artifact delete tx"))?;
+        .map_err(ApiError::internal_from("begin artifact delete tx"))?;
     let deleted = sqlx::query(
         "UPDATE artifacts SET deleted_at = ? WHERE id = ? AND owner_id = ? AND deleted_at IS NULL",
     )
@@ -624,7 +624,7 @@ pub async fn v1_artifact_delete(
     .bind(&owner_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("delete artifact"))?;
+    .map_err(ApiError::internal_from("delete artifact"))?;
     if deleted.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -642,7 +642,7 @@ pub async fn v1_artifact_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit artifact delete"))?;
+        .map_err(ApiError::internal_from("commit artifact delete"))?;
 
     discard_blob(&state, &blob_sha256).await;
     Ok(StatusCode::NO_CONTENT)
@@ -692,24 +692,24 @@ pub async fn v1_artifact_content(
             Ok(bytes) => bytes,
             // A concurrent update removed this revision's file: read the new revision instead.
             Err(StorageError::BlobNotFound(_)) => continue,
-            Err(_) => return Err(ApiError::internal("read artifact ciphertext")),
+            Err(err) => return Err(ApiError::internal_from("read artifact ciphertext")(err)),
         };
         let wrapped: WrappedKey = serde_json::from_str(&row.wrapped_key_json)
-            .map_err(|_| ApiError::internal("parse artifact wrapped key"))?;
+            .map_err(ApiError::internal_from("parse artifact wrapped key"))?;
         let aad = artifact_aad(&id, row.revision);
         let content_key = state
             .master_keys
             .unwrap_content_key(&wrapped, &aad)
-            .map_err(|_| ApiError::internal("unwrap artifact content key"))?;
+            .map_err(ApiError::internal_from("unwrap artifact content key"))?;
         let content = decrypt_content(&content_key, &aad, &ciphertext)
-            .map_err(|_| ApiError::internal("decrypt artifact content"))?;
+            .map_err(ApiError::internal_from("decrypt artifact content"))?;
 
         // Commit the audit record first: if it cannot be written, no plaintext is returned.
         let mut tx: Transaction<'_, Sqlite> = state
             .db
             .begin()
             .await
-            .map_err(|_| ApiError::internal("begin artifact download audit tx"))?;
+            .map_err(ApiError::internal_from("begin artifact download audit tx"))?;
         record_audit_tx(
             &mut tx,
             state.clock.now_unix(),
@@ -727,7 +727,7 @@ pub async fn v1_artifact_content(
         .await?;
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit artifact download audit"))?;
+            .map_err(ApiError::internal_from("commit artifact download audit"))?;
 
         let mut headers = HeaderMap::new();
         headers.insert(

@@ -133,7 +133,7 @@ pub(crate) async fn pending_user_deletions(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list user deletion requests"))?;
+    .map_err(ApiError::internal_from("list user deletion requests"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*)
            FROM user_deletion_requests r
@@ -145,7 +145,7 @@ pub(crate) async fn pending_user_deletions(
     .bind(search.to)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count user deletion requests"))?;
+    .map_err(ApiError::internal_from("count user deletion requests"))?;
 
     let mut keyed = Vec::with_capacity(rows.len());
     for row in rows {
@@ -154,7 +154,7 @@ pub(crate) async fn pending_user_deletions(
                 .bind(&row.user_id)
                 .fetch_all(&state.db)
                 .await
-                .map_err(|_| ApiError::internal("list requester roles"))?
+                .map_err(ApiError::internal_from("list requester roles"))?
                 .into_iter()
                 .filter_map(|(r,)| AdminRole::from_db_str(&r).map(ApiAdminRole::from))
                 .collect();
@@ -202,7 +202,7 @@ async fn close_request_tx(
             .bind(user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lock user for deletion decision"))?;
+            .map_err(ApiError::internal_from("lock user for deletion decision"))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -213,7 +213,7 @@ async fn close_request_tx(
     .bind(user_id)
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("lookup user deletion request"))?;
+    .map_err(ApiError::internal_from("lookup user deletion request"))?;
     match row {
         None => return Err(ApiError::not_found()),
         Some((current, _)) if current != "PENDING" => return Err(closed_request()),
@@ -241,7 +241,7 @@ async fn close_request_tx(
     .bind(request_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("decide user deletion request"))?;
+    .map_err(ApiError::internal_from("decide user deletion request"))?;
     Ok(())
 }
 
@@ -373,7 +373,7 @@ async fn approve_one(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin user deletion approve tx"))?;
+        .map_err(ApiError::internal_from("begin user deletion approve tx"))?;
     close_request_tx(
         &mut tx,
         now_unix,
@@ -408,7 +408,7 @@ async fn approve_one(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit user deletion approve"))?;
+        .map_err(ApiError::internal_from("commit user deletion approve"))?;
     remove_disposed_blobs(state, disposed_blobs).await;
     Ok(())
 }
@@ -448,7 +448,7 @@ pub async fn admin_user_deletion_reject(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin user deletion reject tx"))?;
+        .map_err(ApiError::internal_from("begin user deletion reject tx"))?;
     close_request_tx(
         &mut tx,
         now_unix,
@@ -482,6 +482,6 @@ pub async fn admin_user_deletion_reject(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit user deletion reject"))?;
+        .map_err(ApiError::internal_from("commit user deletion reject"))?;
     Ok(StatusCode::NO_CONTENT)
 }

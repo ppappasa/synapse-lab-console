@@ -129,7 +129,7 @@ async fn fetch_terms(
         .bind(id)
         .fetch_optional(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("load terms version"))
+        .map_err(ApiError::internal_from("load terms version"))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -181,7 +181,7 @@ pub async fn admin_terms_list(
     ))
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list terms versions"))?;
+    .map_err(ApiError::internal_from("list terms versions"))?;
     Ok(Json(TermsListResponse {
         items: rows.into_iter().map(TermsRow::into_dto).collect(),
     }))
@@ -217,7 +217,7 @@ pub async fn admin_terms_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin terms tx"))?;
+        .map_err(ApiError::internal_from("begin terms tx"))?;
     sqlx::query(
         r#"INSERT INTO terms_versions
            (id, version, text, seq, revision, created_by, created_at, updated_at)
@@ -235,7 +235,7 @@ pub async fn admin_terms_create(
         if is_name_taken(&e) {
             version_exists()
         } else {
-            ApiError::internal("insert terms version")
+            ApiError::internal_from("insert terms version")(e)
         }
     })?;
     let row = fetch_terms(&mut tx, &id)
@@ -252,7 +252,7 @@ pub async fn admin_terms_create(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit terms"))?;
+        .map_err(ApiError::internal_from("commit terms"))?;
     Ok((StatusCode::CREATED, Json(row.into_dto())))
 }
 
@@ -288,7 +288,7 @@ pub async fn admin_terms_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin terms tx"))?;
+        .map_err(ApiError::internal_from("begin terms tx"))?;
     let Some(before) = fetch_terms(&mut tx, &id).await? else {
         return Err(ApiError::not_found());
     };
@@ -317,7 +317,7 @@ pub async fn admin_terms_update(
         if is_name_taken(&e) {
             version_exists()
         } else {
-            ApiError::internal("update terms version")
+            ApiError::internal_from("update terms version")(e)
         }
     })?;
     if updated.rows_affected() != 1 {
@@ -341,7 +341,7 @@ pub async fn admin_terms_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit terms"))?;
+        .map_err(ApiError::internal_from("commit terms"))?;
     Ok(Json(row.into_dto()))
 }
 
@@ -375,7 +375,7 @@ pub async fn admin_terms_publish(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin terms tx"))?;
+        .map_err(ApiError::internal_from("begin terms tx"))?;
     let Some(target) = fetch_terms(&mut tx, &id).await? else {
         return Err(ApiError::not_found());
     };
@@ -398,7 +398,7 @@ pub async fn admin_terms_publish(
     .bind(&now_iso)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("retire terms in force"))?;
+    .map_err(ApiError::internal_from("retire terms in force"))?;
     let published = sqlx::query(
         r#"UPDATE terms_versions
            SET published_at = ?, updated_at = ?, revision = revision + 1,
@@ -411,7 +411,7 @@ pub async fn admin_terms_publish(
     .bind(req.revision)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("publish terms version"))?;
+    .map_err(ApiError::internal_from("publish terms version"))?;
     if published.rows_affected() != 1 {
         return Err(changed());
     }
@@ -434,7 +434,7 @@ pub async fn admin_terms_publish(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit terms"))?;
+        .map_err(ApiError::internal_from("commit terms"))?;
     Ok(Json(row.into_dto()))
 }
 
@@ -468,7 +468,7 @@ pub async fn admin_terms_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin terms tx"))?;
+        .map_err(ApiError::internal_from("begin terms tx"))?;
     let Some(row) = fetch_terms(&mut tx, &id).await? else {
         return Err(ApiError::not_found());
     };
@@ -490,7 +490,7 @@ pub async fn admin_terms_delete(
     .bind(req.revision)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("delete terms version"))?;
+    .map_err(ApiError::internal_from("delete terms version"))?;
     if deleted.rows_affected() != 1 {
         return Err(changed());
     }
@@ -510,6 +510,6 @@ pub async fn admin_terms_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit terms"))?;
+        .map_err(ApiError::internal_from("commit terms"))?;
     Ok(StatusCode::NO_CONTENT)
 }

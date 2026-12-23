@@ -28,14 +28,14 @@ pub(crate) fn seal_bytes(
     let wrapped_key = state
         .master_keys
         .wrap_content_key(&key, aad)
-        .map_err(|_| ApiError::internal("wrap sealed key"))?;
+        .map_err(ApiError::internal_from("wrap sealed key"))?;
     let ciphertext =
-        encrypt_content(&key, aad, plaintext).map_err(|_| ApiError::internal("encrypt sealed"))?;
+        encrypt_content(&key, aad, plaintext).map_err(ApiError::internal_from("encrypt sealed"))?;
     serde_json::to_string(&SealedBlob {
         wrapped_key,
         ciphertext_b64: B64.encode(ciphertext),
     })
-    .map_err(|_| ApiError::internal("serialize sealed value"))
+    .map_err(ApiError::internal_from("serialize sealed value"))
 }
 
 /// Decrypts a value written by [`seal_bytes`] for the same row.
@@ -45,15 +45,15 @@ pub(crate) fn open_bytes(
     sealed: &str,
 ) -> Result<Zeroizing<Vec<u8>>, ApiError> {
     let blob: SealedBlob =
-        serde_json::from_str(sealed).map_err(|_| ApiError::internal("parse sealed value"))?;
+        serde_json::from_str(sealed).map_err(ApiError::internal_from("parse sealed value"))?;
     let key = state
         .master_keys
         .unwrap_content_key(&blob.wrapped_key, aad)
-        .map_err(|_| ApiError::internal("unwrap sealed key"))?;
+        .map_err(ApiError::internal_from("unwrap sealed key"))?;
     let ciphertext = B64
         .decode(&blob.ciphertext_b64)
-        .map_err(|_| ApiError::internal("decode sealed value"))?;
+        .map_err(ApiError::internal_from("decode sealed value"))?;
     let plaintext = decrypt_content(&key, aad, &ciphertext)
-        .map_err(|_| ApiError::internal("decrypt sealed value"))?;
+        .map_err(ApiError::internal_from("decrypt sealed value"))?;
     Ok(Zeroizing::new(plaintext.to_vec()))
 }

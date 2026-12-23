@@ -42,7 +42,7 @@ An internal error left a short phrase in the server log and nothing about the re
 - Searched names no longer reach the access log of an installation that uses the example.
 
 ### Negative
-- The line says which request failed, not the underlying cause: most internal errors still drop it (issue #144).
+- The line says which request failed, not the underlying cause; [ADR-0060](0060-log-the-cause-of-internal-errors.md) adds the cause to the line logged where the error happened.
 - An installed nginx configuration is not changed by an upgrade; `INSTALL.md` says to do it by hand.
 - nginx's error log has a fixed format and can still hold a query string.
 

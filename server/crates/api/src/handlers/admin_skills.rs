@@ -152,7 +152,7 @@ impl VersionRow {
         group_reviews: Vec<SkillVersionGroupReviewDto>,
     ) -> Result<AdminSkillVersionDto, ApiError> {
         let manifest: BundleManifest = serde_json::from_str(&self.manifest_json)
-            .map_err(|_| ApiError::internal("parse stored manifest"))?;
+            .map_err(ApiError::internal_from("parse stored manifest"))?;
         let skills = manifest
             .skills
             .into_iter()
@@ -224,7 +224,7 @@ async fn load_skill_detail(
         .bind(skill_id)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("admin skill lookup"))?
+        .map_err(ApiError::internal_from("admin skill lookup"))?
         .ok_or_else(ApiError::not_found)?;
 
     let version_rows = sqlx::query_as::<_, VersionRow>(
@@ -243,7 +243,7 @@ async fn load_skill_detail(
     .bind(skill_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin skill versions"))?;
+    .map_err(ApiError::internal_from("admin skill versions"))?;
 
     let mut versions = Vec::with_capacity(version_rows.len());
     for row in version_rows {
@@ -285,7 +285,7 @@ async fn claim_skill_tx(
     .bind(version)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("claim skill"))?;
+    .map_err(ApiError::internal_from("claim skill"))?;
     if claimed.rows_affected() == 1 {
         return Ok(());
     }
@@ -294,7 +294,7 @@ async fn claim_skill_tx(
             .bind(skill_id)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("diagnose skill claim"))?;
+            .map_err(ApiError::internal_from("diagnose skill claim"))?;
     Err(if exists.is_some() {
         version_conflict()
     } else {
@@ -337,7 +337,7 @@ async fn set_version_blocked(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin version status tx"))?;
+        .map_err(ApiError::internal_from("begin version status tx"))?;
 
     let claimed = sqlx::query(
         r#"UPDATE skill_versions SET version = version + 1
@@ -350,7 +350,7 @@ async fn set_version_blocked(
     .bind(skill_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("claim skill version"))?;
+    .map_err(ApiError::internal_from("claim skill version"))?;
 
     let current = sqlx::query_as::<_, (String, Option<String>, String, String)>(
         r#"SELECT v.status, v.published_by, s.owner_id, s.name FROM skill_versions v
@@ -361,7 +361,7 @@ async fn set_version_blocked(
     .bind(skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup skill version status"))?;
+    .map_err(ApiError::internal_from("lookup skill version status"))?;
 
     let Some((status, published_by, owner_id, skill_name)) = current else {
         return Err(ApiError::not_found());
@@ -382,7 +382,7 @@ async fn set_version_blocked(
         .bind(version_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("update skill version status"))?;
+        .map_err(ApiError::internal_from("update skill version status"))?;
     // The skill's history grew, so a history deletion decided on the older state must not apply.
     bump_skill_tx(&mut tx, skill_id).await?;
     record_review_tx(
@@ -440,7 +440,7 @@ async fn set_version_blocked(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit version status"))?;
+        .map_err(ApiError::internal_from("commit version status"))?;
 
     load_skill_detail(state, skill_id, Some(admin))
         .await
@@ -465,7 +465,7 @@ async fn notify_contribution_approved(
     .bind(version_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("lookup contribution details"))?;
+    .map_err(ApiError::internal_from("lookup contribution details"))?;
     let version_label = number.map(|n| format!(" v{n}")).unwrap_or_default();
     let who = if publisher.is_empty() {
         "다른 사용자".to_owned()
@@ -490,7 +490,7 @@ async fn bump_skill_tx(tx: &mut Transaction<'_, Sqlite>, skill_id: &str) -> Resu
         .bind(skill_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("bump skill version"))?;
+        .map_err(ApiError::internal_from("bump skill version"))?;
     Ok(())
 }
 
@@ -525,7 +525,7 @@ async fn validate_active_groups_tx(
                 .bind(trimmed)
                 .fetch_optional(&mut **tx)
                 .await
-                .map_err(|_| ApiError::internal("validate active group"))?;
+                .map_err(ApiError::internal_from("validate active group"))?;
         let Some((name,)) = row else {
             return Err(ApiError::bad_request(
                 "invalid_group",
@@ -552,7 +552,7 @@ async fn require_can_decide_group_review_tx(
             .bind(group_id)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lookup review group"))?;
+            .map_err(ApiError::internal_from("lookup review group"))?;
     let Some((group_name, leader_id)) = row else {
         return Err(ApiError::not_found());
     };
@@ -599,7 +599,7 @@ async fn apply_decision(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin skill decision tx"))?;
+        .map_err(ApiError::internal_from("begin skill decision tx"))?;
 
     // Check whether this decision targets a single per-group review row.
     let single_group_id = match &decision {
@@ -621,7 +621,7 @@ async fn apply_decision(
         .bind(version)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("claim group review"))?;
+        .map_err(ApiError::internal_from("claim group review"))?;
 
         let review_row: Option<(String,)> = sqlx::query_as(
             "SELECT status FROM skill_version_group_reviews WHERE version_id = ? AND group_id = ?",
@@ -630,7 +630,7 @@ async fn apply_decision(
         .bind(gid)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lookup group review"))?;
+        .map_err(ApiError::internal_from("lookup group review"))?;
         let Some((review_status,)) = review_row else {
             return Err(ApiError::not_found());
         };
@@ -656,7 +656,7 @@ async fn apply_decision(
         .bind(skill_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lookup version for group decision"))?;
+        .map_err(ApiError::internal_from("lookup version for group decision"))?;
         let Some((ver_status, owner_status, owner_id, published_by, skill_name)) = current else {
             return Err(ApiError::not_found());
         };
@@ -689,7 +689,7 @@ async fn apply_decision(
                 .bind(gid)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("approve group review"))?;
+                .map_err(ApiError::internal_from("approve group review"))?;
 
                 let first_approval = ver_status == "PENDING";
                 if first_approval {
@@ -706,14 +706,16 @@ async fn apply_decision(
                     .bind(version_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("activate version on first group approval"))?;
+                    .map_err(ApiError::internal_from(
+                        "activate version on first group approval",
+                    ))?;
                 }
 
                 sqlx::query("UPDATE skills SET visibility = 'groups' WHERE id = ?")
                     .bind(skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("keep skill group visibility"))?;
+                    .map_err(ApiError::internal_from("keep skill group visibility"))?;
                 sqlx::query(
                     r#"INSERT OR IGNORE INTO skill_group_scopes (skill_id, group_id, granted_by, granted_at)
                        VALUES (?, ?, ?, ?)"#,
@@ -724,7 +726,7 @@ async fn apply_decision(
                 .bind(&now_iso)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("grant skill group scope"))?;
+                .map_err(ApiError::internal_from("grant skill group scope"))?;
 
                 let publisher = published_by.as_deref().unwrap_or(&owner_id);
                 let label = version_label_tx(&mut tx, version_id).await?;
@@ -806,7 +808,7 @@ async fn apply_decision(
                 .bind(gid)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("reject group review"))?;
+                .map_err(ApiError::internal_from("reject group review"))?;
 
                 // If every group review for this version is now rejected/withdrawn and none are
                 // pending or approved, close the version itself as REJECTED.
@@ -817,7 +819,7 @@ async fn apply_decision(
                 .bind(version_id)
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("count open group reviews"))?;
+                .map_err(ApiError::internal_from("count open group reviews"))?;
                 if open_or_approved == 0 && ver_status == "PENDING" {
                     sqlx::query(
                         r#"UPDATE skill_versions
@@ -830,7 +832,7 @@ async fn apply_decision(
                     .bind(version_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("close rejected group version"))?;
+                    .map_err(ApiError::internal_from("close rejected group version"))?;
                 }
 
                 notify_tx(
@@ -882,7 +884,7 @@ async fn apply_decision(
 
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit group skill decision"))?;
+            .map_err(ApiError::internal_from("commit group skill decision"))?;
         return Ok(());
     }
 
@@ -898,7 +900,7 @@ async fn apply_decision(
     .bind(version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("claim pending version"))?;
+    .map_err(ApiError::internal_from("claim pending version"))?;
     // Approval needs an ACTIVE publisher; for a version whose publisher is unknown, the owner.
     let current = sqlx::query_as::<_, (String, String, String, Option<String>, String, String)>(
         r#"SELECT v.status, COALESCE(pu.status, ou.status), s.owner_id, v.published_by, s.name,
@@ -913,7 +915,7 @@ async fn apply_decision(
     .bind(skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup pending version"))?;
+    .map_err(ApiError::internal_from("lookup pending version"))?;
     let Some((status, owner_status, owner_id, published_by, skill_name, ver_target_scope)) =
         current
     else {
@@ -992,7 +994,7 @@ async fn apply_decision(
                         .bind(version_id)
                         .fetch_all(&mut *tx)
                         .await
-                        .map_err(|_| ApiError::internal("load pending review groups"))?;
+                        .map_err(ApiError::internal_from("load pending review groups"))?;
                         if existing.is_empty() {
                             return Err(ApiError::bad_request(
                                 "validation_error",
@@ -1019,19 +1021,19 @@ async fn apply_decision(
             .bind(version_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("approve version"))?;
+            .map_err(ApiError::internal_from("approve version"))?;
 
             if let Some(groups) = final_groups {
                 sqlx::query("UPDATE skills SET visibility = 'groups' WHERE id = ?")
                     .bind(skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("set group sharing scope"))?;
+                    .map_err(ApiError::internal_from("set group sharing scope"))?;
                 sqlx::query("DELETE FROM skill_group_scopes WHERE skill_id = ?")
                     .bind(skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("clear previous skill group scopes"))?;
+                    .map_err(ApiError::internal_from("clear previous skill group scopes"))?;
                 // Withdraw any prior pending reviews not in the final list.
                 sqlx::query(
                     r#"UPDATE skill_version_group_reviews
@@ -1043,7 +1045,7 @@ async fn apply_decision(
                 .bind(version_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("reset pending group reviews"))?;
+                .map_err(ApiError::internal_from("reset pending group reviews"))?;
                 for (gid, _) in &groups {
                     sqlx::query(
                         "INSERT OR IGNORE INTO skill_group_scopes (skill_id, group_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
@@ -1054,7 +1056,7 @@ async fn apply_decision(
                     .bind(&now_iso)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("insert skill group scope"))?;
+                    .map_err(ApiError::internal_from("insert skill group scope"))?;
                     sqlx::query(
                         r#"INSERT INTO skill_version_group_reviews
                            (version_id, group_id, status, decided_by, created_at, decided_at, version)
@@ -1070,19 +1072,19 @@ async fn apply_decision(
                     .bind(&now_iso)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("upsert approved group review"))?;
+                    .map_err(ApiError::internal_from("upsert approved group review"))?;
                 }
             } else {
                 sqlx::query("UPDATE skills SET visibility = 'org' WHERE id = ?")
                     .bind(skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("set org sharing scope"))?;
+                    .map_err(ApiError::internal_from("set org sharing scope"))?;
                 sqlx::query("DELETE FROM skill_group_scopes WHERE skill_id = ?")
                     .bind(skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("clear skill group scopes"))?;
+                    .map_err(ApiError::internal_from("clear skill group scopes"))?;
                 sqlx::query(
                     r#"UPDATE skill_version_group_reviews
                        SET status = 'WITHDRAWN', decided_by = ?, decided_at = ?, version = version + 1
@@ -1093,7 +1095,7 @@ async fn apply_decision(
                 .bind(version_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("close superseded group reviews"))?;
+                .map_err(ApiError::internal_from("close superseded group reviews"))?;
             }
 
             // The publisher, or the owner for a version whose publisher is unknown.
@@ -1144,7 +1146,7 @@ async fn apply_decision(
             .bind(version_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("reject version"))?;
+            .map_err(ApiError::internal_from("reject version"))?;
             sqlx::query(
                 r#"UPDATE skill_version_group_reviews
                    SET status = 'REJECTED', decided_by = ?, decision_reason = ?, decided_at = ?,
@@ -1157,7 +1159,7 @@ async fn apply_decision(
             .bind(version_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("reject pending group reviews"))?;
+            .map_err(ApiError::internal_from("reject pending group reviews"))?;
             // Only the publisher hears of a rejection; the owner of someone else's version never
             // learns of it (ADR-0017).
             notify_tx(
@@ -1206,7 +1208,7 @@ async fn apply_decision(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit skill decision"))?;
+        .map_err(ApiError::internal_from("commit skill decision"))?;
     Ok(())
 }
 
@@ -1281,7 +1283,7 @@ pub async fn admin_skills_list(
     } else {
         let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
         ids.sort();
-        Some(serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode leader groups"))?)
+        Some(serde_json::to_string(&ids).map_err(ApiError::internal_from("encode leader groups"))?)
     };
     let leader_scope = r#"(?3 IS NULL OR EXISTS(
         SELECT 1 FROM skill_group_scopes sgs
@@ -1312,7 +1314,7 @@ pub async fn admin_skills_list(
     .bind(&after_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin list skills"))?;
+    .map_err(ApiError::internal_from("admin list skills"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM skills s
            JOIN users u ON u.id = s.owner_id
@@ -1329,7 +1331,7 @@ pub async fn admin_skills_list(
     .bind(&leader_ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin count skills"))?;
+    .map_err(ApiError::internal_from("admin count skills"))?;
 
     let has_more = rows.len() > PAGE_SIZE;
     rows.truncate(PAGE_SIZE);
@@ -1381,7 +1383,7 @@ pub async fn admin_skills_summary(
     } else {
         let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
         ids.sort();
-        Some(serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode leader groups"))?)
+        Some(serde_json::to_string(&ids).map_err(ApiError::internal_from("encode leader groups"))?)
     };
     let (total, approved, versions, blocked, deleted, disabled): (i64, i64, i64, i64, i64, i64) =
         sqlx::query_as(&format!(
@@ -1414,7 +1416,7 @@ pub async fn admin_skills_summary(
         .bind(&leader_ids_json)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count skills"))?;
+        .map_err(ApiError::internal_from("count skills"))?;
     let count = |n: i64| n.max(0) as u64;
     Ok(Json(AdminSkillCountsResponse {
         total: count(total),
@@ -1434,7 +1436,7 @@ async fn leader_may_view_skill(
 ) -> Result<bool, ApiError> {
     let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
     ids.sort();
-    let ids_json = serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode groups"))?;
+    let ids_json = serde_json::to_string(&ids).map_err(ApiError::internal_from("encode groups"))?;
     let (allowed,): (bool,) = sqlx::query_as(
         r#"SELECT EXISTS(
              SELECT 1 FROM skill_group_scopes
@@ -1449,7 +1451,7 @@ async fn leader_may_view_skill(
     .bind(&ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check leader skill view scope"))?;
+    .map_err(ApiError::internal_from("check leader skill view scope"))?;
     Ok(allowed)
 }
 
@@ -1553,7 +1555,7 @@ pub async fn admin_skill_version_file(
     .bind(&version_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin skill file lookup"))?;
+    .map_err(ApiError::internal_from("admin skill file lookup"))?;
     let Some((blob_sha256, wrapped_key_json, status)) = row else {
         return Err(ApiError::not_found());
     };
@@ -1593,16 +1595,16 @@ pub async fn admin_skill_version_file(
         .blobs
         .get_ciphertext(&blob_sha256)
         .await
-        .map_err(|_| ApiError::internal("read skill ciphertext"))?;
+        .map_err(ApiError::internal_from("read skill ciphertext"))?;
     let wrapped: WrappedKey = serde_json::from_str(&wrapped_key_json)
-        .map_err(|_| ApiError::internal("parse skill wrapped key"))?;
+        .map_err(ApiError::internal_from("parse skill wrapped key"))?;
     let aad = skill_aad(&skill_id, &version_id);
     let content_key = state
         .master_keys
         .unwrap_content_key(&wrapped, &aad)
-        .map_err(|_| ApiError::internal("unwrap skill content key"))?;
+        .map_err(ApiError::internal_from("unwrap skill content key"))?;
     let archive = decrypt_content(&content_key, &aad, &ciphertext)
-        .map_err(|_| ApiError::internal("decrypt skill archive"))?;
+        .map_err(ApiError::internal_from("decrypt skill archive"))?;
 
     // The requested path is only compared with in-memory entry names; nothing touches the disk.
     let wanted = format!("{SKILLS_PREFIX}{skill_name}/{path}");
@@ -1611,15 +1613,15 @@ pub async fn admin_skill_version_file(
         parse_gzip_ustar(&archive).map(|entries| entries.into_iter().find(|e| e.path == wanted))
     })
     .await
-    .map_err(|_| ApiError::internal("join archive reader"))?
-    .map_err(|_| ApiError::internal("parse stored skill archive"))?
+    .map_err(ApiError::internal_from("join archive reader"))?
+    .map_err(ApiError::internal_from("parse stored skill archive"))?
     .ok_or_else(ApiError::not_found)?;
 
     let classification = classify_bytes(&entry.data);
     let content = match classification {
         FileClassification::Text => Some(
             String::from_utf8(entry.data.to_vec())
-                .map_err(|_| ApiError::internal("decode text file"))?,
+                .map_err(ApiError::internal_from("decode text file"))?,
         ),
         FileClassification::Binary => None,
     };
@@ -1638,7 +1640,7 @@ pub async fn admin_skill_version_file(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin plaintext view audit"))?;
+        .map_err(ApiError::internal_from("begin plaintext view audit"))?;
     record_audit_tx(
         &mut tx,
         state.clock.now_unix(),
@@ -1658,7 +1660,7 @@ pub async fn admin_skill_version_file(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit plaintext view audit"))?;
+        .map_err(ApiError::internal_from("commit plaintext view audit"))?;
 
     Ok(([(CACHE_CONTROL, "no-store")], Json(body)))
 }
@@ -1851,7 +1853,7 @@ pub async fn admin_skill_scope_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin skill scope update tx"))?;
+        .map_err(ApiError::internal_from("begin skill scope update tx"))?;
     claim_skill_tx(&mut tx, &skill_id, req.version).await?;
 
     let (current_visibility,): (String,) =
@@ -1859,7 +1861,7 @@ pub async fn admin_skill_scope_update(
             .bind(&skill_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup skill visibility"))?;
+            .map_err(ApiError::internal_from("lookup skill visibility"))?;
 
     let audit_meta = if req.visibility.is_some() || req.group_ids.is_some() {
         // Full replacement mode: global skill administrators only.
@@ -1876,12 +1878,12 @@ pub async fn admin_skill_scope_update(
                     .bind(&skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("update skill visibility org"))?;
+                    .map_err(ApiError::internal_from("update skill visibility org"))?;
                 sqlx::query("DELETE FROM skill_group_scopes WHERE skill_id = ?")
                     .bind(&skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("clear skill group scopes"))?;
+                    .map_err(ApiError::internal_from("clear skill group scopes"))?;
                 json!({ "visibility": "org" })
             }
             ApiSkillScope::Groups => {
@@ -1891,12 +1893,12 @@ pub async fn admin_skill_scope_update(
                     .bind(&skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("update skill visibility groups"))?;
+                    .map_err(ApiError::internal_from("update skill visibility groups"))?;
                 sqlx::query("DELETE FROM skill_group_scopes WHERE skill_id = ?")
                     .bind(&skill_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("replace skill group scopes"))?;
+                    .map_err(ApiError::internal_from("replace skill group scopes"))?;
 
                 let active_versions: Vec<(String,)> = sqlx::query_as(
                     "SELECT id FROM skill_versions WHERE skill_id = ? AND status = 'ACTIVE'",
@@ -1904,7 +1906,9 @@ pub async fn admin_skill_scope_update(
                 .bind(&skill_id)
                 .fetch_all(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("list active versions for scope update"))?;
+                .map_err(ApiError::internal_from(
+                    "list active versions for scope update",
+                ))?;
 
                 for (gid, _) in &valid_groups {
                     sqlx::query(
@@ -1916,7 +1920,7 @@ pub async fn admin_skill_scope_update(
                     .bind(&now_iso)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("insert skill group scope"))?;
+                    .map_err(ApiError::internal_from("insert skill group scope"))?;
                     for (vid,) in &active_versions {
                         sqlx::query(
                             r#"INSERT INTO skill_version_group_reviews
@@ -1933,7 +1937,7 @@ pub async fn admin_skill_scope_update(
                         .bind(&now_iso)
                         .execute(&mut *tx)
                         .await
-                        .map_err(|_| ApiError::internal("approve active version for added group"))?;
+                        .map_err(ApiError::internal_from("approve active version for added group"))?;
                     }
                 }
                 let ids: Vec<&str> = valid_groups.iter().map(|(id, _)| id.as_str()).collect();
@@ -1984,7 +1988,7 @@ pub async fn admin_skill_scope_update(
                     .bind(gid)
                     .fetch_one(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("check leader re-add permission"))?;
+                    .map_err(ApiError::internal_from("check leader re-add permission"))?;
                     if !has_approved_for_group {
                         return Err(ApiError::forbidden(
                             "forbidden",
@@ -2001,7 +2005,7 @@ pub async fn admin_skill_scope_update(
                 .bind(&now_iso)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("add group scope"))?;
+                .map_err(ApiError::internal_from("add group scope"))?;
                 json!({ "action": "addGroup", "groupId": gid })
             }
             (None, Some(gid)) => {
@@ -2022,7 +2026,7 @@ pub async fn admin_skill_scope_update(
                     .bind(gid)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("remove group scope"))?;
+                    .map_err(ApiError::internal_from("remove group scope"))?;
                 json!({ "action": "removeGroup", "groupId": gid })
             }
             _ => {
@@ -2048,7 +2052,7 @@ pub async fn admin_skill_scope_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit skill scope update"))?;
+        .map_err(ApiError::internal_from("commit skill scope update"))?;
 
     load_skill_detail(&state, &skill_id, Some(&admin))
         .await
@@ -2139,7 +2143,7 @@ pub async fn admin_skill_owner_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin owner change tx"))?;
+        .map_err(ApiError::internal_from("begin owner change tx"))?;
     claim_skill_tx(&mut tx, &skill_id, req.version).await?;
 
     let (previous_owner, skill_name): (String, String) =
@@ -2147,14 +2151,14 @@ pub async fn admin_skill_owner_update(
             .bind(&skill_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup current owner"))?;
+            .map_err(ApiError::internal_from("lookup current owner"))?;
     let target = sqlx::query_as::<_, (String,)>(
         "SELECT id FROM users WHERE login_id = ? AND status = 'ACTIVE'",
     )
     .bind(&login_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup new owner"))?;
+    .map_err(ApiError::internal_from("lookup new owner"))?;
     let Some((new_owner,)) = target else {
         return Err(ApiError::bad_request(
             "invalid_transfer_target",
@@ -2173,7 +2177,7 @@ pub async fn admin_skill_owner_update(
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("change skill owner"))?;
+        .map_err(ApiError::internal_from("change skill owner"))?;
 
     record_audit_tx(
         &mut tx,
@@ -2210,7 +2214,7 @@ pub async fn admin_skill_owner_update(
     }
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit owner change"))?;
+        .map_err(ApiError::internal_from("commit owner change"))?;
 
     load_skill_detail(&state, &skill_id, Some(&admin))
         .await
@@ -2248,7 +2252,7 @@ pub async fn admin_skill_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin admin skill delete tx"))?;
+        .map_err(ApiError::internal_from("begin admin skill delete tx"))?;
     claim_skill_tx(&mut tx, &skill_id, req.version).await?;
     // Read before the deletion frees the name.
     let (owner_id, skill_name): (String, String) =
@@ -2256,7 +2260,7 @@ pub async fn admin_skill_delete(
             .bind(&skill_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup deleted skill"))?;
+            .map_err(ApiError::internal_from("lookup deleted skill"))?;
 
     let withdrawn =
         delete_skill_tx(&mut tx, now_unix, &skill_id, &admin.user_id, Some(&reason)).await?;
@@ -2285,7 +2289,7 @@ pub async fn admin_skill_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit admin skill delete"))?;
+        .map_err(ApiError::internal_from("commit admin skill delete"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -2326,14 +2330,14 @@ async fn set_skill_disabled(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin skill state tx"))?;
+        .map_err(ApiError::internal_from("begin skill state tx"))?;
     claim_skill_tx(&mut tx, skill_id, req.version).await?;
     let (status, owner_id, name): (String, String, String) =
         sqlx::query_as("SELECT status, owner_id, name FROM skills WHERE id = ?")
             .bind(skill_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read skill state"))?;
+            .map_err(ApiError::internal_from("read skill state"))?;
     if status != from {
         return Err(ApiError::conflict(
             "invalid_status_transition",
@@ -2345,7 +2349,7 @@ async fn set_skill_disabled(
         .bind(skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("update skill state"))?;
+        .map_err(ApiError::internal_from("update skill state"))?;
     record_review_tx(
         &mut tx,
         now_unix,
@@ -2385,7 +2389,7 @@ async fn set_skill_disabled(
     }
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit skill state"))?;
+        .map_err(ApiError::internal_from("commit skill state"))?;
     Ok(())
 }
 

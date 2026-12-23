@@ -490,7 +490,7 @@ pub async fn admin_approvals_summary(
     let leader_ids_json = if admin.is_group_leader() {
         let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
         ids.sort();
-        Some(serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode leader groups"))?)
+        Some(serde_json::to_string(&ids).map_err(ApiError::internal_from("encode leader groups"))?)
     } else {
         None
     };
@@ -500,7 +500,7 @@ pub async fn admin_approvals_summary(
             sqlx::query_as("SELECT COUNT(*) FROM users WHERE status = 'PENDING'")
                 .fetch_one(&state.db)
                 .await
-                .map_err(|_| ApiError::internal("count pending users"))?;
+                .map_err(ApiError::internal_from("count pending users"))?;
         summary.pending_users = Some(pending.max(0) as u64);
     } else if let Some(ref ids_json) = leader_ids_json {
         let (pending,): (i64,) = sqlx::query_as(
@@ -511,7 +511,7 @@ pub async fn admin_approvals_summary(
         .bind(ids_json)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count leader pending users"))?;
+        .map_err(ApiError::internal_from("count leader pending users"))?;
         summary.pending_users = Some(pending.max(0) as u64);
     }
 
@@ -520,7 +520,7 @@ pub async fn admin_approvals_summary(
             sqlx::query_as("SELECT COUNT(*) FROM group_requests WHERE status = 'PENDING'")
                 .fetch_one(&state.db)
                 .await
-                .map_err(|_| ApiError::internal("count pending group requests"))?;
+                .map_err(ApiError::internal_from("count pending group requests"))?;
         summary.pending_group_requests = Some(pending.max(0) as u64);
     }
 
@@ -534,7 +534,7 @@ pub async fn admin_approvals_summary(
             )
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("count pending org skills"))?;
+            .map_err(ApiError::internal_from("count pending org skills"))?;
             pending_total += org_pending.max(0);
         }
 
@@ -551,7 +551,7 @@ pub async fn admin_approvals_summary(
             )
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("count pending group skill reviews"))?
+            .map_err(ApiError::internal_from("count pending group skill reviews"))?
         } else if admin.delegations.contains(&DelegateKind::Skill) {
             sqlx::query_as(
                 r#"SELECT COUNT(*)
@@ -568,7 +568,7 @@ pub async fn admin_approvals_summary(
             .bind(&leader_ids_json)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("count deputy group skill reviews"))?
+            .map_err(ApiError::internal_from("count deputy group skill reviews"))?
         } else {
             sqlx::query_as(
                 r#"SELECT COUNT(*)
@@ -584,7 +584,7 @@ pub async fn admin_approvals_summary(
             .bind(&leader_ids_json)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("count leader group skill reviews"))?
+            .map_err(ApiError::internal_from("count leader group skill reviews"))?
         };
         pending_total += group_pending.max(0);
         summary.pending_skills = Some(pending_total as u64);
@@ -599,7 +599,7 @@ pub async fn admin_approvals_summary(
         )
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count pending skill deletions"))?;
+        .map_err(ApiError::internal_from("count pending skill deletions"))?;
         summary.pending_skill_deletions = Some(pending.max(0) as u64);
     }
     if admin.can_decide_users() {
@@ -624,7 +624,7 @@ pub async fn admin_approvals_summary(
         )
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count pending user deletions"))?;
+        .map_err(ApiError::internal_from("count pending user deletions"))?;
         summary.pending_user_deletions = Some(pending.max(0) as u64);
     }
     Ok(Json(summary))
@@ -666,7 +666,7 @@ impl ReviewRow {
         target_groups: Vec<GroupRefDto>,
     ) -> Result<AdminSkillReviewItemDto, ApiError> {
         let manifest: BundleManifest = serde_json::from_str(&self.manifest_json)
-            .map_err(|_| ApiError::internal("parse stored manifest"))?;
+            .map_err(ApiError::internal_from("parse stored manifest"))?;
         let target_scope =
             ApiSkillScope::from_db_str(&self.target_scope).unwrap_or(ApiSkillScope::Org);
         Ok(AdminSkillReviewItemDto {
@@ -1006,7 +1006,7 @@ async fn load_version_target_groups(
     .bind(version_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load version target groups"))?;
+    .map_err(ApiError::internal_from("load version target groups"))?;
     Ok(rows
         .into_iter()
         .map(|(id, name)| GroupRefDto { id, name })
@@ -1067,7 +1067,7 @@ pub(crate) async fn pending_skill_versions(
         .bind(PAGE_SIZE as i64 + 1)
         .fetch_all(&state.db)
         .await
-        .map_err(|_| ApiError::internal("list pending org skills"))?;
+        .map_err(ApiError::internal_from("list pending org skills"))?;
 
         let (total,): (i64,) = sqlx::query_as(&format!(
             r#"SELECT COUNT(*)
@@ -1082,7 +1082,7 @@ pub(crate) async fn pending_skill_versions(
         .bind(search.to)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count pending org skills"))?;
+        .map_err(ApiError::internal_from("count pending org skills"))?;
 
         let keyed = rows
             .into_iter()
@@ -1105,7 +1105,7 @@ pub(crate) async fn pending_skill_versions(
     let leader_ids_json = if admin.is_group_leader() {
         let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
         ids.sort();
-        Some(serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode leader groups"))?)
+        Some(serde_json::to_string(&ids).map_err(ApiError::internal_from("encode leader groups"))?)
     } else {
         None
     };
@@ -1174,7 +1174,7 @@ pub(crate) async fn pending_skill_versions(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list pending group skill reviews"))?;
+    .map_err(ApiError::internal_from("list pending group skill reviews"))?;
 
     let (group_total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*)
@@ -1192,7 +1192,7 @@ pub(crate) async fn pending_skill_versions(
     .bind(&leader_ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count pending group skill reviews"))?;
+    .map_err(ApiError::internal_from("count pending group skill reviews"))?;
 
     let mut group_keyed = Vec::with_capacity(group_rows.len());
     for row in group_rows {
@@ -1287,7 +1287,7 @@ pub async fn admin_approvals_history(
     let leader_ids_json = if admin.is_group_leader() {
         let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
         ids.sort();
-        Some(serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode leader groups"))?)
+        Some(serde_json::to_string(&ids).map_err(ApiError::internal_from("encode leader groups"))?)
     } else {
         None
     };
@@ -1348,7 +1348,7 @@ pub async fn admin_approvals_history(
         .bind(group_global)
         .fetch_all(&state.db)
         .await
-        .map_err(|_| ApiError::internal("list decision history"))?;
+        .map_err(ApiError::internal_from("list decision history"))?;
     let count_sql = format!(
         r#"SELECT COUNT(*) FROM ({source}) AS d
            WHERE d.action NOT IN ('REQUESTED', 'RESUBMITTED', 'WITHDRAWN', 'OWNER_DELETED',
@@ -1376,7 +1376,7 @@ pub async fn admin_approvals_history(
         .bind(group_global)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count decision history"))?;
+        .map_err(ApiError::internal_from("count decision history"))?;
 
     let has_more = rows.len() > PAGE_SIZE;
     rows.truncate(PAGE_SIZE);
@@ -1414,7 +1414,7 @@ async fn load_entries(
         .bind(target_id)
         .fetch_all(&state.db)
         .await
-        .map_err(|_| ApiError::internal("load target history"))?
+        .map_err(ApiError::internal_from("load target history"))?
         .into_iter()
         .map(HistoryRow::into_entry)
         .collect()
@@ -1472,7 +1472,7 @@ async fn require_leader_user_history_scope(
 ) -> Result<(), ApiError> {
     let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
     ids.sort();
-    let ids_json = serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode groups"))?;
+    let ids_json = serde_json::to_string(&ids).map_err(ApiError::internal_from("encode groups"))?;
     let (allowed,): (bool,) = sqlx::query_as(
         r#"SELECT EXISTS(
              SELECT 1 FROM users WHERE id = ?1 AND requested_group_id IN (SELECT value FROM json_each(?2))
@@ -1485,7 +1485,7 @@ async fn require_leader_user_history_scope(
     .bind(&ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check leader user history scope"))?;
+    .map_err(ApiError::internal_from("check leader user history scope"))?;
     if !allowed {
         return Err(ApiError::forbidden(
             "forbidden",
@@ -1502,7 +1502,7 @@ async fn require_leader_skill_history_scope(
 ) -> Result<(), ApiError> {
     let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
     ids.sort();
-    let ids_json = serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode groups"))?;
+    let ids_json = serde_json::to_string(&ids).map_err(ApiError::internal_from("encode groups"))?;
     let (allowed,): (bool,) = sqlx::query_as(
         r#"SELECT EXISTS(
              SELECT 1 FROM skill_review_history
@@ -1520,7 +1520,7 @@ async fn require_leader_skill_history_scope(
     .bind(&ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check leader skill history scope"))?;
+    .map_err(ApiError::internal_from("check leader skill history scope"))?;
     if !allowed {
         return Err(ApiError::forbidden(
             "forbidden",
@@ -1557,7 +1557,7 @@ pub async fn admin_application_contact_reveal(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin contact view tx"))?;
+        .map_err(ApiError::internal_from("begin contact view tx"))?;
     let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT contact_sealed, requested_group_id FROM signup_applications WHERE history_id = ? AND user_id = ?",
     )
@@ -1565,7 +1565,7 @@ pub async fn admin_application_contact_reveal(
     .bind(&user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load submission contact"))?;
+    .map_err(ApiError::internal_from("load submission contact"))?;
     let Some((sealed, requested_group_id)) = row else {
         return Err(ApiError::not_found());
     };
@@ -1599,7 +1599,7 @@ pub async fn admin_application_contact_reveal(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit contact view"))?;
+        .map_err(ApiError::internal_from("commit contact view"))?;
     Ok(Json(super::admin::reveal_response(&revealed)))
 }
 
@@ -1615,7 +1615,7 @@ async fn user_history_detail(
     .bind(&target_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load history target"))?;
+    .map_err(ApiError::internal_from("load history target"))?;
     let Some((login_id, name, status, department, version)) = target else {
         return Err(ApiError::not_found());
     };
@@ -1687,7 +1687,7 @@ async fn load_device_events(
     .bind(user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load device events"))?;
+    .map_err(ApiError::internal_from("load device events"))?;
     let mut out = Vec::new();
     for (id, action, created_at, actor_id, metadata, actor_login_id, actor_name) in rows {
         let meta = metadata
@@ -1760,7 +1760,7 @@ async fn load_profile_changes(
     .bind(user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load profile changes"))?;
+    .map_err(ApiError::internal_from("load profile changes"))?;
     Ok(rows
         .into_iter()
         .filter_map(
@@ -1817,7 +1817,7 @@ async fn attach_applications(
     .bind(user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load signup applications"))?;
+    .map_err(ApiError::internal_from("load signup applications"))?;
     let mut submitted: std::collections::HashMap<String, SignupApplicationDto> = rows
         .into_iter()
         .map(
@@ -1884,7 +1884,7 @@ async fn skill_history_detail(
     .bind(&target_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load skill history target"))?;
+    .map_err(ApiError::internal_from("load skill history target"))?;
     let Some((name, version, deleted, owner_login_id, owner_status, department, disabled)) = target
     else {
         return Err(ApiError::not_found());
@@ -1896,7 +1896,7 @@ async fn skill_history_detail(
     .bind(&target_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load skill history versions"))?
+    .map_err(ApiError::internal_from("load skill history versions"))?
     .into_iter()
     .map(|(version_id, status)| {
         Ok(ApprovalSkillVersionDto {
@@ -1943,7 +1943,7 @@ async fn require_leader_group_history_scope(
     }
     let mut ids: Vec<&str> = admin.leader_group_ids.iter().map(String::as_str).collect();
     ids.sort();
-    let ids_json = serde_json::to_string(&ids).map_err(|_| ApiError::internal("encode groups"))?;
+    let ids_json = serde_json::to_string(&ids).map_err(ApiError::internal_from("encode groups"))?;
     let (allowed,): (bool,) = sqlx::query_as(
         r#"SELECT EXISTS(
              SELECT 1 FROM group_requests
@@ -1954,7 +1954,7 @@ async fn require_leader_group_history_scope(
     .bind(&ids_json)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check leader group history scope"))?;
+    .map_err(ApiError::internal_from("check leader group history scope"))?;
     if !allowed {
         return Err(ApiError::forbidden(
             "forbidden",
@@ -1978,7 +1978,7 @@ async fn group_history_detail(
     .bind(&target_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load group history target"))?;
+    .map_err(ApiError::internal_from("load group history target"))?;
 
     let mut is_group_target = false;
     let (name, version, deleted, leader_login_id) = match group_row {
@@ -1993,7 +1993,7 @@ async fn group_history_detail(
             .bind(&target_id)
             .fetch_optional(&state.db)
             .await
-            .map_err(|_| ApiError::internal("load group request history target"))?;
+            .map_err(ApiError::internal_from("load group request history target"))?;
             let Some((name, version)) = req_row else {
                 return Err(ApiError::not_found());
             };
@@ -2071,7 +2071,7 @@ async fn load_group_direct_lifecycle(
     .bind(group_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load group direct lifecycle"))?;
+    .map_err(ApiError::internal_from("load group direct lifecycle"))?;
 
     let mut out = Vec::new();
     for (id, action, actor_id, metadata_json, actor_login_id, actor_name, created_at) in rows {
@@ -2134,7 +2134,7 @@ async fn load_group_changes(
     .bind(group_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load group changes"))?;
+    .map_err(ApiError::internal_from("load group changes"))?;
 
     Ok(rows
         .into_iter()
@@ -2221,7 +2221,7 @@ pub async fn admin_approvals_history_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin history delete tx"))?;
+        .map_err(ApiError::internal_from("begin history delete tx"))?;
     let (metadata, blobs) = match target {
         Target::User => (
             delete_user_history_tx(&mut tx, &admin, &target_id, req.version).await?,
@@ -2249,7 +2249,7 @@ pub async fn admin_approvals_history_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit history delete"))?;
+        .map_err(ApiError::internal_from("commit history delete"))?;
     remove_blobs(&state, blobs).await;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -2265,7 +2265,7 @@ async fn delete_user_history_tx(
         .bind(target_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("lock history target"))?;
+        .map_err(ApiError::internal_from("lock history target"))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -2277,35 +2277,35 @@ async fn delete_user_history_tx(
             .bind(target_id)
             .fetch_one(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("read history target"))?;
+            .map_err(ApiError::internal_from("read history target"))?;
     let (pending_deletion,): (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM user_deletion_requests WHERE user_id = ? AND status = 'PENDING')",
     )
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check pending user deletion request"))?;
+    .map_err(ApiError::internal_from("check pending user deletion request"))?;
     let (pending_reactivation,): (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM user_reactivation_requests WHERE user_id = ? AND status = 'PENDING')",
     )
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check pending reactivation request"))?;
+    .map_err(ApiError::internal_from("check pending reactivation request"))?;
     let (pending_device_reset,): (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM device_reset_requests WHERE user_id = ? AND status = 'PENDING')",
     )
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check pending device reset request"))?;
+    .map_err(ApiError::internal_from("check pending device reset request"))?;
     let (pending_recovery,): (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM recovery_requests WHERE user_id = ? AND status = 'PENDING')",
     )
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check pending recovery request"))?;
+    .map_err(ApiError::internal_from("check pending recovery request"))?;
     if status == "PENDING"
         || pending_deletion
         || pending_reactivation
@@ -2331,7 +2331,7 @@ async fn delete_user_history_tx(
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("count history entries"))?;
+    .map_err(ApiError::internal_from("count history entries"))?;
 
     // A rejected signup that was never approved is nothing but its application, so it goes too.
     let scope = if status == "REJECTED" && approved_at.is_none() {
@@ -2354,7 +2354,7 @@ async fn delete_user_history_tx(
                 .bind(target_id)
                 .execute(&mut **tx)
                 .await
-                .map_err(|_| ApiError::internal("delete status history"))?;
+                .map_err(ApiError::internal_from("delete status history"))?;
         }
         "history"
     };
@@ -2372,7 +2372,7 @@ async fn delete_skill_history_tx(
         .bind(skill_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("lock skill history target"))?;
+        .map_err(ApiError::internal_from("lock skill history target"))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -2385,7 +2385,7 @@ async fn delete_skill_history_tx(
         .bind(skill_id)
         .fetch_one(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("read skill history target"))?;
+        .map_err(ApiError::internal_from("read skill history target"))?;
     if version != expected_version {
         return Err(DomainError::VersionConflict.into());
     }
@@ -2394,7 +2394,7 @@ async fn delete_skill_history_tx(
             .bind(skill_id)
             .fetch_one(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("count skill history entries"))?;
+            .map_err(ApiError::internal_from("count skill history entries"))?;
 
     // A skill that was never approved is nothing but its requests, so it goes as a whole.
     if !has_approved_version(&mut **tx, skill_id).await? {
@@ -2410,7 +2410,7 @@ async fn delete_skill_history_tx(
     .bind(skill_id)
     .fetch_all(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("list closed versions"))?;
+    .map_err(ApiError::internal_from("list closed versions"))?;
     let mut blobs = Vec::new();
     for (version_id,) in &closed {
         blobs.extend(purge_skill_version_tx(tx, version_id).await?);
@@ -2419,7 +2419,7 @@ async fn delete_skill_history_tx(
         .bind(skill_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete skill history"))?;
+        .map_err(ApiError::internal_from("delete skill history"))?;
     // Rejected and withdrawn deletion requests go with the history that recorded them.
     sqlx::query(
         "DELETE FROM skill_deletion_requests WHERE skill_id = ? AND status IN ('REJECTED', 'WITHDRAWN')",
@@ -2427,12 +2427,12 @@ async fn delete_skill_history_tx(
     .bind(skill_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("delete closed deletion requests"))?;
+    .map_err(ApiError::internal_from("delete closed deletion requests"))?;
     sqlx::query("UPDATE skills SET version = version + 1 WHERE id = ?")
         .bind(skill_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("bump skill version"))?;
+        .map_err(ApiError::internal_from("bump skill version"))?;
     Ok((
         json!({ "scope": "history", "entries": entries, "removedVersions": closed.len() }),
         blobs,
@@ -2449,7 +2449,7 @@ async fn delete_group_history_tx(
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check pending group request"))?;
+    .map_err(ApiError::internal_from("check pending group request"))?;
     if pending {
         return Err(pending_review_exists());
     }
@@ -2459,7 +2459,7 @@ async fn delete_group_history_tx(
     .bind(target_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("delete group request history"))?;
+    .map_err(ApiError::internal_from("delete group request history"))?;
     if deleted.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }

@@ -41,7 +41,7 @@ pub(crate) async fn record_download_tx(
     .bind(utc_day(now_unix))
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("record download count"))?;
+    .map_err(ApiError::internal_from("record download count"))?;
     Ok(())
 }
 
@@ -67,7 +67,7 @@ pub(crate) async fn load_stats(
     .bind(&since)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("skill statistics"))?;
+    .map_err(ApiError::internal_from("skill statistics"))?;
 
     let mut ranked: Vec<&(String, String, i64, i64, i64, i64)> =
         rows.iter().filter(|r| r.5 != 0).collect();

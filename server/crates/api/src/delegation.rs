@@ -25,7 +25,7 @@ pub(crate) async fn active_delegations<'e>(
     .bind(format_unix_utc(now_unix))
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load deputy appointments"))?;
+    .map_err(ApiError::internal_from("load deputy appointments"))?;
     Ok(rows
         .into_iter()
         .filter_map(|(kind,)| DelegateKind::from_db_str(&kind))
@@ -51,7 +51,7 @@ pub(crate) async fn require_may_modify_tx(
     .bind(target_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check group leader protection"))?;
+    .map_err(ApiError::internal_from("check group leader protection"))?;
     if !target_roles.is_empty()
         || is_group_leader.0
         || !active_delegations(&mut **tx, target_id, now_unix)
@@ -77,7 +77,7 @@ pub(crate) async fn release_all_tx(
         .bind(user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("release deputy appointments"))?;
+        .map_err(ApiError::internal_from("release deputy appointments"))?;
     for kind in held {
         record_audit_tx(
             tx,

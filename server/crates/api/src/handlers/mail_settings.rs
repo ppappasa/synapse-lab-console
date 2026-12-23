@@ -125,12 +125,12 @@ pub async fn admin_mail_settings_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin mail settings tx"))?;
+        .map_err(ApiError::internal_from("begin mail settings tx"))?;
     // Writing first takes the write lock, so the version checked is the one replaced.
     sqlx::query("UPDATE mail_settings SET version = version WHERE id = 1")
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock mail settings"))?;
+        .map_err(ApiError::internal_from("lock mail settings"))?;
     let current = mail::load(&mut *tx).await?;
     if current.version != req.version {
         return Err(version_conflict());
@@ -198,7 +198,7 @@ pub async fn admin_mail_settings_update(
     .bind(format_unix_utc(now))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save mail settings"))?;
+    .map_err(ApiError::internal_from("save mail settings"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -218,7 +218,7 @@ pub async fn admin_mail_settings_update(
     let saved = mail::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit mail settings"))?;
+        .map_err(ApiError::internal_from("commit mail settings"))?;
     Ok(Json(dto(&state, &saved).await?))
 }
 
@@ -251,11 +251,11 @@ pub async fn admin_mail_settings_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin mail delete tx"))?;
+        .map_err(ApiError::internal_from("begin mail delete tx"))?;
     sqlx::query("UPDATE mail_settings SET version = version WHERE id = 1")
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock mail settings"))?;
+        .map_err(ApiError::internal_from("lock mail settings"))?;
     let current = mail::load(&mut *tx).await?;
     if current.version != req.version {
         return Err(version_conflict());
@@ -275,7 +275,7 @@ pub async fn admin_mail_settings_delete(
     .bind(format_unix_utc(now))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("delete mail settings"))?;
+    .map_err(ApiError::internal_from("delete mail settings"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -291,7 +291,7 @@ pub async fn admin_mail_settings_delete(
     let saved = mail::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit mail delete"))?;
+        .map_err(ApiError::internal_from("commit mail delete"))?;
     Ok(Json(dto(&state, &saved).await?))
 }
 
@@ -347,7 +347,7 @@ pub async fn admin_mail_settings_test(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin mail test tx"))?;
+        .map_err(ApiError::internal_from("begin mail test tx"))?;
     let result_text = match outcome {
         Ok(()) => "SUCCESS",
         Err(_) => "FAILURE",
@@ -359,7 +359,7 @@ pub async fn admin_mail_settings_test(
             .bind(stored.version)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("mark mail tested"))?;
+            .map_err(ApiError::internal_from("mark mail tested"))?;
     }
     record_audit_tx(
         &mut tx,
@@ -376,7 +376,7 @@ pub async fn admin_mail_settings_test(
     let after = mail::load(&mut *tx).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit mail test"))?;
+        .map_err(ApiError::internal_from("commit mail test"))?;
     Ok(Json(AdminMailTestResponse {
         ok: outcome.is_ok(),
         failure: outcome.err().map(|f| f.code().to_owned()),

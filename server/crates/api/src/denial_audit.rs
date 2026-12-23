@@ -76,7 +76,7 @@ async fn record(
     let (seen,) = repeated()
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("check repeated refusal"))?;
+        .map_err(ApiError::internal_from("check repeated refusal"))?;
     if seen {
         return Ok(());
     }
@@ -84,17 +84,17 @@ async fn record(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin refusal audit"))?;
+        .map_err(ApiError::internal_from("begin refusal audit"))?;
     // Writing first takes the write lock, so parallel refusals leave one record.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock refusal audit"))?;
+        .map_err(ApiError::internal_from("lock refusal audit"))?;
     let (seen,) = repeated()
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("check repeated refusal"))?;
+        .map_err(ApiError::internal_from("check repeated refusal"))?;
     if seen {
         return Ok(());
     }
@@ -112,5 +112,5 @@ async fn record(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit refusal audit"))
+        .map_err(ApiError::internal_from("commit refusal audit"))
 }

@@ -83,7 +83,7 @@ pub(crate) async fn pending_device_resets_page(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list device reset requests"))?;
+    .map_err(ApiError::internal_from("list device reset requests"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM device_reset_requests r
            JOIN users u ON u.id = r.user_id
@@ -94,7 +94,7 @@ pub(crate) async fn pending_device_resets_page(
     .bind(search.to)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count device reset requests"))?;
+    .map_err(ApiError::internal_from("count device reset requests"))?;
 
     Ok(KeyedPage {
         rows: rows
@@ -130,7 +130,7 @@ pub(crate) async fn pending_device_resets_count(state: &AppState) -> Result<u64,
     )
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count pending device resets"))?;
+    .map_err(ApiError::internal_from("count pending device resets"))?;
     Ok(count.max(0) as u64)
 }
 
@@ -190,19 +190,19 @@ async fn decide(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin device reset decision tx"))?;
+        .map_err(ApiError::internal_from("begin device reset decision tx"))?;
     // Writing first takes the write lock, so two decisions cannot both see the request pending.
     sqlx::query("UPDATE device_reset_requests SET version = version WHERE id = ?")
         .bind(request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock device reset request"))?;
+        .map_err(ApiError::internal_from("lock device reset request"))?;
     let row: Option<(String, String, i64)> =
         sqlx::query_as("SELECT user_id, status, version FROM device_reset_requests WHERE id = ?")
             .bind(request_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load device reset request"))?;
+            .map_err(ApiError::internal_from("load device reset request"))?;
     let Some((user_id, status, current_version)) = row else {
         return Err(ApiError::not_found());
     };
@@ -232,7 +232,7 @@ async fn decide(
     .bind(request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("close device reset request"))?;
+    .map_err(ApiError::internal_from("close device reset request"))?;
 
     if approve {
         // What the direct reset does, and the sessions end because a signed-in client would
@@ -241,7 +241,7 @@ async fn decide(
             .bind(&user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("remove device on approval"))?;
+            .map_err(ApiError::internal_from("remove device on approval"))?;
         if removed.rows_affected() == 0 {
             return Err(request_closed());
         }
@@ -266,7 +266,7 @@ async fn decide(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit device reset decision"))?;
+        .map_err(ApiError::internal_from("commit device reset decision"))?;
     Ok(())
 }
 

@@ -94,7 +94,7 @@ pub async fn v1_two_factor_device_get(
     .bind(&auth.user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load pending device reset request"))?;
+    .map_err(ApiError::internal_from("load pending device reset request"))?;
     Ok(Json(TwoFactorDeviceStateResponse {
         enabled: verification::effective(&state).await? == Method::App,
         required: policy.device_required,
@@ -140,7 +140,9 @@ pub async fn v1_two_factor_device_register(
             .bind(&auth.user_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("load user for two-factor registration"))?;
+            .map_err(ApiError::internal_from(
+                "load user for two-factor registration",
+            ))?;
     refuse_while_locked(locked_until.as_deref(), now)?;
     let hash_ref = password_hash
         .as_deref()
@@ -165,14 +167,16 @@ pub async fn v1_two_factor_device_register(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor register tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor register tx"))?;
     // Writing first takes the write lock, so two registrations cannot both see "no device".
     let locked =
         sqlx::query("UPDATE users SET version = version WHERE id = ? AND status = 'ACTIVE'")
             .bind(&auth.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lock user for two-factor registration"))?;
+            .map_err(ApiError::internal_from(
+                "lock user for two-factor registration",
+            ))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::unauthorized(
             "session_revoked",
@@ -205,7 +209,7 @@ pub async fn v1_two_factor_device_register(
     .bind(now)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert two-factor device"))?;
+    .map_err(ApiError::internal_from("insert two-factor device"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -220,7 +224,7 @@ pub async fn v1_two_factor_device_register(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor registration"))?;
+        .map_err(ApiError::internal_from("commit two-factor registration"))?;
     Ok((
         StatusCode::CREATED,
         Json(TwoFactorDeviceRegisterResponse {
@@ -257,12 +261,12 @@ pub async fn v1_two_factor_device_release(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor release tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor release tx"))?;
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for two-factor release"))?;
+        .map_err(ApiError::internal_from("lock user for two-factor release"))?;
     let device = load_device(&mut *tx, &auth.user_id)
         .await?
         .ok_or_else(ApiError::not_found)?;
@@ -273,7 +277,7 @@ pub async fn v1_two_factor_device_release(
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("delete two-factor device"))?;
+        .map_err(ApiError::internal_from("delete two-factor device"))?;
     close_waiting_for_user_tx(&mut tx, &auth.user_id).await?;
     withdraw_pending_reset_tx(&mut tx, &auth.user_id, now).await?;
     // The person signs in again elsewhere (ADR-0050 decision 6).
@@ -292,7 +296,7 @@ pub async fn v1_two_factor_device_release(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor release"))?;
+        .map_err(ApiError::internal_from("commit two-factor release"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -323,13 +327,13 @@ pub async fn v1_two_factor_reset_request_withdraw(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin reset withdraw tx"))?;
+        .map_err(ApiError::internal_from("begin reset withdraw tx"))?;
     // Writing first takes the write lock, so a decision and a withdrawal cannot both win.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for reset withdraw"))?;
+        .map_err(ApiError::internal_from("lock user for reset withdraw"))?;
     let device = load_device(&mut *tx, &auth.user_id)
         .await?
         .ok_or_else(device_mismatch)?;
@@ -342,7 +346,7 @@ pub async fn v1_two_factor_reset_request_withdraw(
     .bind(&auth.user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load pending device reset request"))?;
+    .map_err(ApiError::internal_from("load pending device reset request"))?;
     let Some((request_id,)) = pending else {
         return Err(ApiError::conflict(
             "device_reset_request_closed",
@@ -364,7 +368,7 @@ pub async fn v1_two_factor_reset_request_withdraw(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit reset withdraw"))?;
+        .map_err(ApiError::internal_from("commit reset withdraw"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -404,7 +408,7 @@ pub async fn v1_two_factor_challenges_list(
     .bind(now)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list two-factor challenges"))?;
+    .map_err(ApiError::internal_from("list two-factor challenges"))?;
     let challenges = rows
         .into_iter()
         .map(|(id, purpose, fields, created_at, expires_at)| {
@@ -474,14 +478,14 @@ pub async fn v1_two_factor_challenge_approve(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor approve tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor approve tx"))?;
     // Writing first takes the write lock, so parallel wrong numbers are all counted.
     let touched =
         sqlx::query("UPDATE two_factor_devices SET last_used_at = last_used_at WHERE user_id = ?")
             .bind(&auth.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lock two-factor device"))?;
+            .map_err(ApiError::internal_from("lock two-factor device"))?;
     if touched.rows_affected() == 0 {
         return Err(device_mismatch());
     }
@@ -507,7 +511,7 @@ pub async fn v1_two_factor_challenge_approve(
                 .bind(&auth.user_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("clear two-factor lock"))?;
+                .map_err(ApiError::internal_from("clear two-factor lock"))?;
         }
         let row: Option<(String, String, String, i64, i64)> = sqlx::query_as(
             r#"SELECT purpose, status, code_hmac, wrong_count, expires_at
@@ -517,7 +521,7 @@ pub async fn v1_two_factor_challenge_approve(
         .bind(&auth.user_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("load two-factor challenge"))?;
+        .map_err(ApiError::internal_from("load two-factor challenge"))?;
         let Some((purpose, status, code_hmac, wrong_count, expires_at)) = row else {
             break 'decide ApproveOutcome::NotFound;
         };
@@ -537,7 +541,7 @@ pub async fn v1_two_factor_challenge_approve(
             .bind(&challenge_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("approve two-factor challenge"))?;
+            .map_err(ApiError::internal_from("approve two-factor challenge"))?;
             sqlx::query(
                 "UPDATE two_factor_devices SET failed_count = 0, locked_until = NULL, last_used_at = ? WHERE user_id = ?",
             )
@@ -545,7 +549,7 @@ pub async fn v1_two_factor_challenge_approve(
             .bind(&auth.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("reset two-factor failures"))?;
+            .map_err(ApiError::internal_from("reset two-factor failures"))?;
             record_audit_tx(
                 &mut tx,
                 now,
@@ -571,7 +575,7 @@ pub async fn v1_two_factor_challenge_approve(
             .bind(&challenge_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("count wrong two-factor number"))?;
+            .map_err(ApiError::internal_from("count wrong two-factor number"))?;
         sqlx::query(
             "UPDATE two_factor_devices SET failed_count = ?, locked_until = ? WHERE user_id = ?",
         )
@@ -580,7 +584,9 @@ pub async fn v1_two_factor_challenge_approve(
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("count wrong two-factor number on device"))?;
+        .map_err(ApiError::internal_from(
+            "count wrong two-factor number on device",
+        ))?;
         if closes {
             record_audit_tx(
                 &mut tx,
@@ -621,7 +627,7 @@ pub async fn v1_two_factor_challenge_approve(
     // The count is kept whatever the answer is, so commit before refusing.
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor approve"))?;
+        .map_err(ApiError::internal_from("commit two-factor approve"))?;
 
     match outcome {
         ApproveOutcome::Approved => Ok(Json(TwoFactorApproveResponse {
@@ -689,12 +695,12 @@ pub async fn v1_two_factor_challenge_deny(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor deny tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor deny tx"))?;
     sqlx::query("UPDATE two_factor_devices SET last_used_at = last_used_at WHERE user_id = ?")
         .bind(&auth.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock two-factor device for deny"))?;
+        .map_err(ApiError::internal_from("lock two-factor device for deny"))?;
     let device = load_device(&mut *tx, &auth.user_id)
         .await?
         .ok_or_else(device_mismatch)?;
@@ -708,7 +714,7 @@ pub async fn v1_two_factor_challenge_deny(
     .bind(&auth.user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load two-factor challenge for deny"))?;
+    .map_err(ApiError::internal_from("load two-factor challenge for deny"))?;
     let Some((purpose, status, expires_at)) = row else {
         return Err(not_found_challenge());
     };
@@ -725,7 +731,7 @@ pub async fn v1_two_factor_challenge_deny(
         .bind(&challenge_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("deny two-factor challenge"))?;
+        .map_err(ApiError::internal_from("deny two-factor challenge"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -740,7 +746,7 @@ pub async fn v1_two_factor_challenge_deny(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor deny"))?;
+        .map_err(ApiError::internal_from("commit two-factor deny"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -764,7 +770,7 @@ async fn load_registration_token(
     .bind(hash_token(raw))
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("load registration token"))?;
+    .map_err(ApiError::internal_from("load registration token"))?;
     let (id, user_id, expires_at, used_at) = row.ok_or_else(invalid_registration_token)?;
     Ok(TokenRow {
         id,
@@ -803,13 +809,13 @@ pub async fn v1_auth_device_register(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin device registration tx"))?;
+        .map_err(ApiError::internal_from("begin device registration tx"))?;
     // Writing first takes the write lock, so two registrations cannot both see "no device".
     sqlx::query("UPDATE device_registration_tokens SET used_at = used_at WHERE token_hash = ?")
         .bind(hash_token(&body.registration_token))
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock registration token"))?;
+        .map_err(ApiError::internal_from("lock registration token"))?;
     let token = load_registration_token(&mut tx, &body.registration_token).await?;
     if token.expires_at <= now {
         return Err(invalid_registration_token());
@@ -821,7 +827,7 @@ pub async fn v1_auth_device_register(
     .bind(&token.user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock user for device registration"))?;
+    .map_err(ApiError::internal_from("lock user for device registration"))?;
     if locked.rows_affected() == 0 {
         return Err(invalid_registration_token());
     }
@@ -849,13 +855,13 @@ pub async fn v1_auth_device_register(
             .bind(now)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("insert device at sign-in"))?;
+            .map_err(ApiError::internal_from("insert device at sign-in"))?;
             sqlx::query("UPDATE device_registration_tokens SET used_at = ? WHERE id = ?")
                 .bind(now)
                 .bind(&token.id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("use registration token"))?;
+                .map_err(ApiError::internal_from("use registration token"))?;
             true
         }
     };
@@ -880,7 +886,7 @@ pub async fn v1_auth_device_register(
         .bind(&token.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("update last_login_at"))?;
+        .map_err(ApiError::internal_from("update last_login_at"))?;
     touch_activity_tx(&mut tx, &token.user_id, now).await?;
     record_audit_tx(
         &mut tx,
@@ -896,7 +902,7 @@ pub async fn v1_auth_device_register(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit device registration"))?;
+        .map_err(ApiError::internal_from("commit device registration"))?;
     Ok((
         if created {
             StatusCode::CREATED
@@ -933,12 +939,12 @@ pub async fn v1_auth_device_reset_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin device reset request tx"))?;
+        .map_err(ApiError::internal_from("begin device reset request tx"))?;
     sqlx::query("UPDATE device_registration_tokens SET used_at = used_at WHERE token_hash = ?")
         .bind(hash_token(&body.registration_token))
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock registration token"))?;
+        .map_err(ApiError::internal_from("lock registration token"))?;
     let token = load_registration_token(&mut tx, &body.registration_token).await?;
     if token.expires_at <= now || token.used_at.is_some() {
         return Err(invalid_registration_token());
@@ -948,7 +954,9 @@ pub async fn v1_auth_device_reset_request(
             .bind(&token.user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lock user for device reset request"))?;
+            .map_err(ApiError::internal_from(
+                "lock user for device reset request",
+            ))?;
     if active.rows_affected() == 0 {
         return Err(invalid_registration_token());
     }
@@ -966,7 +974,7 @@ pub async fn v1_auth_device_reset_request(
     .bind(&token.user_id)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending device reset request"))?;
+    .map_err(ApiError::internal_from("check pending device reset request"))?;
     if pending {
         return Err(ApiError::conflict(
             "device_reset_request_pending",
@@ -987,13 +995,13 @@ pub async fn v1_auth_device_reset_request(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert device reset request"))?;
+    .map_err(ApiError::internal_from("insert device reset request"))?;
     sqlx::query("UPDATE device_registration_tokens SET used_at = ? WHERE id = ?")
         .bind(now)
         .bind(&token.id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("use registration token"))?;
+        .map_err(ApiError::internal_from("use registration token"))?;
     // The registered device, if its session is still open, learns of it. Only the time is told:
     // neither the reason nor the computer that asked (ADR-0050 decision 5).
     notify_tx(
@@ -1022,7 +1030,7 @@ pub async fn v1_auth_device_reset_request(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit device reset request"))?;
+        .map_err(ApiError::internal_from("commit device reset request"))?;
     Ok((
         StatusCode::ACCEPTED,
         Json(DeviceResetRequestAccepted {
@@ -1053,7 +1061,7 @@ async fn coverage(state: &AppState) -> Result<Coverage, ApiError> {
     )
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count accounts by proven contact"))?;
+    .map_err(ApiError::internal_from("count accounts by proven contact"))?;
     let gateway = sms::load(&state.db).await?;
     let mut counted = Coverage {
         eligible: rows.len() as i64,
@@ -1091,7 +1099,7 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
     let (devices,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM two_factor_devices")
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count two-factor devices"))?;
+        .map_err(ApiError::internal_from("count two-factor devices"))?;
     let (registered, unregistered): (i64, i64) = sqlx::query_as(
         r#"SELECT COUNT(d.user_id), COUNT(*) - COUNT(d.user_id)
            FROM users u LEFT JOIN two_factor_devices d ON d.user_id = u.id
@@ -1099,13 +1107,13 @@ async fn settings_dto(state: &AppState) -> Result<AdminTwoFactorSettingsDto, Api
     )
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count accounts by device"))?;
+    .map_err(ApiError::internal_from("count accounts by device"))?;
     let covered = coverage(state).await?;
     let mut conn = state
         .db
         .acquire()
         .await
-        .map_err(|_| ApiError::internal("acquire for two-factor settings"))?;
+        .map_err(ApiError::internal_from("acquire for two-factor settings"))?;
     let mut methods = Vec::with_capacity(Method::ALL.len());
     for method in Method::ALL {
         methods.push(AdminTwoFactorMethodDto {
@@ -1189,13 +1197,13 @@ pub async fn admin_two_factor_settings_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor settings tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor settings tx"))?;
     // Writing first takes the write lock, so the version checked is the one replaced.
     sqlx::query("UPDATE policies SET version = version WHERE key = ?")
         .bind(METHODS_POLICY_KEY)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock two-factor settings"))?;
+        .map_err(ApiError::internal_from("lock two-factor settings"))?;
     let current = load_methods(&mut *tx).await?;
     if current.version != req.version {
         return Err(ApiError::conflict(
@@ -1229,7 +1237,7 @@ pub async fn admin_two_factor_settings_update(
         device_required: new_device_required,
         version: next,
     })
-    .map_err(|_| ApiError::internal("encode two-factor settings"))?;
+    .map_err(ApiError::internal_from("encode two-factor settings"))?;
     sqlx::query(
         r#"INSERT INTO policies (key, value_json, version, updated_at) VALUES (?, ?, ?, ?)
            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json,
@@ -1242,7 +1250,7 @@ pub async fn admin_two_factor_settings_update(
     .bind(format_unix_utc(now))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save two-factor settings"))?;
+    .map_err(ApiError::internal_from("save two-factor settings"))?;
     if changing_method {
         // Nothing asked for with another method may be finished later.
         if new_method != Method::App {
@@ -1251,7 +1259,7 @@ pub async fn admin_two_factor_settings_update(
             )
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("end waiting two-factor challenges"))?;
+            .map_err(ApiError::internal_from("end waiting two-factor challenges"))?;
         }
         for (method, channel) in [(Method::Email, Channel::Mail), (Method::Sms, Channel::Sms)] {
             if new_method != method {
@@ -1279,7 +1287,7 @@ pub async fn admin_two_factor_settings_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor settings"))?;
+        .map_err(ApiError::internal_from("commit two-factor settings"))?;
     Ok(Json(settings_dto(&state).await?))
 }
 
@@ -1315,7 +1323,7 @@ pub async fn admin_user_two_factor_reset(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor reset tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor reset tx"))?;
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     check_admin_target_mutation(
         &admin.user_id,
@@ -1330,7 +1338,7 @@ pub async fn admin_user_two_factor_reset(
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("reset two-factor device"))?;
+        .map_err(ApiError::internal_from("reset two-factor device"))?;
     if removed.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -1351,6 +1359,6 @@ pub async fn admin_user_two_factor_reset(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor reset"))?;
+        .map_err(ApiError::internal_from("commit two-factor reset"))?;
     Ok(StatusCode::NO_CONTENT)
 }
