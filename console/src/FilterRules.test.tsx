@@ -210,7 +210,7 @@ describe("Settings > Filter rules", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    const card = screen.getByRole("region", { name: "필터 동작" });
+    const card = screen.getByRole("dialog", { name: "필터 동작" });
     expect(button.getAttribute("aria-controls")).toBe(card.id);
     expect(card.textContent).toContain("차단 · 걸리면 자동 반려합니다");
     expect(card.textContent).toContain("경고 · 요청은 받아 승인 대기로 두고");
@@ -218,46 +218,27 @@ describe("Settings > Filter rules", () => {
 
     // Pressing again, Escape, or a click elsewhere closes it.
     fireEvent.click(button);
-    expect(screen.queryByRole("region", { name: "필터 동작" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "필터 동작" })).toBeNull();
     fireEvent.click(button);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("region", { name: "필터 동작" })).toBeNull();
-    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole("dialog", { name: "필터 동작" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button));
     fireEvent.click(button);
+    fireEvent.pointerDown(document.body);
     fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole("region", { name: "필터 동작" })).toBeNull();
+    fireEvent.click(document.body);
+    expect(screen.queryByRole("dialog", { name: "필터 동작" })).toBeNull();
   });
 
-  it("draws the card on top of the page below the button, or above it when there is no room", async () => {
+  it("draws the card outside the scrolling settings pane, so nothing cuts it", async () => {
     await openFilterRules(["SYSTEM_ADMIN"]);
-    const button = within(screen.getByRole("region", { name: "기본 규칙" })).getByRole("button", {
-      name: "필터 동작",
-    });
-    const rect = (top: number, left: number, width: number, height: number) =>
-      ({ top, left, width, height, bottom: top + height, right: left + width }) as DOMRect;
-    const original = HTMLElement.prototype.getBoundingClientRect;
-    let buttonTop = 100;
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      if (this === button) return rect(buttonTop, 600, 80, 24);
-      if (this.id && this.id === button.getAttribute("aria-controls")) return rect(0, 0, 300, 120);
-      return original.call(this);
-    };
-    try {
-      fireEvent.click(button);
-      let card = screen.getByRole("region", { name: "필터 동작" });
-      // Outside the scrolling settings pane, so nothing cuts it.
-      expect(card.parentElement).toBe(document.body);
-      await waitFor(() => expect(card.style.top).toBe("130px")); // bottom 124 + 6
-      expect(card.style.left).toBe("380px"); // right edge 680 - 300
-      fireEvent.click(button);
-
-      buttonTop = window.innerHeight - 40; // no room below for 120 px
-      fireEvent.click(button);
-      card = screen.getByRole("region", { name: "필터 동작" });
-      await waitFor(() => expect(card.style.top).toBe(`${buttonTop - 6 - 120}px`));
-    } finally {
-      HTMLElement.prototype.getBoundingClientRect = original;
-    }
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "기본 규칙" })).getByRole("button", {
+        name: "필터 동작",
+      })
+    );
+    const card = screen.getByRole("dialog", { name: "필터 동작" });
+    expect(screen.getByTestId("settings-page").contains(card)).toBe(false);
   });
 
   it("raising protection asks for a reason without the lowering warning", async () => {

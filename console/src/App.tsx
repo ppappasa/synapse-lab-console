@@ -71,6 +71,7 @@ import { TermsSettings } from "./components/TermsSettings";
 import { ServerInfoSettings } from "./components/ServerInfoSettings";
 import { orderSettingsSections, SettingsNav, type SettingsSection } from "./components/SettingsNav";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
+import { SettingsCard, SettingsRow } from "./components/SettingsList";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
 import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
@@ -1980,21 +1981,21 @@ function Console({
               <div
                 data-testid="settings-header"
                 className={`flex shrink-0 items-center justify-between gap-4 border-b px-6 py-4 ${
-                  settingsScrolled ? "border-[var(--border-default)]" : "border-transparent"
+                  settingsScrolled ? "border-border" : "border-transparent"
                 }`}
               >
-                <h1 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+                <h1 className="min-w-0 text-lg font-semibold tracking-tight">
                   {t.settings.sections[activeSettings].title}
                 </h1>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={closeSettings}
                   aria-label={t.settings.close}
                   title={t.settings.close}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                 >
-                  <X className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
-                </button>
+                  <X aria-hidden="true" />
+                </Button>
               </div>
 
               <div
@@ -2012,16 +2013,8 @@ function Console({
                   }`}
                 >
                   {activeSettings === "display" && (
-                    <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-                        <div>
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {t.settings.languageLabel}
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                            {t.settings.languageHelp}
-                          </p>
-                        </div>
+                    <SettingsCard>
+                      <SettingsRow label={t.settings.languageLabel} help={t.settings.languageHelp}>
                         <FilterMenu
                           menuLabel={t.settings.languageAria}
                           value={language}
@@ -2033,16 +2026,8 @@ function Console({
                           emphasizeChange={false}
                           align="right"
                         />
-                      </div>
-                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-                        <div>
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {t.settings.themeLabel}
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                            {t.settings.themeHelp}
-                          </p>
-                        </div>
+                      </SettingsRow>
+                      <SettingsRow label={t.settings.themeLabel} help={t.settings.themeHelp}>
                         <FilterMenu
                           menuLabel={t.settings.themeAria}
                           value={theme}
@@ -2054,8 +2039,8 @@ function Console({
                           emphasizeChange={false}
                           align="right"
                         />
-                      </div>
-                    </div>
+                      </SettingsRow>
+                    </SettingsCard>
                   )}
 
                   {activeSettings === "inactivity" && (

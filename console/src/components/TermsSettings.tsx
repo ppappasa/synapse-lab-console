@@ -25,6 +25,7 @@ import { ActionConfirmModal } from "./ActionConfirmModal";
 import { ActorName } from "./ActorName";
 import { BusyButton } from "./BusyButton";
 import { ConsoleDialog } from "./ConsoleDialog";
+import { SettingsCard } from "./SettingsList";
 
 export interface TermsSettingsProps {
   api: AdminApiClient;
@@ -32,10 +33,6 @@ export interface TermsSettingsProps {
   onError: (failure: Failure) => void;
 }
 
-const BUTTON =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
-const PRIMARY =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
 /** The add or edit dialog's contents. */
 interface Draft {
   /** The terms being edited; absent when adding. */
@@ -202,17 +199,17 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
         {/* The whole header opens and closes the row and shares one hover area, the chevron included. */}
         <div
           onClick={() => toggle(terms.id)}
-          className="flex cursor-pointer items-center gap-2 px-4 py-2.5 hover:bg-[var(--surface-hover)]"
+          className="flex cursor-pointer items-center gap-2 px-4 py-2.5 hover:bg-muted/50"
         >
           <button
             type="button"
             aria-expanded={expanded}
             aria-label={t.toggleAria(terms.version, expanded)}
-            className="flex min-w-0 flex-1 items-center text-left"
+            className="flex min-w-0 flex-1 items-center rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 break-all text-[13px] font-bold text-[var(--text-primary)]">
+                <span className="min-w-0 break-all font-medium">
                   {terms.version}
                 </span>
                 {seq !== null && (
@@ -225,18 +222,19 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
                     {seq}
                   </Badge>
                 )}
-                <span className="min-w-0 truncate text-[12px] text-[var(--text-muted)]">
+                <span className="min-w-0 truncate text-muted-foreground">
                   · {author(terms)}
                 </span>
               </span>
-              <span className="mt-0.5 block truncate text-[12px] text-[var(--text-muted)]">
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                 {meta(terms)}
               </span>
             </span>
           </button>
           <span title={blocked ? t.deleteBlocked : undefined} className="shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               disabled={blocked || busy}
               aria-label={t.deleteAria(terms.version)}
               onClick={(e) => {
@@ -245,19 +243,18 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
                 setModalError(null);
                 setPending({ type: "delete", terms });
               }}
-              className="inline-flex items-center justify-center rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)]"
             >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <Trash2 aria-hidden="true" />
+            </Button>
           </span>
-          {/* The row tints only on hover; an open row marks its chevron with the active colour. */}
+          {/* The row tints only on hover; an open row marks its chevron with a grey face. */}
           <span
             data-testid="terms-chevron"
             data-open={expanded}
-            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] ${
+            className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${
               expanded
-                ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
-                : "text-[var(--text-muted)]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground"
             }`}
           >
             <Chevron className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -265,43 +262,40 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
         </div>
         {expanded && (
           <div className="px-4 pb-3.5 pt-0.5">
-            <h4 className="text-[12px] font-semibold text-[var(--text-primary)]">{t.textLabel}</h4>
+            <h4 className="font-medium">{t.textLabel}</h4>
             {/* The text is untrusted input: plain text only, line breaks kept. */}
             <div
               role="region"
               aria-label={t.textAria(terms.version)}
               data-testid="terms-text"
-              className="mt-1.5 whitespace-pre-wrap break-words border-y border-[var(--border-soft)] py-2.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]"
+              className="mt-1.5 whitespace-pre-wrap break-words border-y py-2.5 leading-relaxed text-muted-foreground"
             >
               {terms.text}
             </div>
             <div className="mt-3.5 flex items-center justify-between gap-3">
               {terms.status !== "UNPUBLISHED" && (
-                <p className="min-w-0 text-[12px] text-[var(--text-muted)]">
+                <p className="min-w-0 text-muted-foreground">
                   {terms.status === "PUBLISHED" ? t.inForceNote : t.retiredNote}
                 </p>
               )}
               {terms.status === "UNPUBLISHED" && (
                 <div className="ml-auto flex shrink-0 gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
                     disabled={busy}
                     onClick={() => openEdit(terms)}
-                    className={BUTTON}
                   >
                     {t.edit}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
                     disabled={busy}
                     onClick={() => {
                       setModalError(null);
                       setPending({ type: "publish", terms });
                     }}
-                    className={PRIMARY}
                   >
                     {t.publish}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -318,20 +312,20 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
     empty: string | null
   ) {
     return (
-      <section className="mt-5 first:mt-0" aria-label={title}>
-        <h3 className="mb-1.5 flex items-baseline gap-2 text-[11.5px] font-semibold text-[var(--text-muted)]">
+      <section className="flex flex-col gap-2" aria-label={title}>
+        <h3 className="flex items-baseline gap-2 text-sm font-medium">
           {title}
-          {hint && <span className="font-normal">{hint}</span>}
+          {hint && <span className="font-normal text-muted-foreground">{hint}</span>}
         </h3>
         {rows.length > 0 ? (
-          <ul className="divide-y divide-[var(--border-soft)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-            {rows.map(renderRow)}
-          </ul>
+          <SettingsCard className="overflow-hidden">
+            <ul className="divide-y">{rows.map(renderRow)}</ul>
+          </SettingsCard>
         ) : (
           empty && (
-            <p className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-4 py-3 text-[12.5px] text-[var(--text-muted)]">
-              {empty}
-            </p>
+            <SettingsCard>
+              <p className="px-4 py-3.5 text-muted-foreground">{empty}</p>
+            </SettingsCard>
           )
         )}
       </section>
@@ -371,12 +365,12 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
   if (items === null) return null;
 
   return (
-    <div data-testid="terms-settings">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <p className="text-[12px] text-[var(--text-muted)]">{t.intro}</p>
-        <button type="button" disabled={busy} onClick={openAdd} className={PRIMARY}>
+    <div data-testid="terms-settings" className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground">{t.intro}</p>
+        <Button variant="outline" disabled={busy} onClick={openAdd}>
           {t.add}
-        </button>
+        </Button>
       </div>
 
       {section(t.sectionPublished, null, inForce ? [inForce] : [], null)}
@@ -410,9 +404,7 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
           onCancel={() => setPending(null)}
           onConfirm={confirm}
         >
-          {pendingModal.note && (
-            <p className="mt-3 text-[12px] text-[var(--text-secondary)]">{pendingModal.note}</p>
-          )}
+          {pendingModal.note && <p className="text-muted-foreground">{pendingModal.note}</p>}
         </ActionConfirmModal>
       )}
     </div>

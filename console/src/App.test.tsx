@@ -743,7 +743,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     body.scrollTop = 40;
     fireEvent.scroll(body);
     expect(header.className).not.toContain("border-transparent");
-    expect(header.className).toContain("border-[var(--border-default)]");
+    expect(header.className).toContain("border-border");
     body.scrollTop = 0;
     fireEvent.scroll(body);
     expect(header.className).toContain("border-transparent");

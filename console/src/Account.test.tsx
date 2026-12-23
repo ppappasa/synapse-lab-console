@@ -308,8 +308,7 @@ describe("Account page", () => {
     for (const li of list()) {
       expect(li.className).toContain("border-b");
       // The faintest rule; the stronger one under each day's heading frames the days instead.
-      expect(li.className).toContain("border-[var(--border-faint)]");
-      expect(li.className).not.toContain("border-[var(--border-default)]");
+      expect(li.className).toContain("border-border/60");
     }
     expect(list()[0].textContent).toContain("스킬 버전 승인");
 
@@ -430,24 +429,15 @@ describe("Account page", () => {
       0,
     );
 
-    // Title lighter and smaller than before; labels and times lighter still.
-    const title = items[0].querySelector("div.font-medium")!;
-    expect(title.className).toContain("text-[12.5px]");
-    expect(title.className).toContain("text-[var(--text-soft)]");
-    expect(title.className).not.toContain("font-semibold");
-    expect(title.className).not.toContain("text-[var(--text-primary)]");
-    expect(items[0].querySelector("dt")!.className).toContain(
-      "text-[var(--text-muted)]",
-    );
-    expect(items[0].querySelector("dd")!.className).toContain(
-      "text-[var(--text-soft)]",
-    );
+    // The title is plain text; labels and times are muted and smaller.
+    const title = items[0].querySelector("time")!.parentElement!;
+    expect(title.className).not.toMatch(/font-(medium|semibold|bold)/);
+    expect(items[0].querySelector("dt")!.className).toContain("text-muted-foreground");
     // The time sits beside the title, lighter and smaller than it.
     const time = items[0].querySelector("time")!;
     expect(title.contains(time)).toBe(true);
-    expect(time.className).toContain("text-[var(--text-muted)]");
-    expect(time.className).toContain("text-[11.5px]");
-    expect(time.className).toContain("font-normal");
+    expect(time.className).toContain("text-muted-foreground");
+    expect(time.className).toContain("text-xs");
   });
 
   it("words the details in English when the console is", async () => {
@@ -735,7 +725,7 @@ describe("Account page", () => {
       // Not `disabled`, so the pointer and the keyboard still reach it for the tip.
       expect(button.getAttribute("aria-disabled")).toBe("true");
       expect((button as HTMLButtonElement).disabled).toBe(false);
-      expect(button.className).toContain("opacity-40");
+      expect(button.className).toContain("opacity-50");
     }
     expect(pencil.getAttribute("title")).toBeNull();
 
@@ -753,8 +743,8 @@ describe("Account page", () => {
     // A speech bubble in its own tip colors (turned light on the dark theme by the tokens), with
     // a tail that points at the control.
     const bubble = screen.getByRole("tooltip");
-    expect(bubble.className).toContain("bg-[var(--tooltip-bg)]");
-    expect(bubble.className).toContain("text-[var(--tooltip-fg)]");
+    expect(bubble.className).toContain("bg-foreground");
+    expect(bubble.className).toContain("text-background");
     expect(within(bubble).getByTestId("hover-tip-tail").className).toContain("rotate-45");
     fireEvent.mouseLeave(password.parentElement!);
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -990,7 +980,7 @@ describe("Account page", () => {
       const profile = screen.getByRole("region", { name: "프로필" });
       const button = within(profile).getByRole("button", { name: "로그아웃" });
       expect(profile.lastElementChild).toBe(button);
-      expect(button.previousElementSibling!.tagName).toBe("HR");
+      expect(button.previousElementSibling!.getAttribute("role")).toBe("separator");
       expect(
         screen
           .getByText("속한 그룹이 없습니다.")

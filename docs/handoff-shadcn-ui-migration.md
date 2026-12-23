@@ -31,6 +31,7 @@
 | 공용 부품 | `FilterMenu`, `PeriodFilter`, `ToolbarSearch`, `Pager`, `ActionConfirmModal` |
 | 목록 화면 | `ListScreen.tsx`의 `ScreenHeader`, `LedgerTable`, `LedgerRow`, `LedgerCell`, `DETAIL_FACTS`. 사용자·그룹·스킬·감사 로그·처리 이력이 쓴다 |
 | 팝업의 틀 | `ConsoleDialog`. 모든 팝업이 쓴다. 요청이 실패하면 `failure`로 팝업 안에 알린다(뒤 화면은 흐려져 읽을 수 없다). 다시 볼 수 없는 내용이면 `keepOnEscape`를 준다. 한 번만 보이는 값은 `OneTimeValueDialog`다 |
+| 설정 화면의 줄 | `SettingsList`의 `SettingsSection`, `SettingsCard`, `SettingsRow` |
 | 처리 중 버튼 | `BusyButton`에 `variant`와 `size`를 준다. `buttonVariants()`를 `className`에 넣지 않는다(외곽선이 투명해진다) |
 | 상태 글자와 아이콘 | `StatusIndicator`, `SummaryHeaderStrip`, `DecisionTimeline`. 빨강만 남겼다 |
 | 배지의 뜻 | `components/badge-variant.ts` |
@@ -42,7 +43,7 @@
 1. ~~상태 글자와 아이콘~~: 끝났다.
 2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)이다.
 3. ~~팝업~~: 옮겼다. `PasswordSettings`는 `PasswordChangeDialog`에 합쳤다.
-4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `AccountSettings`, `PolicySettings`, `SessionSettings`, `InactivitySettings`, `ServerInfoSettings`와 공용 `ToggleSwitch`, `InfoTip`, `SegmentedControl`.
+4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`가 남았다. 나머지 설정 화면과 공용 `ToggleSwitch`, `InfoTip`, `SegmentedControl`, `HoverTip`은 옮겼다.
 5. **스킬의 `읽기`**: `ContentReader`와 `ContentBrowser`의 큰 검색창. 검색창은 버튼이 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
 6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `signup/PageShell.tsx`, `LoginAccountParts.tsx`와 `App.tsx`의 로그인 화면.
 7. ~~이슈 #149 5단계(감사 로그와 처리 이력)~~: 끝났다. 34px 표는 `LedgerTable`의 `dense`, 날짜 줄은 `LedgerDay`다.

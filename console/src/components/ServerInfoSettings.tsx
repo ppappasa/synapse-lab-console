@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { AdminApiClient, AdminSystemStatusResponse } from "../lib/api-client";
 import { describeFailure, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
+import { SettingsCard } from "./SettingsList";
 
 export interface ServerInfoSettingsProps {
   api: AdminApiClient;
@@ -46,26 +49,24 @@ export function ServerInfoSettings({ api, lang = "ko", onError }: ServerInfoSett
 
   return (
     <>
-      <dl
-        data-testid="server-info"
-        className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]"
-      >
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-            <dt className="min-w-0">
-              <span className="block font-semibold text-[var(--text-primary)]">{row.label}</span>
-              <span className="mt-0.5 block text-[12px] text-[var(--text-muted)]">{row.help}</span>
-            </dt>
-            <dd className="min-w-0 truncate font-mono text-[12.5px] tabular-nums text-[var(--text-secondary)]">
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <SettingsCard>
+        <dl data-testid="server-info" className="divide-y">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3.5">
+              <dt className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium">{row.label}</span>
+                <span className="text-muted-foreground">{row.help}</span>
+              </dt>
+              <dd className="max-w-1/2 min-w-0 text-right font-mono break-words tabular-nums">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </SettingsCard>
       {status.forwardedHeaderIgnored && (
-        <p role="note" className="mt-3 text-[12px] text-[var(--text-secondary)]">
-          {t.clientAddressIgnored}
-        </p>
+        <Alert role="note" className="mt-4">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription>{t.clientAddressIgnored}</AlertDescription>
+        </Alert>
       )}
     </>
   );

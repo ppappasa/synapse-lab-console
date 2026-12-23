@@ -4,6 +4,7 @@ import { describeFailure, errorMessage, type Failure } from "../lib/admin-errors
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { FilterMenu } from "./FilterMenu";
+import { SettingsCard, SettingsRow } from "./SettingsList";
 
 /** The inactivity periods the server accepts, in days (ADR-0047). */
 export const INACTIVITY_DAY_PRESETS = [15, 30, 60, 90] as const;
@@ -62,12 +63,8 @@ export function InactivitySettings({ api, lang = "ko", onError }: InactivitySett
   }
 
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-        <div>
-          <p className="font-semibold text-[var(--text-primary)]">{s.inactivityLabel}</p>
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{s.inactivityHelp}</p>
-        </div>
+    <SettingsCard>
+      <SettingsRow label={s.inactivityLabel} help={s.inactivityHelp}>
         <FilterMenu
           menuLabel={s.inactivityAria}
           value={String(settings.days)}
@@ -84,7 +81,7 @@ export function InactivitySettings({ api, lang = "ko", onError }: InactivitySett
           align="right"
           disabled={saving}
         />
-      </div>
+      </SettingsRow>
 
       {choice !== null && (
         <ActionConfirmModal
@@ -100,6 +97,6 @@ export function InactivitySettings({ api, lang = "ko", onError }: InactivitySett
           onConfirm={save}
         />
       )}
-    </div>
+    </SettingsCard>
   );
 }

@@ -21,7 +21,7 @@ const TAIL = 14;
  * `aria-disabled` instead of `disabled`, which browsers do not send pointer events from), and the
  * tip opens above it on hover or keyboard focus and closes on leaving, on blur and on Escape.
  *
- * Drawn on the page's top layer at window coordinates, like `InfoTip`, so a scrolling pane never
+ * Drawn on the page's top layer at window coordinates, so a scrolling pane never
  * cuts it; it opens below only when the window has no room above.
  */
 export function HoverTip({ active, text, children }: HoverTipProps) {
@@ -83,7 +83,7 @@ export function HoverTip({ active, text, children }: HoverTipProps) {
             id={id}
             role="tooltip"
             style={place ? { top: place.top, left: place.left } : { top: 0, left: 0 }}
-            className={`pointer-events-none fixed z-50 w-max max-w-[280px] rounded-[var(--radius-lg)] bg-[var(--tooltip-bg)] px-3.5 py-2.5 text-left text-[12px] leading-relaxed text-[var(--tooltip-fg)] shadow-[var(--shadow-popover)] ${
+            className={`pointer-events-none fixed z-50 w-max max-w-[280px] rounded-md bg-foreground px-3 py-1.5 text-left text-xs leading-relaxed text-background ${
               place ? "" : "invisible"
             }`}
           >
@@ -94,7 +94,7 @@ export function HoverTip({ active, text, children }: HoverTipProps) {
                 data-testid="hover-tip-tail"
                 aria-hidden="true"
                 style={{ left: place.tail }}
-                className={`absolute h-2 w-2 -translate-x-1/2 rotate-45 bg-[var(--tooltip-bg)] ${
+                className={`absolute size-2 -translate-x-1/2 rotate-45 bg-foreground ${
                   place.below ? "-top-1" : "-bottom-1"
                 }`}
               />

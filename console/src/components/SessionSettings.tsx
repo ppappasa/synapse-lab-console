@@ -3,6 +3,7 @@ import type { AdminApiClient, AdminSessionResponse } from "../lib/api-client";
 import { describeFailure, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { FilterMenu } from "./FilterMenu";
+import { SettingsCard, SettingsRow } from "./SettingsList";
 
 /** The idle timeouts the server accepts, in minutes. There is no "no limit" (ADR-0023). */
 export const SESSION_IDLE_PRESETS = [15, 30, 60, 180, 360] as const;
@@ -53,12 +54,8 @@ export function SessionSettings({ api, lang = "ko", onError, onChanged }: Sessio
   }
 
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-        <div>
-          <p className="font-semibold text-[var(--text-primary)]">{t.sessionIdleLabel}</p>
-          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{t.sessionIdleHelp}</p>
-        </div>
+    <SettingsCard>
+      <SettingsRow label={t.sessionIdleLabel} help={t.sessionIdleHelp}>
         <FilterMenu
           menuLabel={t.sessionIdleAria}
           value={String(minutes)}
@@ -71,7 +68,7 @@ export function SessionSettings({ api, lang = "ko", onError, onChanged }: Sessio
           align="right"
           disabled={saving}
         />
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsCard>
   );
 }

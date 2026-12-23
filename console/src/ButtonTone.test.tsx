@@ -167,6 +167,20 @@ describe("Status words and icons", () => {
       "PasswordChangeDialog",
       "ContactVerificationDialog",
       "RecoveryRequestDetail",
+      "SettingsList",
+      "ToggleSwitch",
+      "InfoTip",
+      "HoverTip",
+      "SegmentedControl",
+      "PolicySettings",
+      "RetentionSettings",
+      "SessionSettings",
+      "InactivitySettings",
+      "ServerInfoSettings",
+      "TwoFactorSettings",
+      "DelegateSettings",
+      "TermsSettings",
+      "AccountSettings",
     ]) {
       expect(sources[`./components/${file}.tsx`], file).not.toMatch(/--status-|\bbtn-/);
     }
@@ -187,10 +201,10 @@ describe("Button colour classes", () => {
       .filter(([, text]) => text.includes("btn-primary"))
       .map(([file]) => file)
       .sort();
-    expect(black).toEqual(["./App.tsx", "./components/AccountSettings.tsx"]);
+    expect(black).toEqual(["./App.tsx"]);
     const account = sources["./components/AccountSettings.tsx"]!;
     const logout = account.slice(account.indexOf("onClick={() => void signOut()}"), account.indexOf("{t.common.logout}"));
-    expect(logout).toContain("btn-primary");
+    expect(logout).toContain('variant="default"');
     // In the console shell it is the sign-in button, once, and nothing else.
     const app = sources["./App.tsx"]!;
     expect(app.match(/btn-primary/g)).toHaveLength(1);

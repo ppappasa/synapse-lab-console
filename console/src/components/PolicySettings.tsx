@@ -10,6 +10,7 @@ import {
 } from "../lib/retention";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { RetentionSettings } from "./RetentionSettings";
+import { SettingsCard, SettingsRow } from "./SettingsList";
 import { ToggleSwitch } from "./ToggleSwitch";
 
 export interface PolicySettingsProps {
@@ -138,50 +139,36 @@ export function PolicySettings({ api, section, lang = "ko", onError }: PolicySet
   return (
     <div>
       {section === "policy" && (
-      <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-          <div>
-            <p
-              id="settings-signup-enabled-label"
-              className="font-semibold text-[var(--text-primary)]"
-            >
-              {t.settings.signupEnabledLabel}
-            </p>
-            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-              {t.settings.signupEnabledHelp}
-            </p>
-          </div>
-          <ToggleSwitch
-            checked={draft.signupEnabled}
-            labelledBy="settings-signup-enabled-label"
-            onChange={(next) => {
-              edit({ signupEnabled: next });
-              commit({ signupEnabled: next });
-            }}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-          <div>
-            <p
-              id="settings-skill-intake-label"
-              className="font-semibold text-[var(--text-primary)]"
-            >
-              {t.settings.skillIntakeLabel}
-            </p>
-            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-              {t.settings.skillIntakeHelp}
-            </p>
-          </div>
-          <ToggleSwitch
-            checked={draft.skillIntakeEnabled}
-            labelledBy="settings-skill-intake-label"
-            onChange={(next) => {
-              edit({ skillIntakeEnabled: next });
-              commit({ skillIntakeEnabled: next });
-            }}
-          />
-        </div>
-      </div>
+        <SettingsCard>
+          <SettingsRow
+            labelId="settings-signup-enabled-label"
+            label={t.settings.signupEnabledLabel}
+            help={t.settings.signupEnabledHelp}
+          >
+            <ToggleSwitch
+              checked={draft.signupEnabled}
+              labelledBy="settings-signup-enabled-label"
+              onChange={(next) => {
+                edit({ signupEnabled: next });
+                commit({ signupEnabled: next });
+              }}
+            />
+          </SettingsRow>
+          <SettingsRow
+            labelId="settings-skill-intake-label"
+            label={t.settings.skillIntakeLabel}
+            help={t.settings.skillIntakeHelp}
+          >
+            <ToggleSwitch
+              checked={draft.skillIntakeEnabled}
+              labelledBy="settings-skill-intake-label"
+              onChange={(next) => {
+                edit({ skillIntakeEnabled: next });
+                commit({ skillIntakeEnabled: next });
+              }}
+            />
+          </SettingsRow>
+        </SettingsCard>
       )}
       {section === "retention" && (
         <RetentionSettings
