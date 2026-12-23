@@ -4511,6 +4511,11 @@ export interface components {
              *     account was deleted (its login ID then is a tombstone).
              */
             actorLoginId?: string | null;
+            /**
+             * @description The actor's name, shown with the login ID. Absent when `actorLoginId` is, or the account has
+             *     no name.
+             */
+            actorName?: string | null;
             clientIp?: string | null;
             createdAt: string;
             id: string;
@@ -6274,9 +6279,9 @@ export interface operations {
                 from?: string | null;
                 /** @description Latest time, `YYYY-MM-DDTHH:MM:SSZ` */
                 to?: string | null;
-                /** @description `success`, or `other` for every result but `SUCCESS` */
+                /** @description `success`, `failure`, `denied` or `revoked` */
                 outcome?: string | null;
-                /** @description Actor login ID or target ID contains this text, ignoring case */
+                /** @description The actor's login ID or name, the target ID or the target's name (an account's login ID or name, a skill, a group) contains this text, ignoring case */
                 q?: string | null;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string | null;

@@ -61,7 +61,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Stage 4: Artifact CRUD, revision binding, encrypted delivery | integration, contract | critical path, rule protection | Provider contract tests | SQLite + blob tempdir | `tests/contract/tests/stage4_artifacts.rs`, `server/crates/domain/src/lib.rs` | required |
 | Stage 5: Shipped binary — install sequence, embedded console, live backup, restore onto fresh location | E2E, smoke | critical path, specialized protection | Shipped-binary E2E | `console/dist` | `server/crates/api/tests/e2e.rs` | required |
 | Stage 5: Backup/restore rehearsal with separated master key; corrupt-backup rejection | integration, contract | critical path, rule protection, specialized protection | Provider contract tests | SQLite + blob tempdir | `tests/contract/tests/stage5_backup_restore.rs` | required |
-| Keyset pagination of `created_at` ordered lists (admin users, audit logs, app skill catalog); the audit list names the actor by login ID and the target by its name, with no icon before the action (TEST-LIST-004) | integration | regression protection | Provider contract tests | SQLite tempdir | `tests/contract/tests/list_pagination.rs`, `console/src/AuditLogNames.test.tsx` | required |
+| Keyset pagination of `created_at` ordered lists (admin users, audit logs, app skill catalog); the audit list names the actor as `name(loginId)` and the target by its name, with no icon before the action (TEST-LIST-004) | integration | regression protection | Provider contract tests | SQLite tempdir | `tests/contract/tests/list_pagination.rs`, `console/src/AuditLogNames.test.tsx` | required |
 | Stage 6: Approval inbox pending counts and user decision history API | integration, contract | rule protection, critical path, specialized protection | Provider contract tests | SQLite tempdir | `tests/contract/tests/stage6_approval_inbox.rs` | required |
 | Stage 6: Console inbox navigation, pending badge, decision history screen | unit | rule protection, specialized protection | Consumer contract tests | None (jsdom) | `console/src/ApprovalInbox.test.tsx` | required |
 | Stage 6: Retention settings, automatic signup cleanup, manual history deletion | integration, contract, E2E | rule protection, specialized protection | Provider contract tests, Default server tests | SQLite tempdir | `tests/contract/tests/stage6_retention.rs`, `server/crates/api/tests/e2e.rs` | required |
@@ -75,6 +75,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Linked-client simulator: client rules of `docs/client-integration-auth.md` (refresh single-flight, 401/403 procedure) and the skill flows of `docs/skill-registry-design.md` §10, §12.3 against a temp server over HTTP | E2E, unit | critical path, regression protection, specialized protection | Linked-client simulator | Node 22+, `sqlite3`, built `synapse-lab-console` binary | `tools/linked-client-sim/src/scenarios.mjs`, `tools/linked-client-sim/src/skill-scenarios.mjs`, `tools/linked-client-sim/test/*.test.mjs` | required |
 | Mail (SMTP) connection: who changes it, validation, sealed password, test send, delete, console screen (ADR-0051) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_settings.rs`, `server/crates/api/src/mail.rs`, `console/src/IntegrationSettings.test.tsx` | required |
 | Open entrances limited per address, login ID and overall: signup, resubmission, app and console sign-in; address from trusted proxies only; in-memory counts; audit once; server information (issue #97, ADR-0052) | unit, contract, e2e | rule protection, specialized protection | Default server tests, Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `server/crates/api/src/client_ip.rs`, `server/crates/api/src/entry_limit.rs`, `tests/contract/tests/entry_limits.rs`, `console/src/ServerInfo.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S20`) | required |
+| Refused attempts in the audit log: wrong passwords, account locks, `403` of signed-in callers, no client address, result filters (issue #137, ADR-0058) | contract | rule protection, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, manual clock, jsdom | `tests/contract/tests/audit_security_events.rs`, `console/src/ListFilters.test.tsx` | required |
 | Forgotten password and login ID by app number matching: same-shape real and decoy answers, waiting then expired, one-time result, limits, console recovery pages (issue #83, ADR-0049) | contract, e2e, unit | rule protection, specialized protection, critical path | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `tests/contract/tests/two_factor_recovery.rs`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S21`) | required |
 | Outgoing mail queue and task: send, retries, expiry, limits, facts only, settings summary; proof of an account's email address by a mailed code (issue #93, ADR-0054) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_outbox.rs`, `tests/contract/tests/email_verification.rs`, `tests/contract/src/fake_smtp.rs`, `server/crates/api/src/mail_outbox.rs`, `console/src/EmailVerification.test.tsx`, `console/src/IntegrationSettings.test.tsx` | required |
 | Forgotten password and login ID asked of an administrator from the open pages: one answer, one request per usable account, approval resets or shows the ID once to the approver, deputies refused, own limits, console queue and open page (issue #83, ADR-0053) | contract, e2e, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, jsdom, built binary | `tests/contract/tests/recovery_request.rs`, `console/src/RecoveryRequest.test.tsx`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S22`) | required |
@@ -5001,6 +5002,96 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-storage --test upgrade_audit_log_indexes`
 - Evidence: Exit 0 (2026-12-18)
 
+### TEST-AUDIT-001 — Each Wrong App Password Is Kept and the Lock Once
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: Five wrong app sign-ins, one more while locked, and one after the lock ran out
+- Observable expectation: Each checked password leaves one `auth.login` `FAILURE` with the account as target, no actor, `{attempts, locked}` and no address; the fifth adds one `auth.locked`; the refusal while locked adds nothing; the next failure after the lock locks and is recorded again; no typed password is anywhere in the log
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_001_each_wrong_app_password_is_kept_and_the_lock_once`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-AUDIT-002 — An Unknown Login ID Leaves Nothing
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: A wrong sign-in with an unknown login ID on both sign-ins
+- Observable expectation: The audit log gains no row
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_002_an_unknown_login_id_leaves_nothing`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-AUDIT-003 — Console Failures Are Capped per Account and Address
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: Eight wrong console passwords from one address, one from another, one more after 15 minutes
+- Observable expectation: Five records, then one more for the other address and one after the window; no actor, metadata or address; no account lock
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_003_console_failures_are_kept_five_per_account_and_address`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-AUDIT-004 — A Wrong Current Password in the App Names Its Session Holder
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: A password change with a wrong current password over a bearer session
+- Observable expectation: One `auth.password_check` `FAILURE` whose actor is the account, with `{attempts: 1, locked: false}`
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_004_a_wrong_current_password_in_the_app_names_its_session_holder`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-AUDIT-005 — A Refused Request Is Kept Once in Ten Minutes
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: A member without a role repeats an admin request with a query, asks another route and posts without the CSRF header; skill access is switched off and the app lists skills twice; ten minutes pass; a revoked account signs in
+- Observable expectation: One `access.denied` `DENIED` per caller, route, method and code, with the route's shape as target and never the query; a new one after ten minutes; the unauthenticated `403` adds none
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_005_a_refused_request_of_a_signed_in_caller_is_kept_once_in_ten_minutes`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-AUDIT-006 — The Audit List Filters by Result and Finds an Account by Login ID
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #137, [ADR-0058](docs/adr/0058-audit-refused-attempts.md)
+- Representative input: A refused request and a failed sign-in, then the list filtered by each result and searched by the login ID
+- Observable expectation: `failure`, `denied` and `revoked` return only their own rows, the search finds the failed sign-in that has no actor, and `outcome=other` is `400`
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`
+- Test node: `test_audit_006_the_list_filters_by_result_and_finds_an_account_by_its_login_id`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
+- Evidence: Exit 0 — 6 passed (2026-12-23)
+
 ## 5. Manual Verification Exits
 
 Use only when automation is genuinely unavailable.
@@ -5024,7 +5115,6 @@ Use only when automation is genuinely unavailable.
 | P2 | Admin console artifact management | `docs/architecture.md` §8 defers artifact list/delete/retention screens to a later release | Plan with the console roadmap | missing |
 | P1 | `packaging/install.sh`, `synapse-lab-console.service`, `packaging/Dockerfile` | Written and syntax-checked only; never executed (no Linux/systemd or Docker on the development machine) | Run the clean-host rehearsal in §5 and record the log | missing |
 | P2 | `TEST-UI-001` | Server-side embedding, CSP header and cache headers are tested; only the sign-in, user approval and decision history screens have been loaded in headless Chrome against a debug build (2026-12-03, no console errors), not the packaged binary or the other screens | Open `/console/` from the packaged binary in a browser and confirm no CSP violations in the console log | in progress |
-| P2 | Client IP behind the proxy | `X-Forwarded-For` is not read, so audit logs have no client IP; the packaged nginx example sets the header already | Implement trusted-proxy handling from `docs/architecture.md` §5 | missing |
 | P2 | Per-user download view | Downloads are audited (`skill.download`, `artifact.download`) but the console shows no per-user summary, so spotting a user to block means reading the audit log | Add a per-user download count and recent list to the user detail | missing |
 | P2 | Background cleanup (GC) | Only rejected and unprocessed signups, rejected or withdrawn skill versions and deletion requests, and expired notifications are cleaned up (`TEST-RET-002`, `TEST-RET-005`, `TEST-RET-007`, `TEST-NTF-006`). Expired uploads, idempotency keys, tokens, and unreferenced ciphertext are never removed; backups skip ciphertext already gone only for deleted records | Implement the jobs listed in `docs/architecture.md` §5 | missing |
 | P2 | Admin console system menu | `docs/architecture.md` §8 lists backup status; `/admin/api/system/status` has none | Record the last backup in the database and expose it through the contract | missing |

@@ -885,7 +885,7 @@
           {
             "name": "outcome",
             "in": "query",
-            "description": "`success`, or `other` for every result but `SUCCESS`",
+            "description": "`success`, `failure`, `denied` or `revoked`",
             "required": false,
             "schema": {
               "type": "string",
@@ -895,7 +895,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Actor login ID or target ID contains this text, ignoring case",
+            "description": "The actor's login ID or name, the target ID or the target's name (an account's login ID or name, a skill, a group) contains this text, ignoring case",
             "required": false,
             "schema": {
               "type": "string",
@@ -15599,6 +15599,11 @@
           "actorLoginId": {
             "type": "string",
             "description": "The actor's login ID, for display. Absent when the system acted, the account row is gone, or the\naccount was deleted (its login ID then is a tombstone).",
+            "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "description": "The actor's name, shown with the login ID. Absent when `actorLoginId` is, or the account has\nno name.",
             "nullable": true
           },
           "clientIp": {

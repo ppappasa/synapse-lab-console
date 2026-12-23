@@ -169,9 +169,9 @@ describe("List toolbars", () => {
     );
     expectToolbarOrder(["결과", "기간"]);
     expect(filterButton("기간").textContent).toBe("기간:최근 30일");
-    pick("결과", "성공 외");
+    pick("결과", "거부");
     await waitFor(() =>
-      expect(lastQuery(calls, "/admin/api/audit-logs").get("outcome")).toBe("other")
+      expect(lastQuery(calls, "/admin/api/audit-logs").get("outcome")).toBe("denied")
     );
     search("console.admin");
     await waitFor(() =>

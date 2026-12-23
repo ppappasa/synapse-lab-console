@@ -1172,7 +1172,9 @@ export interface ConsoleMessages {
     outcomeAria: string;
     outcomeAll: string;
     outcomeSuccess: string;
-    outcomeOther: string;
+    outcomeFailure: string;
+    outcomeDenied: string;
+    outcomeRevoked: string;
     periodLabel: string;
     periodAria: string;
     searchAria: string;
@@ -1812,7 +1814,7 @@ const KO_MESSAGES: ConsoleMessages = {
     scanWarningMore: (count) => `외 ${count}건`,
   },
   userSearch: {
-    placeholder: "이름 또는 아이디로 검색",
+    placeholder: "아이디, 이름 검색",
     listAria: (label) => `${label} 결과`,
     clearAria: (label) => `${label} 선택 해제`,
     searching: "검색 중...",
@@ -2246,7 +2248,7 @@ const KO_MESSAGES: ConsoleMessages = {
     summaryDeleted: "폐기",
     lockedBannerBadge: (count) => `일시 잠금 ${count}명`,
     lockedBannerHelp: "로그인 실패가 반복되어 일시 잠금 상태인 계정이 있습니다.",
-    searchPlaceholder: "아이디 또는 이름 검색",
+    searchPlaceholder: "아이디, 이름 검색",
     statusFilterAria: "상태 필터",
     statusFilterLabel: "상태",
     statusAll: "전체",
@@ -2526,7 +2528,7 @@ const KO_MESSAGES: ConsoleMessages = {
     requestDeleteFailed: (name) => `그룹 '${name}' 삭제 요청을 제출하지 못했습니다.`,
     requestWithdrawFailed: "그룹 요청을 취소하지 못했습니다.",
     requestsLoadFailed: "그룹 요청 목록을 불러오지 못했습니다.",
-    candidateSearchPlaceholder: "이름 또는 아이디로 검색",
+    candidateSearchPlaceholder: "아이디, 이름 검색",
     candidateSearching: "검색 중...",
     candidateEmpty: "일치하는 활성 사용자가 없습니다.",
     candidateFailed: "사용자를 검색하지 못했습니다.",
@@ -2558,11 +2560,13 @@ const KO_MESSAGES: ConsoleMessages = {
     outcomeAria: "결과 필터",
     outcomeAll: "전체",
     outcomeSuccess: "성공",
-    outcomeOther: "성공 외",
+    outcomeFailure: "실패",
+    outcomeDenied: "거부",
+    outcomeRevoked: "철회",
     periodLabel: "기간",
     periodAria: "기간 필터",
-    searchAria: "행위자 아이디 또는 대상 검색",
-    searchPlaceholder: "행위자 아이디, 대상 ID 검색",
+    searchAria: "행위자 또는 대상의 아이디·이름 검색",
+    searchPlaceholder: "아이디, 이름 검색",
     title: "감사 로그",
     subtitle: "로그인, 승인, 키 발급, 평문 열람, 차단 및 폐기 이력을 시간 순으로 조회합니다.",
     inspectorResizeLabel: "감사 로그 상세 패널 너비 조절",
@@ -3031,6 +3035,9 @@ const KO_MESSAGES: ConsoleMessages = {
         "account.phone_verified": "전화번호 인증 완료",
         "account.phone_verification_failed": "전화번호 인증 코드 확인 실패",
         "auth.login": "로그인",
+        "auth.password_check": "앱 비밀번호 확인 실패",
+        "auth.locked": "로그인 실패로 계정 잠금",
+        "access.denied": "권한이 없는 요청",
         "auth.logout": "로그아웃",
         "auth.password_change": "비밀번호 변경",
         "user.approve": "사용자 승인",
@@ -3429,7 +3436,7 @@ const EN_MESSAGES: ConsoleMessages = {
     scanWarningMore: (count) => `and ${count} more`,
   },
   userSearch: {
-    placeholder: "Search by name or ID",
+    placeholder: "Search ID or name",
     listAria: (label) => `${label} results`,
     clearAria: (label) => `Clear ${label}`,
     searching: "Searching...",
@@ -3869,7 +3876,7 @@ const EN_MESSAGES: ConsoleMessages = {
     summaryDeleted: "Disposed",
     lockedBannerBadge: (count) => `Locked ${count}`,
     lockedBannerHelp: "Some accounts are temporarily locked after repeated failed sign-ins.",
-    searchPlaceholder: "Search by ID or name",
+    searchPlaceholder: "Search ID or name",
     statusFilterAria: "Status filter",
     statusFilterLabel: "Status",
     statusAll: "All",
@@ -4149,7 +4156,7 @@ const EN_MESSAGES: ConsoleMessages = {
     requestDeleteFailed: (name) => `Could not submit deletion request for '${name}'.`,
     requestWithdrawFailed: "Could not withdraw the group request.",
     requestsLoadFailed: "Could not load group requests.",
-    candidateSearchPlaceholder: "Search by name or ID",
+    candidateSearchPlaceholder: "Search ID or name",
     candidateSearching: "Searching...",
     candidateEmpty: "No matching active users.",
     candidateFailed: "Could not search users.",
@@ -4181,11 +4188,13 @@ const EN_MESSAGES: ConsoleMessages = {
     outcomeAria: "Result filter",
     outcomeAll: "All",
     outcomeSuccess: "Success",
-    outcomeOther: "Other than success",
+    outcomeFailure: "Failure",
+    outcomeDenied: "Denied",
+    outcomeRevoked: "Revoked",
     periodLabel: "Period",
     periodAria: "Period filter",
-    searchAria: "Search actor ID or target",
-    searchPlaceholder: "Search actor ID or target ID",
+    searchAria: "Search actor or target ID or name",
+    searchPlaceholder: "Search ID or name",
     title: "Audit Logs",
     subtitle: "Chronological log of logins, approvals, key issuance, plaintext inspection, and revocations.",
     inspectorResizeLabel: "Resize audit log detail panel",
@@ -4655,6 +4664,9 @@ const EN_MESSAGES: ConsoleMessages = {
         "account.phone_verified": "Verified the phone number",
         "account.phone_verification_failed": "Phone code check failed",
         "auth.login": "Signed in",
+        "auth.password_check": "App password check failed",
+        "auth.locked": "Account locked after failed sign-ins",
+        "access.denied": "Request without permission",
         "auth.logout": "Signed out",
         "auth.password_change": "Changed own password",
         "user.approve": "Approved a user",

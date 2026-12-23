@@ -5,7 +5,7 @@
 //! filters.
 //! TEST-LIST-003: the filters of the user and audit log lists narrow both the rows and the
 //! total, and refuse values they do not know.
-//! TEST-LIST-004: the audit list names the acting account by login ID and the target by its name.
+//! TEST-LIST-004: the audit list names the acting account by name and login ID, and the target by its name.
 
 use std::collections::HashSet;
 
@@ -295,6 +295,7 @@ async fn test_list_004_audit_log_names_actor_and_target() {
 
     let user = row("aud_user");
     assert_eq!(user.actor_login_id.as_deref(), Some("sysadmin"));
+    assert_eq!(user.actor_name.as_deref(), Some("System Admin"));
     assert_eq!(user.target_name.as_deref(), Some("sysadmin"));
     assert_eq!(user.actor_id.as_deref(), Some(admin_id.as_str()));
     assert_eq!(user.target_id.as_deref(), Some(admin_id.as_str()));
@@ -313,6 +314,8 @@ async fn test_list_004_audit_log_names_actor_and_target() {
     assert_eq!(name("aud_session"), None);
     assert_eq!(name("aud_not_user").as_deref(), None);
 
+    assert_eq!(system.actor_name, None);
+
     let gone = row("aud_gone");
     assert_eq!(gone.actor_id.as_deref(), Some("usr_gone"));
     assert_eq!((gone.actor_login_id, gone.target_name), (None, None));
@@ -321,6 +324,37 @@ async fn test_list_004_audit_log_names_actor_and_target() {
     let deleted = row("aud_deleted");
     assert_eq!(deleted.actor_id.as_deref(), Some("usr_del"));
     assert_eq!((deleted.actor_login_id, deleted.target_name), (None, None));
+    assert_eq!(deleted.actor_name, None);
+
+    // The search finds rows by what the list shows, ignoring case: names as well as IDs.
+    async fn found(admin: &TestClient, q: &str) -> Vec<String> {
+        let resp = admin.get(&format!("/admin/api/audit-logs?q={q}")).await;
+        assert_eq!(resp.status, StatusCode::OK, "{q}");
+        let list: AuditLogListResponse = resp.json();
+        assert_eq!(list.total as usize, list.items.len(), "{q}");
+        let mut ids: Vec<String> = list
+            .items
+            .into_iter()
+            .filter(|a| a.action == "seed.event")
+            .map(|a| a.id)
+            .collect();
+        ids.sort();
+        ids
+    }
+    // The actor's name, and the same account's name as a target: every row it acted in.
+    let acted = found(&admin, "system%20ADMIN").await;
+    assert_eq!(acted.len(), 9, "{acted:?}");
+    assert!(acted.contains(&"aud_user".to_owned()));
+    assert_eq!(
+        found(&admin, "review-TOOL").await,
+        ["aud_skill", "aud_ver_numbered", "aud_ver_pending"]
+    );
+    assert_eq!(
+        found(&admin, "platform%20team").await,
+        ["aud_group", "aud_req_delete"]
+    );
+    assert_eq!(found(&admin, "new%20team").await, ["aud_req_create"]);
+    assert!(found(&admin, "no-such-name").await.is_empty());
 }
 
 #[tokio::test]
@@ -619,7 +653,7 @@ async fn test_list_003_user_and_audit_filters() {
         .unwrap();
     }
     let audit = "/admin/api/audit-logs";
-    assert_eq!(count(&admin, &format!("{audit}?outcome=other")).await, 1);
+    assert_eq!(count(&admin, &format!("{audit}?outcome=revoked")).await, 1);
     let all = count(&admin, audit).await;
     assert_eq!(
         count(&admin, &format!("{audit}?outcome=success")).await,
@@ -635,5 +669,5 @@ async fn test_list_003_user_and_audit_filters() {
         .await,
         2
     );
-    assert_refused(&admin, &format!("{audit}?outcome=denied")).await;
+    assert_refused(&admin, &format!("{audit}?outcome=other")).await;
 }

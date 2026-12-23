@@ -1008,8 +1008,8 @@ export class AdminApiClient {
     params: {
       actor?: string;
       target?: string;
-      outcome?: "success" | "other";
-      /** Actor login ID or target ID contains this text. */
+      outcome?: "success" | "failure" | "denied" | "revoked";
+      /** Actor or target name, login ID or target ID contains this text. */
       q?: string;
       from?: string;
       to?: string;

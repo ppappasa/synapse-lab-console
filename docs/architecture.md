@@ -210,7 +210,7 @@ upstream Orca가 형식을 바꾸면 병합할 때 `schemaVersion`과 기준 데
 | `server_identity` | server_id, 마스터 키로 감싼 아이디 예약용 HMAC 비밀값 (한 행) |
 | `idempotency_keys` | user_id, route, key, 요청 해시, 응답, 만료 |
 | `policies` | 기능 플래그, 설정 |
-| `audit_logs` | 시각, 행위자, 행위, 대상, IP, 결과 (추가만 가능) |
+| `audit_logs` | 시각, 행위자, 행위, 대상, 결과 (추가만 가능). 접속 IP는 수집하지 않는다([ADR-0058](adr/0058-audit-refused-attempts.md)) |
 
 서버 하나가 한 조직이므로 조직 테이블은 두지 않는다. 스킬 이름은 삭제되지 않은 스킬과 만료되지 않은 업로드 예약 사이에서 유일하다.
 
@@ -218,7 +218,7 @@ upstream Orca가 형식을 바꾸면 병합할 때 `schemaVersion`과 기준 데
 
 - **상태 점검**: 무인증 `/healthz`(프로세스 생존)와 `/readyz`(DB·마스터 키·파일 저장소 점검)를 제공한다.
 - **주기 정리(GC)**: 백그라운드 작업이 만료된 `skill_uploads`(30분), `idempotency_keys`, 폐기 토큰 해시(30일), 반려·미처리 가입 신청과 반려·취소된 스킬 버전(설정한 보존 기간, 기본 90일, 설정에서 끌 수 있음. [ADR-0008](adr/0008-retention-and-decision-history-deletion.md)), 만료된 세션·아티팩트, 참조 없는 암호문 파일을 주기적으로 정리한다. 이 가운데 반려·미처리 가입 신청 정리만 구현했고 나머지는 아직이다(`TESTS.md`의 Background cleanup 항목).
-- **프록시 IP 식별**: 리버스 프록시 뒤에서 실행할 때는 명시적으로 설정한 신뢰 프록시 대역에서 온 요청만 `X-Forwarded-For`를 신뢰한다. 그 외 요청은 소켓 피어 IP를 사용해 레이트리밋·감사 로그 IP 스푸핑을 막는다. 아직 구현하지 않아 IP별 제한이 없고 감사 로그에 클라이언트 IP가 남지 않는다(`TESTS.md`의 Client IP behind the proxy 항목).
+- **프록시 IP 식별**: 리버스 프록시 뒤에서 실행할 때는 명시적으로 설정한 신뢰 프록시 대역에서 온 요청만 `X-Forwarded-For`를 신뢰한다. 그 외 요청은 소켓 피어 IP를 사용해 레이트리밋 IP 스푸핑을 막는다([ADR-0052](adr/0052-open-entrance-limits.md)). 이 주소는 접수 제한을 메모리에서 세는 데만 쓰고 감사 로그에는 남기지 않는다([ADR-0058](adr/0058-audit-refused-attempts.md)).
 - **부트스트랩**: 최초 시스템 관리자 생성과 마스터 키·서명 키 초기화는 서버 CLI 하위 명령으로만 수행한다.
 
 ### 서버 키 보관

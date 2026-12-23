@@ -150,11 +150,39 @@ pub(crate) async fn issue_app_session_tx(
 /// Counts one wrong password for login, signup resubmission and password change alike, and locks
 /// the account at the fifth. The count is increased in the database, so parallel wrong guesses are
 /// all counted instead of overwriting each other.
+///
+/// The count and its audit records commit together (ADR-0058): one `action` `FAILURE` record per
+/// wrong password, and one `auth.locked` when this answer is what locks the account. `actor_id` is
+/// `None` where the caller has not signed in. Neither record holds anything the caller typed.
 pub(crate) async fn record_failed_login_attempt(
     state: &AppState,
     user_id: &str,
     now_unix: i64,
+    actor_id: Option<&str>,
+    action: &str,
 ) -> Result<(), ApiError> {
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|_| ApiError::internal("begin failed_count tx"))?;
+    // Writing first takes the write lock, so only one of several parallel answers sees the
+    // account go from unlocked to locked.
+    sqlx::query("UPDATE users SET version = version WHERE id = ?")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| ApiError::internal("lock user for failed_count"))?;
+    let (before,): (Option<String>,) =
+        sqlx::query_as("SELECT locked_until FROM users WHERE id = ?")
+            .bind(user_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| ApiError::internal("read locked_until"))?;
+    let was_locked = before
+        .and_then(|s| s.parse::<i64>().ok())
+        .is_some_and(|until| until > now_unix);
+    let until = now_unix + LOCKOUT_DURATION_SECONDS;
     sqlx::query(
         r#"UPDATE users
            SET failed_count = failed_count + 1,
@@ -162,11 +190,46 @@ pub(crate) async fn record_failed_login_attempt(
            WHERE id = ?3"#,
     )
     .bind(LOCKOUT_MAX_FAILURES)
-    .bind((now_unix + LOCKOUT_DURATION_SECONDS).to_string())
+    .bind(until.to_string())
     .bind(user_id)
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(|_| ApiError::internal("update failed_count"))?;
+    let (attempts,): (i64,) = sqlx::query_as("SELECT failed_count FROM users WHERE id = ?")
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| ApiError::internal("read failed_count"))?;
+    let locked = attempts >= LOCKOUT_MAX_FAILURES;
+    record_audit_tx(
+        &mut tx,
+        now_unix,
+        actor_id,
+        action,
+        "user",
+        Some(user_id),
+        None,
+        "FAILURE",
+        Some(&json!({ "attempts": attempts, "locked": locked })),
+    )
+    .await?;
+    if locked && !was_locked {
+        record_audit_tx(
+            &mut tx,
+            now_unix,
+            actor_id,
+            "auth.locked",
+            "user",
+            Some(user_id),
+            None,
+            "FAILURE",
+            Some(&json!({ "attempts": attempts, "lockedUntil": format_unix_utc(until) })),
+        )
+        .await?;
+    }
+    tx.commit()
+        .await
+        .map_err(|_| ApiError::internal("commit failed_count"))?;
     Ok(())
 }
 
@@ -559,7 +622,8 @@ pub async fn v1_signups_resubmit(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&req.current_password, hash_ref) {
-        record_failed_login_attempt(&state, &user_id, now_unix).await?;
+        record_failed_login_attempt(&state, &user_id, now_unix, None, "auth.password_check")
+            .await?;
         return Err(ApiError::unauthorized(
             "invalid_credentials",
             "Invalid login ID or password",
@@ -820,7 +884,7 @@ async fn login_checked(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&req.password, hash_ref) {
-        record_failed_login_attempt(&state, &user_id, now_unix).await?;
+        record_failed_login_attempt(&state, &user_id, now_unix, None, "auth.login").await?;
         return Err(ApiError::unauthorized(
             "invalid_credentials",
             "Invalid login ID or password",
@@ -1085,7 +1149,10 @@ pub async fn v1_auth_password(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&req.current_password, hash_ref) {
-        record_failed_login_attempt(&state, &user_id, now_unix).await?;
+        // A change token is not a sign-in, so only a signed-in caller is named as the actor.
+        let actor = matches!(source, AuthSource::ActiveSession { .. }).then_some(user_id.as_str());
+        record_failed_login_attempt(&state, &user_id, now_unix, actor, "auth.password_check")
+            .await?;
         return Err(ApiError::unauthorized(
             "invalid_credentials",
             "Current password is incorrect",

@@ -75,7 +75,8 @@ pub async fn v1_reactivation_request_create(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&req.password, hash) {
-        record_failed_login_attempt(&state, &user_id, now_unix).await?;
+        record_failed_login_attempt(&state, &user_id, now_unix, None, "auth.password_check")
+            .await?;
         return Err(invalid());
     }
     // An account unused long enough may not have been swept yet.

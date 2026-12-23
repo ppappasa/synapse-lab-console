@@ -24,6 +24,7 @@ const ITEMS = [
     createdAt: "2026-12-22T01:00:00Z",
     actorId: "usr_actor1",
     actorLoginId: "kim.admin",
+    actorName: "김관리",
     action: "user.approve",
     targetType: "user",
     targetId: "usr_target1",
@@ -94,7 +95,10 @@ describe("Audit log actor, target and name", () => {
   it("names the actor and the target in their own columns, falling back to the internal ID", async () => {
     await openAudit();
     const named = screen.getByText("user.approve").closest("tr")!;
-    expect(within(named).getByText("kim.admin")).toBeTruthy();
+    // The actor reads as `name(loginId)`; an actor without a name is the login ID alone.
+    expect(within(named).getByText("김관리").closest("td")!.textContent).toBe("김관리(kim.admin)");
+    const revoked = screen.getByText("auth.refresh_reuse_detected").closest("tr")!;
+    expect(within(revoked).getByText("kim.admin")).toBeTruthy();
     expect(within(named).getByText("user")).toBeTruthy();
     expect(within(named).getByText("lee.user")).toBeTruthy();
     expect(within(named).queryByText("usr_actor1")).toBeNull();
