@@ -12,9 +12,9 @@ use synapse_lab_crypto::{generate_prefixed_id, hash_token};
 use synapse_lab_domain::{format_unix_utc, AdminRole, DelegateKind};
 
 use crate::delegation::active_delegations;
-use crate::denial_audit::note_caller;
 use crate::dto::AdminSettingsDto;
 use crate::error::ApiError;
+use crate::request_log::note_caller;
 use crate::state::AppState;
 
 pub const ADMIN_COOKIE_NAME: &str = "synapse_lab_console_session";

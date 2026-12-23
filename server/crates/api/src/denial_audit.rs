@@ -6,10 +6,9 @@
 //! or the body. The same refusal is written once in ten minutes, so a caller cannot grow the
 //! never deleted log by repeating it.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use axum::extract::{MatchedPath, Request, State};
-use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
@@ -19,28 +18,18 @@ use tracing::warn;
 
 use crate::auth_extractors::record_audit_tx;
 use crate::error::{ApiError, ErrorCode};
+use crate::request_log::CallerSlot;
 use crate::state::AppState;
 
 const REPEAT_WINDOW_SECONDS: i64 = 10 * 60;
 
-/// Filled by the extractor that authenticated the request.
-#[derive(Clone, Default)]
-struct CallerSlot(Arc<OnceLock<String>>);
-
-/// Names the signed-in caller of this request.
-pub(crate) fn note_caller(parts: &Parts, user_id: &str) {
-    if let Some(slot) = parts.extensions.get::<CallerSlot>() {
-        let _ = slot.0.set(user_id.to_owned());
-    }
-}
-
 pub(crate) async fn record_denials(
     State(state): State<Arc<AppState>>,
-    mut req: Request,
+    req: Request,
     next: Next,
 ) -> Response {
-    let slot = CallerSlot::default();
-    req.extensions_mut().insert(slot.clone());
+    // Put there by the request log, the layer outside this one.
+    let slot = req.extensions().get::<CallerSlot>().cloned();
     let route = req
         .extensions()
         .get::<MatchedPath>()
@@ -48,7 +37,8 @@ pub(crate) async fn record_denials(
     let method = req.method().as_str().to_owned();
     let res = next.run(req).await;
     if res.status() == StatusCode::FORBIDDEN {
-        if let (Some(user_id), Some(route)) = (slot.0.get(), route) {
+        let user_id = slot.as_ref().and_then(CallerSlot::user_id);
+        if let (Some(user_id), Some(route)) = (user_id, route) {
             let code = res.extensions().get::<ErrorCode>().map(|c| c.0.as_str());
             let code = code.unwrap_or("forbidden");
             // The refusal stands whether or not it could be written down.

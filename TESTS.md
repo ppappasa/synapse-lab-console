@@ -76,6 +76,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Mail (SMTP) connection: who changes it, validation, sealed password, test send, delete, console screen (ADR-0051) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_settings.rs`, `server/crates/api/src/mail.rs`, `console/src/IntegrationSettings.test.tsx` | required |
 | Open entrances limited per address, login ID and overall: signup, resubmission, app and console sign-in; address from trusted proxies only; in-memory counts; audit once; server information (issue #97, ADR-0052) | unit, contract, e2e | rule protection, specialized protection | Default server tests, Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `server/crates/api/src/client_ip.rs`, `server/crates/api/src/entry_limit.rs`, `tests/contract/tests/entry_limits.rs`, `console/src/ServerInfo.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S20`) | required |
 | Refused attempts in the audit log: wrong passwords, account locks, `403` of signed-in callers, no client address, result filters (issue #137, ADR-0058) | contract | rule protection, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, manual clock, jsdom | `tests/contract/tests/audit_security_events.rs`, `console/src/ListFilters.test.tsx` | required |
+| Server log line of a request: request ID on every answer and log line, levels, nothing the caller sent (issue #138, ADR-0059) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests | SQLite tempdir, captured log | `tests/contract/tests/request_log.rs`, `server/crates/api/src/request_log.rs` | required |
 | Forgotten password and login ID by app number matching: same-shape real and decoy answers, waiting then expired, one-time result, limits, console recovery pages (issue #83, ADR-0049) | contract, e2e, unit | rule protection, specialized protection, critical path | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `tests/contract/tests/two_factor_recovery.rs`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S21`) | required |
 | Outgoing mail queue and task: send, retries, expiry, limits, facts only, settings summary; proof of an account's email address by a mailed code (issue #93, ADR-0054) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_outbox.rs`, `tests/contract/tests/email_verification.rs`, `tests/contract/src/fake_smtp.rs`, `server/crates/api/src/mail_outbox.rs`, `console/src/EmailVerification.test.tsx`, `console/src/IntegrationSettings.test.tsx` | required |
 | Forgotten password and login ID asked of an administrator from the open pages: one answer, one request per usable account, approval resets or shows the ID once to the approver, deputies refused, own limits, console queue and open page (issue #83, ADR-0053) | contract, e2e, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, jsdom, built binary | `tests/contract/tests/recovery_request.rs`, `console/src/RecoveryRequest.test.tsx`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S22`) | required |
@@ -5091,6 +5092,81 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test node: `test_audit_006_the_list_filters_by_result_and_finds_an_account_by_its_login_id`
 - Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
 - Evidence: Exit 0 — 6 passed (2026-12-23)
+
+### TEST-REQLOG-001 — A Failed Request Is Found by the ID of Its Answer
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #138, [ADR-0059](docs/adr/0059-request-log-for-failed-requests.md)
+- Representative input: The audit list with a search word while its table is missing
+- Observable expectation: `500` with one `X-Request-Id`; the internal error line and one `ERROR` line carry that ID, the latter with method, route shape, status, code, duration and caller; the search word is in neither
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_reqlog_001_a_failed_request_is_found_by_the_id_of_its_answer`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 4 passed (2026-12-23)
+
+### TEST-REQLOG-002 — Other Requests Are Debug Lines Without Anything Sent
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #138, [ADR-0059](docs/adr/0059-request-log-for-failed-requests.md)
+- Representative input: An unknown user ID with a query, a forwarded address and a user agent; the app with and without a session; a path no route answers
+- Observable expectation: One `DEBUG` line each with the route shape or `unmatched`, the caller only when signed in, and none of what was sent
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_reqlog_002_other_requests_are_debug_lines_without_anything_sent`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 4 passed (2026-12-23)
+
+### TEST-REQLOG-003 — The Server Makes the ID
+
+- State: covered
+- Purpose: specialized protection
+- Source: issue #138, [ADR-0059](docs/adr/0059-request-log-for-failed-requests.md)
+- Representative input: Probe, console page and unknown path, each sent with an `X-Request-Id` of the caller
+- Observable expectation: Every answer carries one new ID and never the sent one
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_reqlog_003_the_server_makes_the_id_and_every_answer_has_its_own`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 4 passed (2026-12-23)
+
+### TEST-REQLOG-004 — Levels by Status and Duration
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #138, [ADR-0059](docs/adr/0059-request-log-for-failed-requests.md)
+- Representative input: `2xx`, `4xx` and `5xx` just under and at three seconds
+- Observable expectation: `5xx` is an error at any duration; three seconds or more is a warning; the rest is debug
+- Level: unit
+- Execution group: Default server tests
+- Boundary: None
+- Test file: `server/crates/api/src/request_log.rs`
+- Test node: `test_reqlog_004_failures_are_errors_and_slow_requests_warnings`
+- Command: `cargo test -p synapse-lab-api --lib request_log`
+- Evidence: Exit 0 — 1 passed (2026-12-23)
+
+### TEST-REQLOG-005 — Work Done After the Answer Keeps the ID
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #138, [ADR-0059](docs/adr/0059-request-log-for-failed-requests.md)
+- Representative input: A recovery request for an administrator that cannot be filed
+- Observable expectation: The usual `202`; the warning about it carries the ID of that answer and no login ID
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_reqlog_005_work_done_after_the_answer_keeps_the_id`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 4 passed (2026-12-23)
 
 ## 5. Manual Verification Exits
 

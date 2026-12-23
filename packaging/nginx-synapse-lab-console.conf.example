@@ -1,9 +1,17 @@
 # TLS termination for Synapse Lab Console with a certificate from the company CA.
 # The server speaks plain HTTP on loopback only; clients and administrators use HTTPS.
 
+# This is the full access log; the server itself logs only failed and slow requests (INSTALL.md).
+# $uri leaves out the query string, which can hold a name somebody searched for. nginx's default
+# format would keep it, in the request line and in the Referer. The last field is the server's
+# request ID, to find the same request in the server's log.
+log_format synapse_lab '$remote_addr [$time_iso8601] $request_method "$uri" $status '
+                       '$body_bytes_sent $request_time $sent_http_x_request_id';
+
 server {
     listen 80;
     server_name admin.example.internal;
+    access_log /var/log/nginx/synapse-lab-console.access.log synapse_lab;
     return 301 https://$host$request_uri;
 }
 
@@ -11,6 +19,7 @@ server {
     listen 443 ssl;
     http2 on;
     server_name admin.example.internal;
+    access_log /var/log/nginx/synapse-lab-console.access.log synapse_lab;
 
     ssl_certificate     /etc/nginx/tls/admin.example.internal.crt;   # include the CA chain
     ssl_certificate_key /etc/nginx/tls/admin.example.internal.key;

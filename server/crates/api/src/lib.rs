@@ -20,6 +20,7 @@ pub mod mail_outbox;
 pub mod openapi;
 mod pagination;
 mod password_check;
+mod request_log;
 pub mod retention;
 mod sealed;
 mod secret_scan;
@@ -675,6 +676,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             HeaderValue::from_static("nosniff"),
         ))
         .layer(axum::middleware::from_fn(no_store_for_api))
+        .layer(axum::middleware::from_fn(request_log::log_request))
         .with_state(state)
 }
 
