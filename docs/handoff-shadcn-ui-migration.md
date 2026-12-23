@@ -1,15 +1,20 @@
 # 인수인계: 콘솔 shadcn/ui 전환, 나머지 화면
 
-> 작성: 2026-12-23, 브랜치 `ppappasa/feat-shadcn-ui-components`. 새 세션이 별도 설명 없이 이어 갈 수 있게 쓴 자료다. 다르면 [ADR-0064](adr/0064-shadcn-ui-components.md)와 `CLAUDE.md`가 우선한다.
+> 작성: 2026-12-23, 브랜치 `ppappasa/feat-shadcn-settings-and-dialogs`. 새 세션이 별도 설명 없이 이어 갈 수 있게 쓴 자료다. 다르면 [ADR-0064](adr/0064-shadcn-ui-components.md)와 `CLAUDE.md`가 우선한다.
 
 ## 0. 시작하기 전에
 
-- 앞선 작업(이슈 #149 1~5단계와 스킬 화면의 읽기·관리 전환)은 PR #151로 `develop`에 병합됐다. 남은 일(6단계)은 최신 `develop`에서 가른 `ppappasa/feat-shadcn-settings-and-dialogs`에서 한다.
-- 두 창에서 같은 폴더를 동시에 고치지 않는다.
+- 앞선 작업(이슈 #149 1~5단계, 스킬 화면의 읽기·관리 전환)은 PR #151로 `develop`에 병합됐다.
+- 남은 일(6단계)은 `ppappasa/feat-shadcn-settings-and-dialogs`에서 이어 한다. 팝업(`cdcdf34`)과 설정 화면 10개(`6fd8fbd`)가 커밋돼 있고 **푸시와 PR 전이라 원격에 없다.** `develop`에서 새로 가르지 않는다.
+- 작업 폴더는 `/Users/hoch/orca/workspaces/adehone-admin/bug-2`다. 두 창에서 이 폴더를 동시에 고치지 않는다.
+
+새 창에 붙여 넣을 첫 요청:
+
+> 이슈 #149 6단계(콘솔 shadcn/ui 전환)를 이어서 진행해줘. `docs/handoff-shadcn-ui-migration.md`와 `docs/adr/0064-shadcn-ui-components.md`를 먼저 읽고, 지금 브랜치에서 4절의 1번 묶음부터 시작해줘. 화면 묶음마다 캡처를 보여주고 확인받아줘.
 
 ## 1. 한 줄 요약
 
-결재 화면 2개, 사용자·그룹·스킬 화면, 감사 로그와 처리 이력, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. 팝업도 모두 옮겼다. **남은 것은 설정 화면, 스킬 읽기, 가입·로그인 화면이다.**
+결재, 사용자·그룹·스킬 관리, 감사 로그와 처리 이력, 왼쪽 메뉴, 모든 팝업, 설정 화면 10개를 옮겼다. **남은 것은 설정의 필터 규칙·연동·문자, 로그인·가입·찾기 화면, 스킬 읽기, 정리다.**
 
 ## 2. 사용자가 정한 것 (다시 묻지 않는다)
 
@@ -38,16 +43,15 @@
 
 ## 4. 남은 일
 
-순서는 제안이다. 화면 묶음마다 사용자에게 캡처를 보이고 확인받는다.
+1. **설정의 나머지**: `FilterRuleSettings`, `IntegrationSettings`, `SmsSettings`. 줄은 `SettingsList`로 만든다. 필터 규칙의 `차단`·`경고` 선택은 직접 만든 것이라 `SegmentedControl`로 바꿀 수 있는지 본다.
+2. **로그인·가입·찾기**: `App.tsx`의 로그인 화면, `LoginAccountParts`, `signup/SignupPage`, `signup/RecoveryPage`, `signup/PageShell`.
+3. **스킬의 `읽기`**: `ContentBrowser`, `ContentReader`. 큰 검색창을 바꿀지는 사용자가 아직 정하지 않았다. 크기와 위치는 두고 테두리, 글자, 포커스 표시만 맞추기를 권했다. **이 묶음 전에 묻는다.**
+4. **자잘한 곳**: `PlaintextViewer`, `App.tsx`의 바깥 틀, `UserDeletionDetail`, `ResizeHandle`, `ToolbarSearch`, `AccountReviewPanel`에 조금씩 남은 옛 색.
+5. **정리**: 쓰는 곳이 없어진 `.btn-*` 클래스와 옛 토큰(`--surface-*`, `--text-*`, `--status-*` 등)을 지운다. `DESIGN.md`, `docs/design-console.md`, `ui-admin-custom` 스킬의 "아직 옮기지 않은 화면" 설명도 고친다.
 
-1. ~~상태 글자와 아이콘~~: 끝났다.
-2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)이다.
-3. ~~팝업~~: 옮겼다. `PasswordSettings`는 `PasswordChangeDialog`에 합쳤다.
-4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`가 남았다. 나머지 설정 화면과 공용 `ToggleSwitch`, `InfoTip`, `SegmentedControl`, `HoverTip`은 옮겼다.
-5. **스킬의 `읽기`**: `ContentReader`와 `ContentBrowser`의 큰 검색창. 검색창은 버튼이 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
-6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `signup/PageShell.tsx`, `LoginAccountParts.tsx`와 `App.tsx`의 로그인 화면.
-7. ~~이슈 #149 5단계(감사 로그와 처리 이력)~~: 끝났다. 34px 표는 `LedgerTable`의 `dense`, 날짜 줄은 `LedgerDay`다.
-8. **정리**: 쓰는 곳이 없어지면 `.btn-*` 클래스와 옛 토큰(`--surface-*`, `--text-*`, `--status-*` 등)을 지운다.
+1~3은 묶음마다 라이트·다크 캡처를 보이고 확인받은 뒤 커밋한다. 4와 5는 한 번에 확인받는다. 옮긴 파일은 `ButtonTone.test.tsx`의 "Status words and icons" 목록에 더한다.
+
+PR은 6단계를 마친 뒤 하나로 올리기를 권했으나 답은 받지 않았다. 푸시와 PR은 사용자가 요청할 때 한다.
 
 남은 곳 찾기(`console/src`에서):
 
@@ -57,6 +61,9 @@ grep -rnE 'btn-(outline|primary|confirm|danger)|--status-|<(input|textarea|selec
 
 ## 5. 지킬 것
 
+- 팝업이 열리면 뒤 화면이 흐려져 상단 알림을 읽을 수 없다. 팝업의 요청이 실패하면 팝업 안에 알린다.
+- `SettingsCard`는 넘치는 것을 자르지 않는다(대리 승인의 사람 찾기 목록이 카드 밖으로 나온다).
+- `Textarea`는 글 길이에 맞춰 늘어나 `rows`가 듣지 않는다. 높이는 `min-h-*`로 준다.
 - 버튼은 승인과 확정이 `default`, 위험이 `destructive`, 나머지는 `outline`이다.
 - 왼쪽 메뉴는 shadcn `Sidebar`로 바꾸지 않는다. 모바일 메뉴로 바뀌고 겹쳐 뜨는 동작(ADR-0031)이 없다.
 - 실패 알림은 손으로 닫는 지금 방식을 유지한다(ADR-0010). 토스트로 바꾸지 않는다. 토스트와 크기 조절 부품은 CSP 시험도 하지 않았다.
@@ -83,11 +90,11 @@ node tools/console-check/check.mjs <캡처 폴더>
 - 메뉴와 팝업은 `body` 끝에 그려진다. 팝업이 열리면 뒤 화면은 숨은 것으로 처리되므로 테스트에서 `hidden: true`가 필요할 수 있다.
 - 배지와 버튼 테스트는 클래스 대신 `data-variant`를 본다.
 - 사용자가 볼 때 쓴 시험 데이터는 커밋 전에 지운다.
+- Escape 테스트는 `window`가 아니라 팝업이나 `document`에 보낸다. 포커스 이동은 `waitFor`로 기다린다.
+- 캡처는 `tools/console-check/check.mjs`의 방식(임시 서버와 headless Chrome)을 본뜬 임시 스크립트로 했고 저장소에는 없다. 포트를 나눠 여러 개를 함께 돌리면 빠르다. 메일 서버가 필요한 화면은 페이지를 열기 전에 `window.fetch`를 바꿔 응답을 흉내 낸다.
 
 ## 7. 확인한 것과 못 한 것
 
-- 2026-12-23: `56f04e0`에서 콘솔 테스트 447개, 서버 테스트 415개, 타입, 빌드, CSP, clippy, 계약 검사, `console-check` 통과.
-- `console-check`는 스킬(읽기·관리), 결재, 감사 로그, 처리 이력만 본다. 사용자와 그룹은 임시 스크립트로 한 번 캡처했고 저장소에는 없다.
-- 사용자, 그룹, 스킬은 라이트·다크·좁은 창(1100px)에서 임시 스크립트로 캡처해 확인했다(콘솔 오류와 가로 넘침 없음).
-- 화면으로 보지 못한 것: 감사 결과 `거부`·`실패` 배지, 입력란이 더 있는 확인 창, 가입 화면, 새 모양의 실패 알림과 설정 메뉴 목록, 그룹 리더와 감사자 계정의 화면. 1100px에서 상세를 열면 사용자 목록의 역할 이름과 `스킬 차단` 배지가 잘린다.
-- 콘솔 JavaScript는 약 172 kB에서 253 kB(gzip)로 늘었다(배지와 검색을 바꾸기 전 값).
+- 2026-12-23: `6fd8fbd`에서 콘솔 테스트 454개, 타입, 빌드, CSP, `console-check` 통과. 서버 코드는 바꾸지 않아 서버 테스트는 돌리지 않았다.
+- `console-check`는 스킬(읽기·관리), 결재, 감사 로그, 처리 이력만 본다. 팝업과 설정은 임시 스크립트로 라이트와 다크를 캡처했고 콘솔 오류가 없었다. 좁은 창(1100px)은 프로필 편집 팝업, 인증, 계정, 데이터 보존만 봤다.
+- 화면으로 보지 못한 것: 전화번호 인증 팝업(이메일 인증과 같은 부품), 인증 화면의 안내 상자, 지정된 대리자가 있는 목록, `인증됨` 표시, 감사 결과 `거부`·`실패` 배지, 가입 화면, 그룹 리더와 감사자 계정의 화면. 1100px에서 상세를 열면 사용자 목록의 역할 이름과 `스킬 차단` 배지가 잘린다.
