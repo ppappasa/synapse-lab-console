@@ -17,6 +17,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   AdminApiClient,
   ApiClientError,
@@ -53,7 +54,7 @@ import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
-import { auditResultChip, OUTLINE_CHIP } from "./components/chips";
+import { auditResultVariant } from "./components/badge-variant";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -1207,13 +1208,13 @@ function Console({
                           <span className="truncate">{label}</span>
                         </span>
                         {waiting > 0 && (
-                          <span
+                          <Badge
                             data-testid="pending-badge"
                             aria-hidden="true"
-                            className="tabular-nums min-w-5 rounded-full bg-[var(--count-bg)] px-1.5 py-0.5 text-center text-[11px] font-bold leading-[16px] text-[var(--count-fg)]"
+                            className="min-w-5 tabular-nums"
                           >
                             {waiting}
-                          </span>
+                          </Badge>
                         )}
                       </button>
                     );
@@ -1513,13 +1514,14 @@ function Console({
                                     <span className="inline-flex items-center gap-1.5">
                                       <span>{u.loginId}</span>
                                       {!u.skillAccess && (
-                                        <span
+                                        <Badge
                                           data-testid="skill-blocked-badge"
-                                          className="ledger-badge inline-flex items-center gap-1 rounded-full border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-1.5 py-px font-sans text-[10.5px] font-semibold text-[var(--status-danger)]"
+                                          variant="destructive"
+                                          className="ledger-badge font-sans"
                                         >
                                           <OctagonAlert className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
                                           <span>{t.users.skillAccessBadge}</span>
-                                        </span>
+                                        </Badge>
                                       )}
                                     </span>
                                   </td>
@@ -1747,10 +1749,10 @@ function Console({
                             {selectedUser.groups && selectedUser.groups.length > 0 ? (
                               <span className="inline-flex flex-wrap gap-1">
                                 {selectedUser.groups.map((grp) => (
-                                  <span key={grp.id} className={OUTLINE_CHIP}>
+                                  <Badge key={grp.id} variant="outline">
                                     {grp.name}
                                     {grp.isLeader ? ` · ${t.users.leaderBadge}` : ""}
-                                  </span>
+                                  </Badge>
                                 ))}
                               </span>
                             ) : (
@@ -2212,9 +2214,9 @@ function Console({
                                     {log.targetName ?? log.targetId ?? "-"}
                                   </td>
                                   <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                    <span className={auditResultChip(log.result)}>
+                                    <Badge variant={auditResultVariant(log.result)}>
                                       {auditResultLabel(log.result, language)}
-                                    </span>
+                                    </Badge>
                                   </td>
                                 </tr>
                               );
@@ -2283,9 +2285,9 @@ function Console({
                           </dd>
                           <dt className="text-[var(--text-muted)]">{t.audit.resultLabel}</dt>
                           <dd>
-                            <span className={auditResultChip(selectedAudit.result)}>
+                            <Badge variant={auditResultVariant(selectedAudit.result)}>
                               {auditResultLabel(selectedAudit.result, language)}
-                            </span>
+                            </Badge>
                           </dd>
                         </dl>
                         <p className="text-[11.5px] text-[var(--text-muted)]">

@@ -26,9 +26,9 @@
 ## 3. 사용자가 정한 것 (다시 묻지 않는다)
 
 - 콘텐츠는 B안(유형별 서가), 결재는 C안이다.
-- 색은 지금 색을 유지한다. 새 색 조합은 반려되었다. `신규`·`변경`·`폐기` 알약의 색도 그대로 둔다(보완 1번 제외).
+- 색은 지금 색을 유지한다. 새 색 조합은 반려되었다. 다만 구분과 상태 표시는 ADR-0064에 따라 모두 shadcn/ui `Badge`이고 초록·주황을 쓰지 않는다(뜻은 `components/badge-variant.ts`).
 - 선택은 회색 면(`--nav-selected`)만으로 나타낸다. **왼쪽 주황 선은 메뉴, 목록, 표 어디에도 두지 않는다.**
-- shadcn/ui 라이브러리는 넣지 않는다. 조합 규칙만 참고한다.
+- shadcn/ui 라이브러리를 넣기로 바꿨다([ADR-0064](adr/0064-shadcn-ui-components.md)). 5단계는 공용 부품을 옮긴 뒤에 새 부품으로 만든다. 색에 관한 위 항목도 이 ADR이 대신한다.
 - 감사 로그와 처리 이력은 34px 행, 체크박스와 버튼이 있는 표는 44px를 유지한다.
 - 메뉴 이름은 `스킬 결재`도 시안의 `배포 결재`도 아닌 `콘텐츠 결재`(영문 `Content Approvals`)다. 설정의 `스킬 결재 보존 기간`은 스킬 기록에만 적용되므로 그대로 둔다.
 
@@ -44,7 +44,7 @@
 | 색 보완 2~5번 | `tokens.css`의 `.ledger-row-selected`, `--text-muted`, `.btn-confirm` |
 | 시험 | `TEST-CONTENT-001`·`002`, `TEST-UI-053`·`054`, 바뀐 규칙은 `TEST-UI-043` |
 | 결재 화면 C안, 보완 6번 | `AccountReviewPanel.tsx`, `SkillReviewPanel.tsx`가 공용 `ApprovalDesk.tsx`, `ReviewPane.tsx`, `useReviewQueue.ts`, `useBulkApproval.ts`를 쓴다. 규칙은 [design-console.md](design-console.md) 3.1절 |
-| shadcn 방식의 공용 부품 | `console/src/components/ui/`(라이브러리는 설치하지 않음) |
+| shadcn 방식의 공용 부품 | `console/src/components/ui/`(shadcn/ui, ADR-0064) |
 | 4단계 시험 | `TEST-UI-055`, `tools/console-check/check.mjs`의 결재 단계 |
 
 ## 5. 남은 일
@@ -95,7 +95,7 @@ DESIGN.md 5절의 항목별로 지금 있는 것과 할 일이다. 줄 번호는
 
 ### 6단계: 나머지 관리자 화면 점검
 
-사용자, 그룹, 스킬 관리, 설정을 같은 기준으로 점검한다. 회색 선택, 알약 색, 확인 버튼 모양, 공용 부품 사용, 폭 1100·1440, 다크 모드를 본다. 44px 표는 유지한다.
+사용자, 그룹, 스킬 관리, 설정을 같은 기준으로 점검한다. 회색 선택, 배지 모양, 확인 버튼 모양, 공용 부품 사용, 폭 1100·1440, 다크 모드를 본다. 44px 표는 유지한다.
 
 ## 6. 확인 방법
 

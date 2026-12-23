@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { InboxIcon } from "lucide-react";
 import { cn } from "../lib/cn";
 import { formatDateTimeDetail, formatQueueTime } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
@@ -6,7 +7,8 @@ import { BusyButton } from "./BusyButton";
 import { Pager } from "./Pager";
 import { ReviewSkeleton } from "./ReviewPane";
 import { Button, buttonVariants } from "./ui/button";
-import { Empty, EmptyDescription, EmptyTitle } from "./ui/empty";
+import { Checkbox } from "./ui/checkbox";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 import {
   Item,
   ItemContent,
@@ -93,14 +95,15 @@ export function ApprovalDesk<R extends QueueEntry>({
     <div className="review-desk">
       <section
         aria-label={t.queue.listAria}
-        className="flex min-h-0 min-w-0 flex-col border-r border-[var(--border-default)] bg-[var(--surface-subtle)]"
+        className="flex min-h-0 min-w-0 flex-col border-r bg-background"
       >
-        <div className="flex shrink-0 flex-col gap-3 border-b border-[var(--border-default)] px-4 py-4">
+        <div className="flex shrink-0 flex-col gap-3 border-b p-4">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+            <h1 className="text-lg font-semibold tracking-tight">
               {title}
             </h1>
             <Button
+              variant="outline"
               size="sm"
               disabled={bulkBusy}
               onClick={() => {
@@ -117,7 +120,7 @@ export function ApprovalDesk<R extends QueueEntry>({
               busyText={t.common.processing}
               disabled={checked.size === 0 || bulkBusy}
               onClick={onBulkApprove}
-              className={buttonVariants({ variant: "confirm" })}
+              className={buttonVariants()}
             >
               {bulkLabel(checked.size)}
             </BusyButton>
@@ -133,14 +136,18 @@ export function ApprovalDesk<R extends QueueEntry>({
             </div>
           ) : rows === null ? (
             <Empty>
-              <EmptyDescription>{t.queue.failed}</EmptyDescription>
+              <EmptyHeader>
+                <EmptyDescription>{t.queue.failed}</EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : rows.length === 0 ? (
             <Empty>
-              <EmptyDescription>{empty}</EmptyDescription>
+              <EmptyHeader>
+                <EmptyDescription>{empty}</EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : (
-            <ItemGroup>
+            <ItemGroup className="gap-1 p-2">
               {rows.map((row) => (
                 <QueueItem
                   key={row.key}
@@ -184,16 +191,23 @@ export function ApprovalDesk<R extends QueueEntry>({
           e.preventDefault();
           e.stopPropagation();
         }}
-        className="flex min-h-0 min-w-0 flex-col focus:outline-none"
+        className="flex min-h-0 min-w-0 flex-col bg-background focus:outline-none"
       >
         {queue.advancing ? (
           <ReviewSkeleton label={t.queue.loading} />
         ) : selected ? (
           children
         ) : rows === null ? null : (
-          <Empty className="flex-1">
-            <EmptyTitle>{rows.length > 0 ? t.queue.pickTitle : t.queue.noneTitle}</EmptyTitle>
-            <EmptyDescription>{rows.length > 0 ? t.queue.pickBody : t.queue.noneBody}</EmptyDescription>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <InboxIcon aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{rows.length > 0 ? t.queue.pickTitle : t.queue.noneTitle}</EmptyTitle>
+              <EmptyDescription>
+                {rows.length > 0 ? t.queue.pickBody : t.queue.noneBody}
+              </EmptyDescription>
+            </EmptyHeader>
           </Empty>
         )}
       </section>
@@ -214,7 +228,7 @@ function QueueItem({
   pick?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
 }) {
   const id = useId();
-  const ref = useRef<HTMLLIElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView?.({ block: "nearest" });
   }, [selected]);
@@ -222,22 +236,22 @@ function QueueItem({
   return (
     <Item
       ref={ref}
+      role="listitem"
       className={cn(
-        "border-b border-[var(--border-soft)]",
-        selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
+        "flex-nowrap items-stretch gap-0 p-0",
+        // A `secondary` badge has the same grey face, so on a selected item it turns white.
+        selected ? "bg-muted [&_[data-variant=secondary]]:bg-background" : "hover:bg-muted/50"
       )}
     >
       {pick && (
         // The label widens what can be pressed to the item's full height.
-        <label className="flex w-10 shrink-0 items-center justify-center self-stretch">
+        <label className="flex w-9 shrink-0 items-center justify-center">
           {item.pickLabel && (
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={item.pickLabel}
               checked={pick.checked}
               disabled={pick.disabled}
-              onChange={(e) => pick.onChange(e.target.checked)}
-              className="accent-[var(--text-primary)]"
+              onCheckedChange={(on) => pick.onChange(on)}
             />
           )}
         </label>
@@ -249,17 +263,24 @@ function QueueItem({
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-info ${id}-badges`}
         className={cn(
-          "flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 py-2.5 pr-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--text-primary)]",
-          !pick && "pl-4"
+          "flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-lg py-2.5 pr-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          !pick && "pl-3"
         )}
       >
-        <ItemMedia>{item.icon}</ItemMedia>
-        <ItemContent>
-          <ItemTitle id={`${id}-title`} className={item.mono ? "font-mono" : undefined}>
+        <ItemMedia variant="icon" className="text-muted-foreground" aria-hidden="true">
+          {item.icon}
+        </ItemMedia>
+        <ItemContent className="min-w-0">
+          <ItemTitle id={`${id}-title`} className={cn("block w-full truncate", item.mono && "font-mono")}>
             {item.title}
           </ItemTitle>
-          <ItemDescription id={`${id}-info`}>{item.description}</ItemDescription>
-          <ItemFooter id={`${id}-badges`}>
+          <ItemDescription id={`${id}-info`} className="line-clamp-1">
+            {item.description}
+          </ItemDescription>
+          <ItemFooter
+            id={`${id}-badges`}
+            className="mt-0.5 min-w-0 basis-auto justify-start gap-1.5 overflow-hidden text-xs text-muted-foreground"
+          >
             {item.badges}
             <time
               dateTime={item.requestedAt}

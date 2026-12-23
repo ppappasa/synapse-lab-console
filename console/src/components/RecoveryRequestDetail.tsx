@@ -121,17 +121,19 @@ export function RecoveryRequestDetail({
   return (
     <>
       <ReviewPane
-        badges={<Badge variant="warn">{t.pending.kindRecovery}</Badge>}
+        badges={<Badge variant="outline">{t.pending.kindRecovery}</Badge>}
         title={item.name}
         sub={item.loginId}
         alerts={
           <>
             {blockedReason && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{blockedReason}</AlertDescription>
               </Alert>
             )}
-            <Alert variant="info" icon={<Info aria-hidden="true" />}>
+            <Alert role="note">
+                <Info aria-hidden="true" />
               <AlertDescription>
                 {isPassword ? t.pending.recoveryNoticePassword : t.pending.recoveryNoticeLoginId}
               </AlertDescription>
@@ -152,14 +154,13 @@ export function RecoveryRequestDetail({
         actions={
           <>
             <Button
-              variant="confirm"
               disabled={busy || blockedReason !== null}
               onClick={() => open("approve")}
             >
               {isPassword ? t.pending.recoveryApprovePassword : t.pending.recoveryApproveLoginId}
             </Button>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy || blockedReason !== null}
               onClick={() => open("reject")}
             >
@@ -292,7 +293,7 @@ function LoginIdDialog({
         <code className="mt-3 block select-all break-all rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] text-[var(--text-primary)]">
           {loginId}
         </code>
-        <p className="mt-2 text-[12px] text-[var(--text-muted)]">{t.pending.recoveryLoginIdOnce}</p>
+        <p className="mt-2 text-[12px] text-muted-foreground">{t.pending.recoveryLoginIdOnce}</p>
         <p aria-live="polite" className="mt-1 min-h-[1.5em] text-[12px] text-[var(--text-secondary)]">
           {copied === null ? "" : copied ? t.tempPassword.copied : t.tempPassword.copyFailed}
         </p>
@@ -300,7 +301,7 @@ function LoginIdDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            className="rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-medium text-muted-foreground hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
             {t.pending.recoveryLoginIdClose}
           </button>

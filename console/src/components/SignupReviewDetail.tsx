@@ -106,11 +106,11 @@ export function SignupReviewDetail({
         badges={
           <>
             {/* The kind of the request, as in the list; a locked account also says so. */}
-            <Badge variant={item.resubmitted ? "warn" : "ok"}>
+            <Badge variant={item.resubmitted ? "outline" : "secondary"}>
               {item.resubmitted ? t.pending.kindResubmit : t.pending.kindSignup}
             </Badge>
             {isDetailLocked(detail) && (
-              <UserStatusInline status={detail.status} locked lang={lang} pill />
+              <UserStatusInline status={detail.status} locked lang={lang} badge />
             )}
           </>
         }
@@ -130,7 +130,7 @@ export function SignupReviewDetail({
                 reveal={() => api.revealUserContact(detail.id)}
                 lang={lang}
                 onError={onError}
-                labelClassName="text-[var(--text-muted)]"
+                labelClassName="text-muted-foreground"
                 testIdPrefix="pending"
               />
             </div>
@@ -152,12 +152,12 @@ export function SignupReviewDetail({
               busyText={t.common.processing}
               disabled={busy}
               onClick={() => void approve(detail)}
-              className={buttonVariants({ variant: "confirm" })}
+              className={buttonVariants()}
             >
               {t.pending.approveConfirm}
             </BusyButton>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);

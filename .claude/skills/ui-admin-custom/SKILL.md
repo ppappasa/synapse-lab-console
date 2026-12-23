@@ -17,7 +17,9 @@ The admin console (`/console`) is an embedded static React SPA served directly b
 
 ## 1. Tech Stack & Packaging Rules
 
-- **Stack**: React 19 + TypeScript (strict) + Vite + Tailwind CSS 4 + hand-built accessible primitives (`console/src/components/`).
+- **Stack**: React 19 + TypeScript (strict) + Vite + Tailwind CSS 4 + shadcn/ui parts (`console/src/components/ui/`, Base UI edition, ADR-0064).
+- **shadcn/ui wins over the older colour, pill, button and size rules below** (ADR-0064): compose the parts in `components/ui/` and never edit them; use the theme names (`bg-background`, `text-muted-foreground`), `Badge` variants (`secondary` new or positive, `outline` change or information, `destructive` removal, refusal or secret-scan warning) and `Button` variants (`default` approves or confirms, `outline` otherwise, `destructive` for risk). Keep `CSPProvider disableStyleElements` in both entry points. Screens not yet moved keep the older tokens and `.btn-*` classes.
+- **Adding a part**: `npx shadcn@<pinned version> add <name>` in `console/`, then check that it brought no font, no external URL and no unlisted dependency.
 - **Icons**: `lucide-react` exclusively (`14px`, strokeWidth `2`–`2.2` for inline status indicators; `16px` for rail navigation).
 - **Zero external network dependencies**:
   - Never load CDN scripts, external stylesheets, or Google Fonts.
@@ -30,12 +32,12 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - `>= 1440px`: `232px` expanded left rail + fluid ledger table (`minmax(0, 1fr)`) + `330px` right inspector.
   - `1200px–1439px`: `220px` expanded left rail + fluid ledger table + `310px` right inspector.
   - `1024px–1199px`: Left rail is always the **`40px` strip** (only a `>>` icon; the full rail floats over the page on hover/focus; no fold button, issue #63). The settings rail keeps a `62px` icon-only rail here + fluid ledger table (horizontal scroll allowed) + `280px` right inspector.
-  - The two approval screens are a queue (`340px`, `300px` below `1200px`) beside a review instead of a ledger and an inspector: build on `ApprovalDesk`, `ReviewPane`, `useReviewQueue` and the shadcn-style parts in `components/ui/` (`docs/design-console.md` §3.1).
+  - The two approval screens are a queue (`340px`, `300px` below `1200px`) beside a review instead of a ledger and an inspector: build on `ApprovalDesk`, `ReviewPane`, `useReviewQueue` and the parts in `components/ui/` (`docs/design-console.md` §3.1).
   - Row-oriented forms (`settings`): hide inspector and constrain sheet body to `max-w-[720px]`.
 - **Tokens only (`console/src/styles/tokens.css`)**:
   - Never hardcode hex/rgb values in TSX components; use the semantic CSS custom properties (`--surface-canvas`, `--surface-rail`, `--surface-sheet`, `--surface-subtle`, `--surface-hover`, `--border-default`, `--border-soft`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent-primary`, `--accent-soft`, `--accent-ink`, `--monolith-bg`, `--monolith-border`, `--status-ok/-warn/-danger/-info` and their `-soft` pairs).
   - Restrict `--accent-primary` (light ink `#171717` / dark `#F07B32`, ADR-0037) strictly to the brand mark and the single primary confirming action per flow (a selected row or menu item is the grey face `--nav-selected` alone, with no bar, ADR-0063); the pending count badge is a white pill with an edge.
-  - The kind of a request and the state or detail of a row are pills from `components/chips.ts` (`--pill-*` tokens, ADR-0038): green positive, orange needs a look, red negative, grey information. Never hand-write a chip.
+  - The kind of a request, the state or detail of a row and the waiting count are `Badge`s from `components/ui/badge` (ADR-0064; meanings in `components/badge-variant.ts`): `secondary` new or positive, `outline` a change, a wait or plain information, `destructive` a removal, a refusal or a security warning, `default` the waiting count only. Never hand-write a pill.
   - Buttons take their colours from `.btn-outline` (the default), `.btn-primary` (black, important; used only by sign-in and by the sign-out button of 설정 > 계정), `.btn-confirm` (filled, neutral in both themes: approve, approve chosen, the confirming button of a dialog, ADR-0063), `.btn-danger` and `.btn-danger-solid` in `tokens.css`; size and padding stay on the button. Never write per-button hover or pressed colours.
 - **Light & dark mode**: Every screen, dark monolith code viewer, modal, and inspector must work cleanly in both modes.
 - **Orca inline status icon language**:

@@ -330,17 +330,17 @@ describe("Stage 3 console skill governance", () => {
     expect(row.querySelector("td")!.querySelector("svg")).toBeNull();
     const cells = [...row.querySelectorAll("td")];
     expect(cells[1]!.textContent).toBe("Alice (alice.dev)");
-    // The pending changes sit beside the version count as an outlined pill (like the review result) with a tooltip, on one line.
+    // The pending changes sit beside the version count as an outlined badge (like the review result) with a tooltip, on one line.
     const versions = within(cells[2] as HTMLElement);
-    const pending = versions.getByText("변경 대기 2건").closest("span[class*='rounded-full']")!;
-    expect(pending.className).toContain("--pill-outline-");
+    const pending = versions.getByText("변경 대기 2건").closest<HTMLElement>("[data-slot=badge]")!;
+    expect(pending.dataset.variant).toBe("outline");
     expect(pending.className).toContain("ledger-badge");
     expect(pending.getAttribute("title")).toContain("지금 쓰는 버전은 그대로입니다");
-    expect(versions.getByText("차단 1").closest("span[class*='rounded-full']")!.className).toContain("--pill-outline-");
+    expect(versions.getByText("차단 1").closest<HTMLElement>("[data-slot=badge]")!.dataset.variant).toBe("outline");
     expect(cells[0]!.textContent).not.toContain("변경 대기");
   });
 
-  it("shows no pending pill when no change waits for approval", async () => {
+  it("shows no pending badge when no change waits for approval", async () => {
     setup();
     const row = (await screen.findByRole("button", { name: "corp.guard" })).closest("tr")!;
     expect(within(row).queryByText(/변경 대기/)).toBeNull();

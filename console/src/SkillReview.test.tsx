@@ -185,18 +185,17 @@ describe("Skill approval screen", () => {
     expect(first.counts).toEqual({ added: 3, changed: 0, removed: 0 });
   });
 
-  it("draws the request kind as pills in the list and the detail header: a change needs a look, a contribution is only information", async () => {
+  it("draws the request kind as badges in the list and the detail header", async () => {
     await openRequest(fakeApi({ request: CONTRIBUTION }));
     await approveButton();
     const row = queueItem(screen.getByRole("button", { name: "corp.guard" }));
     const kind = within(row).getByText("변경");
-    expect(kind.className).toContain("--pill-warn-");
-    expect(kind.className).toContain("rounded-full");
+    expect(kind.dataset.variant).toBe("outline");
     // The list carries no contribution chip; the detail says it in the header and in a note.
     expect(within(row).queryByText("소유자가 아닌 사용자의 버전")).toBeNull();
     const header = within(screen.getByTestId("inspector-header"));
-    expect(header.getByText("변경").className).toContain("--pill-warn-");
-    expect(header.getByText("소유자가 아닌 사용자의 버전").className).toContain("--pill-muted-");
+    expect(header.getByText("변경").dataset.variant).toBe("outline");
+    expect(header.getByText("소유자가 아닌 사용자의 버전").dataset.variant).toBe("outline");
     expect(header.queryByText("승인 대기")).toBeNull();
     expect(screen.getByTestId("contribution-note").textContent).toContain("소유자 Alice (alice.dev)");
     expect(screen.getByTestId("contribution-note").textContent).toContain("소유자의 별도 승인 없이 관리자가 결정합니다");
@@ -211,8 +210,8 @@ describe("Skill approval screen", () => {
     expect(name.getAttribute("aria-current")).toBe("true");
     expect(within(row).getByText("Bob").parentElement?.textContent).toBe("Bob (bob.dev)");
     // The scripts are a plain outlined pill, and one that gives way before the kind does.
-    const scripts = within(row).getByText("스크립트 포함").closest("span[class*='rounded-full']")!;
-    expect(scripts.className).toContain("--pill-outline-");
+    const scripts = within(row).getByText("스크립트 포함").closest<HTMLElement>("[data-slot=badge]")!;
+    expect(scripts.dataset.variant).toBe("outline");
     expect(scripts.className).toContain("min-w-0");
     expect(within(row).getByText("플랫폼")).toBeTruthy();
     expect(within(row).getByText("corp.guard").className).toContain("truncate");
@@ -231,7 +230,7 @@ describe("Skill approval screen", () => {
     expect(screen.getByText("비교 기준 ver_active")).toBeTruthy();
     expect(screen.getByText("추가 1, 변경 1, 삭제 1")).toBeTruthy();
     expect(screen.getByText("guard/old.txt")).toBeTruthy();
-    expect((screen.getByRole("radio") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio").getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("없음 (모든 승인 사용자에게 공유)")).toBeTruthy();
     expect(screen.getByText(HOSTILE)).toBeTruthy();
 
@@ -370,9 +369,9 @@ describe("Skill approval screen", () => {
     await openRequest(
       fakeApi({ request: { ...REQUEST, scanWarningCount: 3 }, detail: detail("ACTIVE", warned) })
     );
-    // The warning is orange in the list, right after the kind, so it is the last to give way.
-    const badge = screen.getByText("경고 3건").closest("span[class*='rounded-full']")!;
-    expect(badge.className).toContain("--pill-warn-");
+    // The warning is red in the list, right after the kind, so it is the last to give way.
+    const badge = screen.getByText("경고 3건").closest<HTMLElement>("[data-slot=badge]")!;
+    expect(badge.dataset.variant).toBe("destructive");
     expect(badge.className).not.toContain("min-w-0");
     expect(badge.previousElementSibling?.textContent).toBe("변경");
     expect((await approveButton()).disabled).toBe(false);
@@ -543,8 +542,7 @@ describe("Skill bulk approval", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "corp.guard" })).toBeNull());
     // The refused request stays, still ticked for another try.
     expect(
-      (screen.getByRole("checkbox", { name: "corp.second 선택" }) as HTMLInputElement).checked
-    ).toBe(true);
+      screen.getByRole("checkbox", { name: "corp.second 선택" }).getAttribute("aria-checked")).toBe("true");
     expect(bulkButton().textContent).toBe("선택 승인 (1)");
   });
 });

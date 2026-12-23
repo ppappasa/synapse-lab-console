@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Package, UserRound, UsersRound } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -12,7 +13,6 @@ import { describeFailure, errorMessage, type Failure } from "../lib/admin-errors
 import { localDayBoundary, periodRange, type Period } from "../lib/datetime";
 import { approvalActionLabel, getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
-import { MUTED_CHIP } from "./chips";
 import { ActorName } from "./ActorName";
 import { DecisionTimeline } from "./DecisionTimeline";
 import { FilterMenu } from "./FilterMenu";
@@ -340,8 +340,8 @@ export function HistoryPanel({
           <span className="font-mono text-[12px] text-[var(--text-primary)]">
             {item.targetName}
           </span>
-          {item.groupName && <span className={MUTED_CHIP}>{item.groupName}</span>}
-          {item.targetDeleted && <span className={MUTED_CHIP}>{t.skills.deletedBadge}</span>}
+          {item.groupName && <Badge variant="outline">{item.groupName}</Badge>}
+          {item.targetDeleted && <Badge variant="outline">{t.skills.deletedBadge}</Badge>}
         </span>
       );
     }
@@ -351,7 +351,7 @@ export function HistoryPanel({
           <span className="font-medium text-[var(--text-primary)]">
             {item.targetName ?? item.targetId}
           </span>
-          {item.targetDeleted && <span className={MUTED_CHIP}>{t.history.groupDeleted}</span>}
+          {item.targetDeleted && <Badge variant="outline">{t.history.groupDeleted}</Badge>}
         </span>
       );
     }

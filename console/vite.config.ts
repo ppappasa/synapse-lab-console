@@ -15,7 +15,10 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
+  // The shadcn/ui parts import each other as `@/components/ui/...`.
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "jsdom",
+    setupFiles: ["./src/testing/setup.ts"],
   },
 });

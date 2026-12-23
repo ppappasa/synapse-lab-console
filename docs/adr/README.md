@@ -65,3 +65,4 @@
 | [0061](0061-content-store-in-the-console.md) | Everyone who signs in to the console can find and read shared content there, through read endpoints that follow the linked client's rules | accepted | 2026-12-23 |
 | [0062](0062-render-user-markdown.md) | The console draws users' Markdown as React elements, without HTML, images or unsafe links | accepted | 2026-12-23 |
 | [0063](0063-grey-selection-and-filled-confirm-button.md) | Selection is one grey face with no orange bar, muted text is darker, and confirming buttons are filled | accepted | 2026-12-23 |
+| [0064](0064-shadcn-ui-components.md) | Build the console from shadcn/ui's components on its neutral theme | accepted | 2026-12-23 |

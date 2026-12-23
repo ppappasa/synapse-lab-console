@@ -1,7 +1,7 @@
 # ADR-0063: Selection is one grey face with no orange bar, muted text is darker, and confirming buttons are filled
 
 **Date**: 2026-12-23
-**Status**: accepted. Supersedes the selected-row bar, the muted text colour and the "every other action is an outline button" rule of [ADR-0037](0037-neutral-light-theme-and-button-tiers.md). [ADR-0038](0038-pills-for-kind-and-state.md) is unchanged.
+**Status**: accepted. Supersedes the selected-row bar, the muted text colour and the "every other action is an outline button" rule of [ADR-0037](0037-neutral-light-theme-and-button-tiers.md). [ADR-0038](0038-pills-for-kind-and-state.md) is unchanged. Muted text colour superseded by [ADR-0064](0064-shadcn-ui-components.md).
 **Deciders**: Synapse Lab Console project owner (issue #149)
 
 ## Context

@@ -1,11 +1,13 @@
-import { cn } from "../../lib/cn";
+import { cn } from "cn"
 
-/** A grey face standing in for content on its way. It does not move. */
-export function Skeleton({ className }: { className?: string }) {
+function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      aria-hidden="true"
-      className={cn("rounded-[var(--radius-md)] bg-[var(--surface-hover)]", className)}
+      data-slot="skeleton"
+      className={cn("animate-pulse rounded-md bg-muted", className)}
+      {...props}
     />
-  );
+  )
 }
+
+export { Skeleton }

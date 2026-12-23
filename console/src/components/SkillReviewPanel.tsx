@@ -174,7 +174,7 @@ export function SkillReviewPanel({
             loginId={requestedByLoginId ?? ownerLoginId}
           />
         ),
-        badges: <Badge variant="danger">{r.kindDeletion}</Badge>,
+        badges: <Badge variant="destructive">{r.kindDeletion}</Badge>,
         requestedAt,
         pickLabel: r.selectAria(skillName),
       };
@@ -192,12 +192,12 @@ export function SkillReviewPanel({
       ),
       badges: (
         <>
-          <Badge variant={item.requestKind === "NEW_SKILL" ? "ok" : "warn"}>
+          <Badge variant={item.requestKind === "NEW_SKILL" ? "secondary" : "outline"}>
             {skillRequestKindLabel(item.requestKind, lang)}
           </Badge>
           {/* A secret-scan warning calls for a closer look, so it gives way last. */}
           {item.scanWarningCount > 0 && (
-            <Badge variant="warn">
+            <Badge variant="destructive">
               <ShieldAlert aria-hidden="true" />
               <span>{r.scanWarningBadge(item.scanWarningCount)}</span>
             </Badge>
@@ -295,7 +295,7 @@ export function SkillReviewPanel({
                     return {
                       value,
                       label,
-                      content: <Badge variant={value === "new_skill" ? "ok" : "warn"}>{label}</Badge>,
+                      content: <Badge variant={value === "new_skill" ? "secondary" : "outline"}>{label}</Badge>,
                     };
                   }),
                   ...(deletionsEnabled
@@ -303,7 +303,7 @@ export function SkillReviewPanel({
                         {
                           value: "deletion" as const,
                           label: r.kindDeletion,
-                          content: <Badge variant="danger">{r.kindDeletion}</Badge>,
+                          content: <Badge variant="destructive">{r.kindDeletion}</Badge>,
                         },
                       ]
                     : []),

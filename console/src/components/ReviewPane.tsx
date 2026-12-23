@@ -45,25 +45,25 @@ export function ReviewPane({
     <div className="flex min-h-0 flex-1 flex-col">
       <header
         data-testid="inspector-header"
-        className="review-gutter shrink-0 border-b border-[var(--border-default)] py-4"
+        className="review-gutter shrink-0 border-b py-4"
       >
         <div className="flex flex-wrap items-center gap-1.5">{badges}</div>
         <h2
           className={cn(
-            "mt-1.5 text-[20px] font-bold leading-[1.3] tracking-[-0.02em] text-[var(--text-primary)]",
+            "mt-2 text-xl font-semibold tracking-tight",
             mono ? "break-all font-mono" : "break-words"
           )}
         >
           {title}
         </h2>
-        {sub && <p className="font-mono text-[12.5px] text-[var(--text-muted)]">{sub}</p>}
+        {sub && <p className="font-mono text-sm text-muted-foreground">{sub}</p>}
       </header>
       <div data-testid="inspector-body" className="review-gutter min-h-0 flex-1 overflow-auto py-6">
         <div className="flex max-w-[780px] flex-col gap-7">
           {summary && <div className="flex flex-col gap-4">{summary}</div>}
           {alerts && <div className="flex flex-col gap-2 empty:hidden">{alerts}</div>}
           {facts && (
-            <dl className="review-facts border-y border-[var(--border-default)] py-3.5 text-[13px]">
+            <dl className="review-facts border-y py-4 text-sm">
               {facts}
             </dl>
           )}
@@ -72,7 +72,7 @@ export function ReviewPane({
       </div>
       <footer
         data-testid="inspector-footer"
-        className="review-gutter flex shrink-0 flex-col gap-2.5 border-t border-[var(--border-default)] py-3.5"
+        className="review-gutter flex shrink-0 flex-col gap-2.5 border-t py-3"
       >
         {actionsNote}
         <div className="flex flex-wrap gap-2">{actions}</div>
@@ -97,10 +97,10 @@ export function Fact({
 }) {
   return (
     <div className={cn("review-fact", wide && "col-span-full")}>
-      <dt className="text-[var(--text-muted)]">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd
         data-testid={testId}
-        className={cn("min-w-0 break-words text-[var(--text-primary)]", className)}
+        className={cn("min-w-0 break-words", className)}
       >
         {children}
       </dd>
@@ -118,7 +118,7 @@ export function PersonName({ name, loginId }: { name?: string | null; loginId?: 
   return (
     <>
       <span>{name}</span>{" "}
-      <span className="font-mono font-normal text-[var(--text-muted)]">
+      <span className="font-mono font-normal text-muted-foreground">
         (<span>{loginId}</span>)
       </span>
     </>
@@ -129,8 +129,8 @@ export function PersonName({ name, loginId }: { name?: string | null; loginId?: 
 export function SummaryText({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="text-[12px] text-[var(--text-muted)]">{label}</div>
-      <p className="mt-0.5 whitespace-pre-wrap break-words text-[14.5px] leading-[1.6] text-[var(--text-primary)]">
+      <div className="text-sm text-muted-foreground">{label}</div>
+      <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">
         {children}
       </p>
     </div>
@@ -142,7 +142,7 @@ export function ReviewSection({ title, children }: { title: string; children: Re
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h3 id={id} className="text-[14px] font-semibold text-[var(--text-primary)]">
+      <h3 id={id} className="text-base font-medium">
         {title}
       </h3>
       {children}

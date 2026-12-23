@@ -140,7 +140,7 @@ describe("Skill deletion requests in the approval screen", () => {
     expect(screen.getByRole("button", { name: "선택 승인 (1)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "새로고침" }));
     await waitFor(() =>
-      expect((screen.getByRole("checkbox", { name: "corp.guard 선택" }) as HTMLInputElement).checked).toBe(false)
+      expect(screen.getByRole("checkbox", { name: "corp.guard 선택" }).getAttribute("aria-checked")).toBe("false")
     );
     expect(screen.queryByText(HOSTILE)).toBeNull();
     expect((screen.getByRole("button", { name: "선택 승인 (0)" }) as HTMLButtonElement).disabled).toBe(true);
@@ -163,7 +163,7 @@ describe("Skill deletion requests in the approval screen", () => {
     await waitFor(() => expect(loads()).toBe(before + 1));
     expect(screen.queryByText(HOSTILE)).toBeNull();
     for (const name of ["corp.guard 선택", "corp.other 선택"]) {
-      expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(false);
+      expect(screen.getByRole("checkbox", { name }).getAttribute("aria-checked")).toBe("false");
     }
     expect((screen.getByRole("button", { name: "선택 승인 (0)" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -218,14 +218,14 @@ describe("Skill deletion requests in the approval screen", () => {
     expect(screen.getByRole("button", { name: /^구분:/ }).textContent).toBe("구분:전체");
     const name = await screen.findByRole("button", { name: "corp.guard" });
     const row = queueItem(name);
-    expect(within(row).getByText("폐기").className).toContain("--pill-danger-");
-    // The kind menu draws 폐기 as the same red pill, and 신규 as a green one.
+    expect(within(row).getByText("폐기").dataset.variant).toBe("destructive");
+    // The kind menu draws the kinds as the same badges as the list.
     fireEvent.click(screen.getByRole("button", { name: /^구분:/ }));
     const kindMenu = screen.getByRole("menu");
     const menuPill = (name: string) =>
-      within(kindMenu).getByRole("menuitemradio", { name }).querySelector("span[class*='rounded-full']")?.className ?? "";
-    expect(menuPill("폐기")).toContain("--pill-danger-");
-    expect(menuPill("신규")).toContain("--pill-ok-");
+      within(kindMenu).getByRole("menuitemradio", { name }).querySelector<HTMLElement>("[data-slot=badge]")?.dataset.variant;
+    expect(menuPill("폐기")).toBe("destructive");
+    expect(menuPill("신규")).toBe("secondary");
     fireEvent.keyDown(kindMenu, { key: "Escape" });
     // Deletion requests can be ticked for bulk approval too (ADR-0028).
     chooseSeveral();
@@ -240,7 +240,7 @@ describe("Skill deletion requests in the approval screen", () => {
     fireEvent.change(within(dialog).getByLabelText(/비밀번호/), { target: { value: "pw-1234" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /폐기/ }));
     await waitFor(() => expect(api.calls.some((c) => c.url.endsWith("/approve"))).toBe(true));
-    expect(screen.getByRole("button", { name: "corp.guard" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "corp.guard", hidden: true })).toBeTruthy();
 
     resolve(new Response(null, { status: 204 }));
     expect(await screen.findByText("대기 중인 요청이 없습니다.")).toBeTruthy();

@@ -133,15 +133,13 @@ describe("Audit log actor, target and name", () => {
     expect(screen.getByText("usr_target1")).toBeTruthy();
   });
 
-  it("shows the result as a pill: green for success, orange for denied or revoked, red for the rest", async () => {
+  it("shows the result as a badge: grey for success, outlined for denied or revoked, red for the rest", async () => {
     await openAudit();
-    const pill = (action: string, label: string) =>
+    const badge = (action: string, label: string) =>
       within(screen.getByText(action).closest("tr")!).getByText(label);
-    const ok = pill("user.approve", "성공");
-    expect(ok.className).toContain("rounded-full");
-    expect(ok.className).toContain("--pill-ok-");
-    expect(pill("entry.limit_reached", "거부").className).toContain("--pill-warn-");
-    expect(pill("auth.refresh_reuse_detected", "철회").className).toContain("--pill-warn-");
-    expect(pill("skill.version_auto_reject", "실패").className).toContain("--pill-danger-");
+    expect(badge("user.approve", "성공").dataset.variant).toBe("secondary");
+    expect(badge("entry.limit_reached", "거부").dataset.variant).toBe("outline");
+    expect(badge("auth.refresh_reuse_detected", "철회").dataset.variant).toBe("outline");
+    expect(badge("skill.version_auto_reject", "실패").dataset.variant).toBe("destructive");
   });
 });

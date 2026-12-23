@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Trash2, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -215,17 +216,14 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
                   {terms.version}
                 </span>
                 {seq !== null && (
-                  <span
+                  <Badge
                     aria-label={t.seqAria(seq)}
                     data-testid="terms-seq"
-                    className={`inline-flex min-w-[30px] shrink-0 items-center justify-center rounded-full border px-2.5 text-[11.5px] font-semibold tabular-nums ${
-                      blocked
-                        ? "border-[var(--status-ok)] bg-[var(--status-ok-soft)] text-[var(--status-ok)]"
-                        : "border-[var(--border-strong)] bg-[var(--surface-rail)] text-[var(--text-secondary)]"
-                    }`}
+                    variant={blocked ? "secondary" : "outline"}
+                    className="min-w-[30px] tabular-nums"
                   >
                     {seq}
-                  </span>
+                  </Badge>
                 )}
                 <span className="min-w-0 truncate text-[12px] text-[var(--text-muted)]">
                   · {author(terms)}

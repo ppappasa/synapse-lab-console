@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// TEST-UI-043: the light theme is neutral grey with an ink-black key colour, and buttons take
-// their colours from the shared `.btn-*` classes (issue #81).
+// TEST-UI-043: both themes are shadcn/ui's neutral one (ADR-0064). The console's older token names
+// point at it, and buttons not yet moved to `components/ui/` keep the shared `.btn-*` classes.
 
 // Vitest skips stylesheets (a `?raw` import of one is empty), so the tokens are read off disk;
 // the suite always runs from the `console/` directory.
@@ -27,87 +27,41 @@ function tokens(body: string): Map<string, string> {
   return out;
 }
 
-describe("Light theme tone", () => {
-  const light = tokens(block(":root"));
+const themes = {
+  light: tokens(block(":root")),
+  // Dark mode states only what differs.
+  dark: new Map([...tokens(block(":root")), ...tokens(block(".dark"))]),
+};
+type Theme = Map<string, string>;
 
-  it("takes its greys from neutral values, with no blue cast", () => {
-    // Page numbers keep their blue (`--text-link`), as do the status colours.
-    const greys = [...light].filter(
-      ([name]) => /^--(surface|border|text|nav)-/.test(name) && name !== "--text-link"
-    );
-    expect(greys.length).toBeGreaterThanOrEqual(15);
-    for (const [name, value] of greys) {
-      const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(value);
-      expect(hex, `${name} is a hex colour`).not.toBeNull();
-      // The reference hover face (#ebebec) has one step of blue; anything more is a cast.
-      const [r, g, b] = [1, 2, 3].map((i) => parseInt(hex![i]!, 16));
-      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${name} is neutral`).toBeLessThanOrEqual(1);
-    }
-  });
+/** Follows `var()` to the value a token ends at. */
+function resolve(theme: Theme, name: string): string {
+  const value = theme.get(name);
+  expect(value, name).toBeTruthy();
+  const next = /^var\((--[a-z0-9-]+)\)$/.exec(value!);
+  return next ? resolve(theme, next[1]!) : value!;
+}
 
-  it("uses an ink-black key colour and no orange", () => {
-    expect(light.get("--accent-primary")).toBe("#171717");
-    expect(light.get("--accent-primary-hover")).toBe("#3a3a3a");
-    expect(light.get("--accent-primary-active")).toBe("#000000");
-    for (const name of ["--accent-primary", "--accent-primary-hover", "--accent-soft", "--accent-ink"]) {
-      expect(light.get(name), name).not.toMatch(/^#(e85d04|cf5203|fff1e8|b34400)$/);
-    }
-  });
-
-  it("marks the selected row of every list with the rail's grey face alone, with no bar", () => {
-    expect(css).not.toContain("--row-bar");
-    const rule = css.slice(css.indexOf(".ledger-row-selected {"), css.indexOf("}", css.indexOf(".ledger-row-selected {")));
-    expect(rule).toContain("background-color: var(--nav-selected)");
-    expect(rule).not.toContain("box-shadow");
-    expect(rule).not.toContain("--accent-");
-  });
-
-  it("keeps secondary text and status colours at 4.5:1 on the grey selected face", () => {
-    const dark = tokens(block(".dark"));
-    const onRow = tokens(css.slice(css.indexOf(":root:not(.dark) .ledger-row-selected {")).split("}")[0]!);
-    for (const [name, theme] of [
-      ["light", new Map([...light, ...onRow])],
-      ["dark", new Map([...dark, ...tokens(css.slice(css.indexOf("\n.dark .ledger-row-selected {")).split("}")[0]!)])],
-    ] as const) {
-      for (const fg of ["--text-muted", "--text-soft", "--text-secondary", "--status-warn", "--status-danger"]) {
-        expect(contrast(theme.get(fg)!, theme.get("--nav-selected")!), `${fg} in ${name}`).toBeGreaterThanOrEqual(4.5);
-      }
-      expect(contrast(theme.get("--confirm-fg")!, theme.get("--confirm-bg")!), name).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
-  it("matches the reference rail: grey rail, grey selected item with an edge, lighter hover", () => {
-    expect(light.get("--surface-rail")).toBe("#f3f3f3");
-    expect(light.get("--nav-selected")).toBe("#e7e7e7");
-    expect(light.get("--nav-selected-border")).toBe("#dcdcdc");
-    expect(light.get("--surface-hover")).toBe("#ebebec");
-    expect(light.get("--border-default")).toBe("#e1e1e1");
-  });
-
-  it("gives the dark theme the same set of button and rail tokens", () => {
-    const dark = tokens(block(".dark"));
-    for (const name of [
-      "--accent-primary-active",
-      "--btn-hover",
-      "--btn-active",
-      "--danger-border",
-      "--danger-hover",
-      "--danger-active",
-      "--status-danger-hover",
-      "--status-danger-active",
-      "--nav-selected",
-      "--nav-selected-border",
-    ]) {
-      expect(dark.has(name), `${name} in dark`).toBe(true);
-      expect(light.has(name), `${name} in light`).toBe(true);
-    }
-  });
-});
-
-function luminance(hex: string): number {
+/** Relative luminance of a `#rrggbb` or an opaque `oklch()` colour. */
+function luminance(colour: string): number {
+  const ok = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(colour);
+  if (ok) {
+    const [l, c, h] = [Number(ok[1]), Number(ok[2]), (Number(ok[3]) * Math.PI) / 180];
+    const [a, b] = [c * Math.cos(h), c * Math.sin(h)];
+    const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const [r, g, bl] = [
+      4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+      -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+      -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
+    ].map((v) => Math.min(1, Math.max(0, v)));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+  }
+  expect(colour).toMatch(/^#[0-9a-f]{6}$/);
   const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    const v = parseInt(colour.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
@@ -117,38 +71,78 @@ function contrast(fg: string, bg: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-describe("Pill colours", () => {
-  const light = tokens(block(":root"));
-  const dark = tokens(block(".dark"));
-  const TONES = ["ok", "warn", "danger", "neutral", "muted", "outline"] as const;
-
-  it("takes the reference colours for the three meanings", () => {
-    expect(light.get("--pill-ok-bg")).toBe("#e5efea");
-    expect(light.get("--pill-ok-border")).toBe("#accfbd");
-    expect(light.get("--pill-ok-fg")).toBe("#0c723e");
-    expect(light.get("--pill-warn-bg")).toBe("#fff3e6");
-    expect(light.get("--pill-warn-border")).toBe("#ffd5a0");
-    expect(light.get("--pill-warn-fg")).toBe("#b94b08");
-    expect(light.get("--pill-danger-bg")).toBe("#fce5e8");
-    expect(light.get("--pill-danger-border")).toBe("#f5a4ab");
+describe("Theme", () => {
+  it("takes shadcn/ui's neutral values, unchanged", () => {
+    expect(themes.light.get("--background")).toBe("oklch(1 0 0)");
+    expect(themes.light.get("--primary")).toBe("oklch(0.205 0 0)");
+    expect(themes.light.get("--muted-foreground")).toBe("oklch(0.556 0 0)");
+    expect(themes.light.get("--destructive")).toBe("oklch(0.577 0.245 27.325)");
+    expect(themes.dark.get("--background")).toBe("oklch(0.145 0 0)");
+    expect(themes.dark.get("--primary")).toBe("oklch(0.922 0 0)");
+    expect(themes.dark.get("--destructive")).toBe("oklch(0.704 0.191 22.216)");
   });
 
-  it("keeps the text of every pill readable (4.5:1) in both themes", () => {
-    for (const [name, theme] of [["light", light], ["dark", dark]] as const) {
-      for (const tone of TONES) {
-        const fg = theme.get(`--pill-${tone}-fg`);
-        const bg = theme.get(`--pill-${tone}-bg`);
-        expect(fg && bg, `${tone} pill in ${name}`).toBeTruthy();
-        expect(contrast(fg!, bg!), `${tone} pill in ${name}`).toBeGreaterThanOrEqual(4.5);
+  it("points every older surface, border, text, selection and key colour at it, in both themes", () => {
+    for (const [name, theme] of Object.entries(themes)) {
+      const older = [...theme].filter(([token]) =>
+        /^--(surface|border|text|nav|accent-(primary|soft|ink)|confirm|count|btn)-/.test(`${token}-`) &&
+        !["--border", "--accent"].includes(token)
+      );
+      expect(older.length).toBeGreaterThanOrEqual(25);
+      for (const [token, value] of older) {
+        expect(value, `${token} in ${name}`).toMatch(/var\(--(?!surface|text|nav|status)/);
+        // Neutral: no hue is left in any of them.
+        if (value.startsWith("var(")) {
+          expect(resolve(theme, token), `${token} in ${name}`).toMatch(/^oklch\([\d.]+ 0 0( \/ \d+%)?\)$/);
+        }
       }
     }
   });
 
-  it("is drawn by the shared chip classes as a fully round pill on the pill tokens", () => {
-    const chips = readFileSync("src/components/chips.ts", "utf8");
-    expect(chips).toContain("rounded-full");
-    for (const tone of TONES) expect(chips, tone).toContain(`--pill-${tone}-fg`);
-    expect(chips).not.toContain("--status-");
+  it("marks the selected row of every list with the rail's grey face alone, with no bar", () => {
+    expect(css).not.toContain("--row-bar");
+    const rule = css.slice(css.indexOf(".ledger-row-selected {"), css.indexOf("}", css.indexOf(".ledger-row-selected {")));
+    expect(rule).toContain("background-color: var(--nav-selected)");
+    expect(rule).not.toContain("box-shadow");
+  });
+
+  it("keeps text readable: 4.5:1 on the sheet, and everywhere but light muted text on grey", () => {
+    for (const [name, theme] of Object.entries(themes)) {
+      const on = (fg: string, bg: string) => contrast(resolve(theme, fg), resolve(theme, bg));
+      for (const [fg, bg] of [
+        ["--foreground", "--background"],
+        ["--foreground", "--muted"],
+        ["--muted-foreground", "--background"],
+        ["--primary-foreground", "--primary"],
+        ["--secondary-foreground", "--secondary"],
+        ["--destructive", "--background"],
+        ["--status-ok", "--nav-selected"],
+        ["--status-warn", "--nav-selected"],
+        ["--status-danger", "--nav-selected"],
+        ["--monolith-muted", "--monolith-bg"],
+      ] as const) {
+        expect(on(fg, bg), `${fg} on ${bg} in ${name}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The owner kept shadcn/ui's grey here, knowing it falls short of 4.5:1 (ADR-0064).
+    const { light, dark } = themes;
+    expect(contrast(resolve(light, "--muted-foreground"), resolve(light, "--muted"))).toBeGreaterThan(4.3);
+    expect(contrast(resolve(dark, "--muted-foreground"), resolve(dark, "--muted"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("Badges", () => {
+  it("are the only pills: no pill tokens and no shared pill classes are left", () => {
+    expect(css).not.toMatch(/--(pill|count)-/);
+    for (const [file, text] of Object.entries(sources)) {
+      expect(text, file).not.toMatch(/--(pill|count)-|_CHIP\b/);
+    }
+  });
+
+  it("keep a grey badge visible on the grey face of a selected row", () => {
+    expect(css).toMatch(
+      /\.ledger-row-selected \[data-slot="badge"\]\[data-variant="secondary"\] \{\s*background-color: var\(--background\);/
+    );
   });
 });
 
@@ -161,7 +155,7 @@ describe("Button colour classes", () => {
     }
   });
 
-  it("keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled confirm button", () => {
+  it("keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled default of components/ui", () => {
     const black = Object.entries(sources)
       .filter(([, text]) => text.includes("btn-primary"))
       .map(([file]) => file)
@@ -175,16 +169,18 @@ describe("Button colour classes", () => {
     expect(app.match(/btn-primary/g)).toHaveLength(1);
     const login = app.slice(app.indexOf("onClick={() => void handleLoginSubmit()}"), app.indexOf("{t.login.submit}"));
     expect(login).toContain("btn-primary");
+    // The buttons that carry a decision out are shadcn/ui's filled default.
     for (const [file, label] of [
       ["ApprovalDesk", "{bulkLabel("],
       ["SignupReviewDetail", "{t.pending.approveConfirm}"],
       ["SkillVersionReview", "{t.reviews.approve}"],
     ] as const) {
       const text = sources[`./components/${file}.tsx`]!;
-      expect(text.slice(0, text.indexOf(label)).split("className=").at(-1), label).toContain('variant: "confirm"');
+      expect(text.slice(0, text.indexOf(label)).split("className=").at(-1), label).toContain("{buttonVariants()}");
     }
-    expect(sources["./components/ui/button.tsx"]).toContain('confirm: "btn-confirm"');
-    expect(sources["./components/ActionConfirmModal.tsx"]).toContain("btn-confirm");
+    expect(sources["./components/ActionConfirmModal.tsx"]).toContain(
+      'buttonVariants({ variant: destructive ? "destructive" : "default" })'
+    );
   });
 
   it("is used by every button, so none carries its own accent hover face", () => {
@@ -193,45 +189,5 @@ describe("Button colour classes", () => {
       .filter(([, text]) => text.includes("hover:bg-[var(--accent-primary-hover)]"))
       .map(([file]) => file);
     expect(own).toEqual([]);
-  });
-});
-
-// TEST-UI-052: the dark theme takes the VS Code Dark+ colours and stays readable (issue #72).
-describe("Dark theme (VS Code Dark+)", () => {
-  const dark = tokens(block(".dark"));
-
-  it("takes the five Dark+ UI colours from the adehone theme file", () => {
-    expect(dark.get("--surface-sheet")).toBe("#1e1e1e");
-    expect(dark.get("--surface-rail")).toBe("#252526");
-    expect(dark.get("--border-default")).toBe("#303031");
-    expect(dark.get("--text-primary")).toBe("#d4d4d4");
-    expect(dark.get("--text-secondary")).toBe("#cccccc");
-  });
-
-  it("keeps the orange accent and has no blue-cast greys in its surfaces and borders", () => {
-    // The VS Code list hover face (#2a2d2e) is the widest, four steps; the old slate was 20.
-    expect(dark.get("--accent-primary")).toBe("#f07b32");
-    for (const name of [
-      "--surface-canvas", "--surface-rail", "--surface-sheet", "--surface-subtle", "--surface-hover",
-      "--border-default", "--border-strong", "--border-soft", "--border-faint",
-    ]) {
-      const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(dark.get(name) ?? "");
-      expect(hex, `${name} is a hex colour`).not.toBeNull();
-      const [r, g, b] = [1, 2, 3].map((i) => parseInt(hex![i]!, 16));
-      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${name} is neutral`).toBeLessThanOrEqual(4);
-    }
-  });
-
-  it("keeps text and status colours at 4.5:1 on the sheet, the rail and the hover face", () => {
-    for (const bg of ["--surface-sheet", "--surface-rail", "--surface-hover"]) {
-      for (const fg of [
-        "--text-primary", "--text-secondary", "--text-muted", "--text-soft", "--accent-ink",
-        "--text-link", "--status-ok", "--status-warn", "--status-danger", "--status-info",
-      ]) {
-        expect(contrast(dark.get(fg)!, dark.get(bg)!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-    expect(contrast(dark.get("--accent-primary-fg")!, dark.get("--accent-primary")!)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark.get("--monolith-muted")!, dark.get("--monolith-bg")!)).toBeGreaterThanOrEqual(4.5);
   });
 });

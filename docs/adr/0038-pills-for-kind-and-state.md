@@ -1,7 +1,7 @@
 # ADR-0038: Draw the kind of a request and the state of a row as colour-coded pills
 
 **Date**: 2026-12-15
-**Status**: accepted. Builds on [ADR-0037](0037-neutral-light-theme-and-button-tiers.md).
+**Status**: accepted. Builds on [ADR-0037](0037-neutral-light-theme-and-button-tiers.md). Colour meanings superseded by [ADR-0064](0064-shadcn-ui-components.md).
 **Deciders**: Synapse Lab Console project owner and design (issue #81)
 
 ## Context

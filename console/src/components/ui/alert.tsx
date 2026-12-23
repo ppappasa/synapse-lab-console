@@ -1,48 +1,75 @@
-import type { HTMLAttributes, ReactNode } from "react";
-import { cn } from "../../lib/cn";
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "cn"
 
-const VARIANTS = {
-  info: "border-[var(--status-info)] bg-[var(--status-info-soft)] [&>svg]:text-[var(--status-info)]",
-  warning:
-    "border-[var(--status-warn)] bg-[var(--status-warn-soft)] [&>svg]:text-[var(--status-warn)]",
-  destructive:
-    "border-[var(--status-danger)] bg-[var(--status-danger-soft)] [&>svg]:text-[var(--status-danger)]",
-  muted:
-    "border-[var(--border-default)] bg-[var(--surface-subtle)] [&>svg]:text-[var(--text-muted)]",
-} as const;
+const alertVariants = cva(
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default: "bg-card text-card-foreground",
+        destructive:
+          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
 
-/**
- * A callout inside a page: an optional icon, then an `AlertTitle` and an `AlertDescription`. It is a
- * note by default; the `alert` role stays with failures (`FailureBanner`).
- */
-export function Alert({
-  variant = "muted",
-  icon,
-  children,
+function Alert({
   className,
+  variant,
   ...props
-}: HTMLAttributes<HTMLDivElement> & { variant?: keyof typeof VARIANTS; icon?: ReactNode }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return (
     <div
-      role="note"
+      data-slot="alert"
+      role="alert"
+      className={cn(alertVariants({ variant }), className)}
       {...props}
+    />
+  )
+}
+
+function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-title"
       className={cn(
-        "flex items-start gap-2 rounded-[var(--radius-md)] border px-3 py-2.5 text-[12.5px] leading-relaxed text-[var(--text-primary)]",
-        "[&>svg]:mt-[3px] [&>svg]:size-3.5 [&>svg]:shrink-0",
-        VARIANTS[variant],
+        "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
         className
       )}
-    >
-      {icon}
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
+      {...props}
+    />
+  )
 }
 
-export function AlertTitle({ children }: { children: ReactNode }) {
-  return <div className="font-semibold">{children}</div>;
+function AlertDescription({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-description"
+      className={cn(
+        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export function AlertDescription({ children }: { children: ReactNode }) {
-  return <div className="break-words">{children}</div>;
+function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-action"
+      className={cn("absolute top-2 right-2", className)}
+      {...props}
+    />
+  )
 }
+
+export { Alert, AlertTitle, AlertDescription, AlertAction }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Eye, OctagonAlert, Terminal } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   AdminApiClient,
   AdminSkillDetailResponse,
@@ -21,7 +22,6 @@ import {
 import { isImeComposing } from "../lib/ime";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
-import { MUTED_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./chips";
 import { DecisionFlow } from "./DecisionFlow";
 import { FilterMenu } from "./FilterMenu";
 import { Pager, useCursorPager } from "./Pager";
@@ -536,20 +536,20 @@ export function SkillsPanel({
                               {s.name}
                             </button>
                             {s.status === "DELETED" && (
-                              <span className={MUTED_CHIP}>{t.skills.deletedBadge}</span>
+                              <Badge variant="outline">{t.skills.deletedBadge}</Badge>
                             )}
                             {s.status === "DISABLED" && (
-                              <span className={WARN_CHIP}>{t.skills.disabledBadge}</span>
+                              <Badge variant="outline">{t.skills.disabledBadge}</Badge>
                             )}
                             {s.status === "ACTIVE" && s.approvedVersionCount === 0 && (
-                              <span className={MUTED_CHIP}>{t.skills.unapprovedChip}</span>
+                              <Badge variant="outline">{t.skills.unapprovedChip}</Badge>
                             )}
                             {s.visibility === "groups" && (
-                              <span className={`${OUTLINE_CHIP} shrink-0`}>
+                              <Badge variant="outline">
                                 {s.allowedGroups && s.allowedGroups.length > 0
                                   ? s.allowedGroups.map((g) => g.name).join(", ")
                                   : t.skills.scopeNoneDeployed}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                         </td>
@@ -568,19 +568,19 @@ export function SkillsPanel({
                           <span className="inline-flex items-center gap-2">
                             <span>{s.versionCount}</span>
                             {s.blockedVersionCount > 0 && (
-                              <span className={`${OUTLINE_CHIP} ledger-badge`}>
+                              <Badge variant="outline" className="ledger-badge">
                                 <OctagonAlert className="h-3 w-3" strokeWidth={2.1} aria-hidden="true" />
                                 <span>{t.skills.blockedBadge(s.blockedVersionCount)}</span>
-                              </span>
+                              </Badge>
                             )}
                             {s.pendingVersionCount > 0 && (
-                              <span
-                                className={`${OUTLINE_CHIP} ledger-badge`}
+                              <Badge
+                                variant="outline" className="ledger-badge"
                                 title={t.skills.pendingChipTip(s.pendingVersionCount)}
                               >
                                 <Clock className="h-3 w-3" strokeWidth={2.1} aria-hidden="true" />
                                 <span>{t.skills.pendingChip(s.pendingVersionCount)}</span>
-                              </span>
+                              </Badge>
                             )}
                           </span>
                         </td>
@@ -695,16 +695,16 @@ export function SkillsPanel({
                         detail.skill.allowedGroups && detail.skill.allowedGroups.length > 0 ? (
                           <span className="inline-flex flex-wrap gap-1">
                             {detail.skill.allowedGroups.map((g) => (
-                              <span key={g.id} className={OUTLINE_CHIP}>
+                              <Badge key={g.id} variant="outline">
                                 {g.name}
-                              </span>
+                              </Badge>
                             ))}
                           </span>
                         ) : (
-                          <span className={WARN_CHIP}>{t.skills.scopeNoneDeployed}</span>
+                          <Badge variant="outline">{t.skills.scopeNoneDeployed}</Badge>
                         )
                       ) : (
-                        <span className={OK_CHIP}>{t.skills.scopeOrg}</span>
+                        <Badge variant="secondary">{t.skills.scopeOrg}</Badge>
                       )}
                     </dd>
                   </dl>
@@ -865,7 +865,7 @@ export function SkillsPanel({
                             <SkillVersionStatusInline status={v.status} lang={lang} />
                           </span>
                           {v.isContribution && (
-                            <span className={MUTED_CHIP}>{t.skills.contributionBadge}</span>
+                            <Badge variant="outline">{t.skills.contributionBadge}</Badge>
                           )}
                         </div>
                         <p className="tabular-nums mt-0.5 text-[11.5px] text-[var(--text-muted)]">
@@ -965,13 +965,13 @@ export function SkillsPanel({
                                 {f.path}
                               </span>
                               {f.executable && (
-                                <span className={WARN_CHIP}>
+                                <Badge variant="outline">
                                   <Terminal className="h-3 w-3" strokeWidth={2.1} aria-hidden="true" />
                                   <span>{t.skills.executableBadge}</span>
-                                </span>
+                                </Badge>
                               )}
                               {f.classification === "binary" && (
-                                <span className={MUTED_CHIP}>{t.skills.binaryBadge}</span>
+                                <Badge variant="outline">{t.skills.binaryBadge}</Badge>
                               )}
                               <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
                                 {f.size} B

@@ -77,11 +77,12 @@ export function ReactivationDetail({
   return (
     <>
       <ReviewPane
-        badges={<Badge variant="warn">{t.pending.kindReactivation}</Badge>}
+        badges={<Badge variant="outline">{t.pending.kindReactivation}</Badge>}
         title={item.name}
         sub={item.loginId}
         alerts={
-          <Alert variant="info" icon={<Info aria-hidden="true" />}>
+          <Alert role="note">
+                <Info aria-hidden="true" />
             <AlertDescription>{t.pending.reactivationNotice}</AlertDescription>
           </Alert>
         }
@@ -106,12 +107,12 @@ export function ReactivationDetail({
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className={buttonVariants({ variant: "confirm" })}
+              className={buttonVariants()}
             >
               {t.pending.reactivationApprove}
             </BusyButton>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);

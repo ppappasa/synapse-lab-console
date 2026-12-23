@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, FileText, Package, Terminal } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   AdminApiClient,
   SkillDetailResponse,
@@ -11,7 +12,6 @@ import { describeFailure, type Failure } from "../lib/admin-errors";
 import { formatDate } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { MarkdownBody, parseMarkdown, stripFrontMatter } from "../lib/markdown";
-import { DANGER_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./chips";
 import { EmptyNote } from "./ContentBrowser";
 import { FilterMenu } from "./FilterMenu";
 import { SegmentedControl } from "./SegmentedControl";
@@ -236,10 +236,10 @@ export function ContentReader({
                   </p>
                 )}
                 {scripts > 0 && (
-                  <span className={`${WARN_CHIP} mt-3`}>
+                  <Badge variant="outline" className="mt-3">
                     <Terminal className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     {t.browse.scripts(scripts)}
-                  </span>
+                  </Badge>
                 )}
               </div>
             </header>
@@ -431,9 +431,9 @@ export function ContentReader({
                           </span>
                         </span>
                         {v.status === "BLOCKED" ? (
-                          <span className={`${DANGER_CHIP} self-start`}>{t.browse.blockedChip}</span>
+                          <Badge variant="destructive" className="self-start">{t.browse.blockedChip}</Badge>
                         ) : v.id === version.id ? (
-                          <span className={`${OUTLINE_CHIP} self-start`}>{t.browse.currentChip}</span>
+                          <Badge variant="outline" className="self-start">{t.browse.currentChip}</Badge>
                         ) : (
                           <span />
                         )}
@@ -482,10 +482,10 @@ function FileRow({
         <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
         <span className="min-w-0 truncate font-mono">{name}</span>
         {file.executable && (
-          <span className={`${WARN_CHIP} ml-auto shrink-0`}>{t.browse.executable}</span>
+          <Badge variant="outline" className="ml-auto">{t.browse.executable}</Badge>
         )}
         {binary && (
-          <span className={`${OUTLINE_CHIP} ml-auto shrink-0`}>{t.browse.binaryFile}</span>
+          <Badge variant="outline" className="ml-auto">{t.browse.binaryFile}</Badge>
         )}
       </button>
     </li>

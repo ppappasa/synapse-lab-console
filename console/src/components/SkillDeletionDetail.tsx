@@ -114,18 +114,19 @@ export function SkillDeletionDetail({
   return (
     <>
       <ReviewPane
-        badges={<Badge variant="danger">{t.reviews.kindDeletion}</Badge>}
+        badges={<Badge variant="destructive">{t.reviews.kindDeletion}</Badge>}
         title={item.skillName}
         mono
         summary={<SummaryText label={t.reviews.deletionReasonLabel}>{item.reason}</SummaryText>}
         alerts={
           <>
             {item.hasPendingVersion && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{t.reviews.deletionPendingVersion}</AlertDescription>
               </Alert>
             )}
-            <Alert>
+            <Alert role="note">
               <AlertDescription>{t.reviews.deletionNotice}</AlertDescription>
             </Alert>
           </>
@@ -135,7 +136,7 @@ export function SkillDeletionDetail({
             <Fact label={t.reviews.deletionOwnerLabel}>
               <PersonName name={item.ownerName} loginId={item.ownerLoginId} />
               {item.ownerStatus !== "ACTIVE" && (
-                <span className="ml-2 text-[var(--text-muted)]">
+                <span className="ml-2 text-muted-foreground">
                   {userStatusLabel(item.ownerStatus, false, lang)}
                 </span>
               )}
@@ -154,7 +155,7 @@ export function SkillDeletionDetail({
         actions={
           <>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -164,6 +165,7 @@ export function SkillDeletionDetail({
               {t.reviews.deletionApprove}
             </Button>
             <Button
+variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);

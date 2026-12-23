@@ -155,7 +155,7 @@ describe("Account deletion requests in the user approval screen", () => {
     await waitFor(() => expect(loads()).toBe(before + 1));
     expect(screen.queryByTestId("deletion-reason")).toBeNull();
     for (const name of ["alice.dev 선택", "carol.new 선택", "dave.again 선택"]) {
-      expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(false);
+      expect(screen.getByRole("checkbox", { name }).getAttribute("aria-checked")).toBe("false");
     }
     expect((screen.getByRole("button", { name: "선택 승인 (0)" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -240,8 +240,8 @@ describe("Account deletion requests in the user approval screen", () => {
     expect(api.calls.find((c) => c.url.endsWith("/approve"))?.url).toBe(
       "/admin/api/users/usr_alice/deletion-requests/udr_1/approve"
     );
-    // The row stays until the server confirms.
-    expect(screen.getByRole("button", { name: /alice\.dev/ })).toBeTruthy();
+    // The row stays, behind the dialog, until the server confirms.
+    expect(screen.getByRole("button", { name: /alice\.dev/, hidden: true })).toBeTruthy();
 
     resolve(new Response(null, { status: 204 }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /alice\.dev/ })).toBeNull());
@@ -264,10 +264,10 @@ describe("Account deletion requests in the user approval screen", () => {
     expect(described).toContain("신규");
     // The kind never gives way to the badges after it.
     expect(within(queueItem(carol)).getByText("신규").className).toContain("shrink-0");
-    // A new signup reads as positive (green), a resubmission needs a look (orange).
-    expect(within(queueItem(carol)).getByText("신규").className).toContain("--pill-ok-");
+    // Something new is filled grey, a change to it is outlined (ADR-0064).
+    expect(within(queueItem(carol)).getByText("신규").dataset.variant).toBe("secondary");
     const dave = screen.getByText("dave.again");
-    expect(within(queueItem(dave)).getByText("재신청").className).toContain("--pill-warn-");
+    expect(within(queueItem(dave)).getByText("재신청").dataset.variant).toBe("outline");
 
     fireEvent.click(screen.getByRole("button", { name: /^구분:/ }));
     const options = within(screen.getByRole("menu"))
@@ -277,11 +277,11 @@ describe("Account deletion requests in the user approval screen", () => {
     // The menu draws the kinds as the same pills as the list; `전체` stays plain text.
     const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
     const pillOf = (name: string) =>
-      items.find((o) => o.textContent === name)!.querySelector("span[class*='rounded-full']")?.className ?? "";
-    expect(pillOf("신규")).toContain("--pill-ok-");
-    expect(pillOf("재신청")).toContain("--pill-warn-");
-    expect(pillOf("폐기")).toContain("--pill-danger-");
-    expect(pillOf("전체")).toBe("");
+      items.find((o) => o.textContent === name)!.querySelector<HTMLElement>("[data-slot=badge]")?.dataset.variant;
+    expect(pillOf("신규")).toBe("secondary");
+    expect(pillOf("재신청")).toBe("outline");
+    expect(pillOf("폐기")).toBe("destructive");
+    expect(pillOf("전체")).toBeUndefined();
     fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: "재신청" }));
     await waitFor(() =>
       expect(api.calls.some((c) => c.url.includes("status=PENDING") && c.url.includes("kind=resubmit"))).toBe(true)
@@ -294,12 +294,12 @@ describe("Account deletion requests in the user approval screen", () => {
     fireEvent.click(await screen.findByText("carol.new"));
     const header = await screen.findByTestId("inspector-header");
     await waitFor(() => expect(within(header).getByRole("heading").textContent).toBe("Name carol.new"));
-    expect(within(header).getByText("신규").className).toContain("--pill-ok-");
+    expect(within(header).getByText("신규").dataset.variant).toBe("secondary");
     expect(within(header).queryByText("승인 대기")).toBeNull();
 
     fireEvent.click(screen.getByText("dave.again"));
     await waitFor(() => expect(within(screen.getByTestId("inspector-header")).getByRole("heading").textContent).toBe("Name dave.again"));
-    expect(within(screen.getByTestId("inspector-header")).getByText("재신청").className).toContain("--pill-warn-");
+    expect(within(screen.getByTestId("inspector-header")).getByText("재신청").dataset.variant).toBe("outline");
   });
 
   it("shows the request as inert text with what the account owns", async () => {

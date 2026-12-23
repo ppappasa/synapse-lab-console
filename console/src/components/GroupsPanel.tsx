@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Crown, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -16,7 +17,6 @@ import { isImeComposing } from "../lib/ime";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { CandidateSearchInput } from "./CandidateSearchInput";
-import { DANGER_CHIP, MUTED_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./chips";
 import { DecisionFlow } from "./DecisionFlow";
 import { FilterMenu } from "./FilterMenu";
 import { InspectorPane } from "./InspectorPane";
@@ -532,13 +532,13 @@ export function GroupsPanel({
   const reqStatusBadge = (status: GroupRequestDto["status"]) => {
     switch (status) {
       case "PENDING":
-        return <span className={WARN_CHIP}>{g.reqStatusPending}</span>;
+        return <Badge variant="outline">{g.reqStatusPending}</Badge>;
       case "APPROVED":
-        return <span className={OK_CHIP}>{g.reqStatusApproved}</span>;
+        return <Badge variant="secondary">{g.reqStatusApproved}</Badge>;
       case "REJECTED":
-        return <span className={DANGER_CHIP}>{g.reqStatusRejected}</span>;
+        return <Badge variant="destructive">{g.reqStatusRejected}</Badge>;
       default:
-        return <span className={MUTED_CHIP}>{g.reqStatusWithdrawn}</span>;
+        return <Badge variant="outline">{g.reqStatusWithdrawn}</Badge>;
     }
   };
 
@@ -694,9 +694,9 @@ export function GroupsPanel({
                       className="h-[44px] border-b border-[var(--border-soft)]"
                     >
                       <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                        <span className={req.kind === "DELETE" ? DANGER_CHIP : OK_CHIP}>
+                        <Badge variant={req.kind === "DELETE" ? "destructive" : "secondary"}>
                           {req.kind === "DELETE" ? g.reqKindDelete : g.reqKindCreate}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
                         {req.requestedName}
@@ -785,16 +785,16 @@ export function GroupsPanel({
                               <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                                 <span>{item.name}</span>
                                 {item.status === "DISABLED" && (
-                                  <span className={WARN_CHIP}>{g.statusDisabled}</span>
+                                  <Badge variant="outline">{g.statusDisabled}</Badge>
                                 )}
                                 {item.status === "DELETED" && (
-                                  <span className={MUTED_CHIP}>{g.statusDeleted}</span>
+                                  <Badge variant="outline">{g.statusDeleted}</Badge>
                                 )}
                                 {item.isLeader && (
-                                  <span className={OUTLINE_CHIP}>{g.leaderBadge}</span>
+                                  <Badge variant="outline">{g.leaderBadge}</Badge>
                                 )}
                                 {item.hasPendingDeletionRequest && (
-                                  <span className={DANGER_CHIP}>{g.deletionPendingBadge}</span>
+                                  <Badge variant="destructive">{g.deletionPendingBadge}</Badge>
                                 )}
                               </span>
                             </td>
@@ -807,7 +807,7 @@ export function GroupsPanel({
                                   </span>
                                 </span>
                               ) : (
-                                <span className={WARN_CHIP}>{g.leaderUnassignedText}</span>
+                                <Badge variant="outline">{g.leaderUnassignedText}</Badge>
                               )}
                             </td>
                             <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
@@ -850,16 +850,16 @@ export function GroupsPanel({
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {detail.group.leader ? (
-                        <span className={OK_CHIP}>{g.leaderAssignedBadge}</span>
+                        <Badge variant="secondary">{g.leaderAssignedBadge}</Badge>
                       ) : (
-                        <span className={WARN_CHIP}>{g.leaderUnassignedBadge}</span>
+                        <Badge variant="outline">{g.leaderUnassignedBadge}</Badge>
                       )}
                       {detail.group.status === "DISABLED" && (
-                        <span className={WARN_CHIP}>{g.statusDisabled}</span>
+                        <Badge variant="outline">{g.statusDisabled}</Badge>
                       )}
-                      {removed && <span className={MUTED_CHIP}>{g.statusDeleted}</span>}
+                      {removed && <Badge variant="outline">{g.statusDeleted}</Badge>}
                       {detail.pendingDeletionRequest && (
-                        <span className={DANGER_CHIP}>{g.deletionPendingBadge}</span>
+                        <Badge variant="destructive">{g.deletionPendingBadge}</Badge>
                       )}
                     </div>
                     <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
@@ -1080,7 +1080,7 @@ export function GroupsPanel({
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                               {m.isLeader ? (
-                                <span className={OK_CHIP}>{g.leaderBadge}</span>
+                                <Badge variant="secondary">{g.leaderBadge}</Badge>
                               ) : (
                                 canManageSelected && (
                                   <button

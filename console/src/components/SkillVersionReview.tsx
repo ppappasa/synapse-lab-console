@@ -24,6 +24,7 @@ import { diffAgainstApproved, type FileChange } from "../lib/skill-diff";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { PlaintextViewer } from "./PlaintextViewer";
+import type { BadgeVariant } from "./badge-variant";
 import {
   Fact,
   PersonName,
@@ -35,11 +36,12 @@ import {
 import { SkillVersionStatusInline } from "./StatusIndicator";
 import { Timestamp } from "./Timestamp";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
-import { Badge, type BadgeVariant } from "./ui/badge";
+import { Badge } from "./ui/badge";
 import { Button, buttonVariants } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Field, FieldDescription, FieldLegend, FieldSet } from "./ui/field";
-import { Item, ItemGroup } from "./ui/item";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "./ui/field";
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "./ui/item";
+import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 
 interface SkillVersionReviewProps {
   api: AdminApiClient;
@@ -63,12 +65,18 @@ interface Review {
   version: number;
 }
 
-const CHANGE_BADGE: Partial<Record<FileChange, BadgeVariant>> = { added: "ok", changed: "warn" };
+const CHANGE_BADGE: Partial<Record<FileChange, BadgeVariant>> = {
+  added: "secondary",
+  changed: "outline",
+};
+
+/** A row of a card's list: the card keeps the padding, a line parts the rows. */
+const FILE_ROW = "rounded-none border-x-0 border-b-0 border-border px-0 first:border-t-0";
 
 const GROUP_REVIEW_BADGE: Record<string, BadgeVariant> = {
-  APPROVED: "ok",
-  REJECTED: "danger",
-  PENDING: "warn",
+  APPROVED: "secondary",
+  REJECTED: "destructive",
+  PENDING: "outline",
 };
 
 /**
@@ -220,12 +228,12 @@ export function SkillVersionReview({
         badges={
           <>
             {/* The kind of the request, as in the list; a version no longer waiting also says what became of it. */}
-            <Badge variant={item.requestKind === "NEW_SKILL" ? "ok" : "warn"}>
+            <Badge variant={item.requestKind === "NEW_SKILL" ? "secondary" : "outline"}>
               {skillRequestKindLabel(item.requestKind, lang)}
             </Badge>
-            {contribution && <Badge variant="muted">{t.reviews.contributionBadge}</Badge>}
+            {contribution && <Badge variant="outline">{t.reviews.contributionBadge}</Badge>}
             {target.status !== "PENDING" && (
-              <SkillVersionStatusInline status={target.status} lang={lang} pill />
+              <SkillVersionStatusInline status={target.status} lang={lang} badge />
             )}
           </>
         }
@@ -243,31 +251,35 @@ export function SkillVersionReview({
           <>
             {scan && scan.totalFindings > 0 && (
               <Alert
-                variant="warning"
-                icon={<ShieldAlert aria-hidden="true" />}
+                variant="destructive"
+                role="note"
                 aria-label={t.reviews.scanWarningTitle(scan.totalFindings)}
               >
+                <ShieldAlert aria-hidden="true" />
                 <AlertTitle>{t.reviews.scanWarningTitle(scan.totalFindings)}</AlertTitle>
-                <AlertDescription>{t.reviews.scanWarningHelp}</AlertDescription>
+                <AlertDescription>
+                  {t.reviews.scanWarningHelp}
                 <ul className="mt-1.5 flex flex-col gap-0.5">
                   {scan.findings.map((f, i) => (
                     <li key={i} className="break-all">
                       <span className="font-medium">{f.ruleName}</span>{" "}
-                      <span className="font-mono text-[var(--text-secondary)]">
+                      <span className="font-mono">
                         {f.path}:{f.line}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {scan.totalFindings > scan.findings.length && (
-                  <p className="mt-1 text-[var(--text-secondary)]">
+                  <p className="mt-1">
                     {t.reviews.scanWarningMore(scan.totalFindings - scan.findings.length)}
                   </p>
                 )}
+                </AlertDescription>
               </Alert>
             )}
             {item.baseOutdated && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>
                   {t.reviews.baseOutdatedWarning(
                     t.reviews.baseValue(item.baseVersionNumber, item.baseVersionId ?? "-"),
@@ -277,7 +289,8 @@ export function SkillVersionReview({
               </Alert>
             )}
             {contribution && (
-              <Alert role={undefined} data-testid="contribution-note" icon={<Info aria-hidden="true" />}>
+              <Alert role={undefined} data-testid="contribution-note">
+                <Info aria-hidden="true" />
                 <AlertDescription>
                   {t.reviews.contributionNote(skill.ownerName, skill.ownerLoginId)}
                 </AlertDescription>
@@ -316,9 +329,9 @@ export function SkillVersionReview({
             <Alert
               role={undefined}
               variant="destructive"
-              icon={<OctagonAlert aria-hidden="true" />}
               className="max-w-[780px]"
             >
+              <OctagonAlert aria-hidden="true" />
               <AlertDescription>
                 {t.reviews.ownerInactive(userStatusLabel(approverStatus, false, lang))}
               </AlertDescription>
@@ -332,12 +345,12 @@ export function SkillVersionReview({
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className={buttonVariants({ variant: "confirm" })}
+              className={buttonVariants()}
             >
               {t.reviews.approve}
             </BusyButton>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -350,51 +363,57 @@ export function SkillVersionReview({
         }
       >
         <ReviewSection title={t.reviews.changesLabel}>
-          <div className="text-[13px] text-[var(--text-secondary)]">
+          <div className="text-sm text-muted-foreground">
             <p className="break-all">
               {diff.baseline ? t.reviews.comparedWith(diff.baseline.id) : t.reviews.noBaseline}
             </p>
             {diff.baseline && (
-              <p className="tabular-nums text-[var(--text-primary)]">
+              <p className="tabular-nums text-foreground">
                 {t.reviews.changeSummary(diff.counts.added, diff.counts.changed, diff.counts.removed)}
               </p>
             )}
           </div>
           {target.skills.map((bundled) => (
             <Fragment key={bundled.name}>
-              <Card>
+              <Card size="sm">
                 <CardHeader>
-                  <CardTitle className="font-mono">{bundled.name}</CardTitle>
-                  <CardDescription>{bundled.description}</CardDescription>
+                  <CardTitle role="heading" aria-level={4} className="font-mono break-all">
+                    {bundled.name}
+                  </CardTitle>
+                  <CardDescription className="break-words whitespace-pre-wrap">{bundled.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ItemGroup className="divide-y divide-[var(--border-soft)]">
+                  <ItemGroup className="gap-0">
                     {bundled.files.map((f) => {
                       const change = diff.changeOf(bundled.name, f.path);
                       const badge = change && CHANGE_BADGE[change];
                       return (
-                        <Item key={f.path} className="flex-wrap gap-2 py-1.5 text-[12.5px]">
-                          <span className="min-w-0 flex-1 break-all font-mono text-[var(--text-primary)]">
-                            {f.path}
-                          </span>
+                        <Item key={f.path} role="listitem" size="xs" className={FILE_ROW}>
+                          <ItemContent className="min-w-40">
+                            <ItemTitle className="line-clamp-none font-mono font-normal break-all">
+                              {f.path}
+                            </ItemTitle>
+                          </ItemContent>
+                          <ItemActions className="flex-wrap">
                           {badge && (
                             <Badge variant={badge}>
                               {change === "added" ? t.reviews.added : t.reviews.changed}
                             </Badge>
                           )}
                           {f.executable && (
-                            <Badge variant="warn">
+                            <Badge variant="outline">
                               <Terminal aria-hidden="true" />
                               <span>{t.skills.executableBadge}</span>
                             </Badge>
                           )}
                           {f.classification === "binary" && (
-                            <Badge variant="muted">{t.skills.binaryBadge}</Badge>
+                            <Badge variant="outline">{t.skills.binaryBadge}</Badge>
                           )}
-                          <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {f.size} B
                           </span>
                           <Button
+variant="outline"
                             size="xs"
                             onClick={() => void openFile(bundled.name, f.path)}
                             aria-label={t.skills.viewFileAria(bundled.name, f.path)}
@@ -402,6 +421,7 @@ export function SkillVersionReview({
                             <Eye data-icon="inline-start" aria-hidden="true" />
                             <span>{t.skills.viewFile}</span>
                           </Button>
+                          </ItemActions>
                         </Item>
                       );
                     })}
@@ -414,15 +434,22 @@ export function SkillVersionReview({
             </Fragment>
           ))}
           {diff.removed.length > 0 && (
-            <Card>
+            <Card size="sm">
               <CardContent>
-                <ItemGroup className="divide-y divide-[var(--border-soft)]">
+                <ItemGroup className="gap-0">
                   {diff.removed.map((f) => (
-                    <Item key={`${f.skillName}/${f.path}`} className="gap-2 py-1.5 text-[12.5px]">
-                      <span className="min-w-0 flex-1 break-all font-mono text-[var(--text-muted)]">
-                        {f.skillName}/{f.path}
-                      </span>
-                      <Badge variant="danger">{t.reviews.removed}</Badge>
+                    <Item
+                      key={`${f.skillName}/${f.path}`}
+                      role="listitem"
+                      size="xs"
+                      className={FILE_ROW}
+                    >
+                      <ItemContent>
+                        <ItemTitle className="line-clamp-none font-mono font-normal break-all text-muted-foreground">
+                          {f.skillName}/{f.path}
+                        </ItemTitle>
+                      </ItemContent>
+                      <Badge variant="destructive">{t.reviews.removed}</Badge>
                     </Item>
                   ))}
                 </ItemGroup>
@@ -435,20 +462,24 @@ export function SkillVersionReview({
           <FieldLegend>{t.reviews.scopeLabel}</FieldLegend>
           {item.groupId ? (
             <>
-              <Field>
-                <span className="text-[var(--text-muted)]">{t.reviews.scopeTargetGroup}</span>
+              <Field orientation="horizontal">
+                <FieldTitle className="font-normal text-muted-foreground">
+                  {t.reviews.scopeTargetGroup}
+                </FieldTitle>
                 <Badge variant="outline">{groupName ?? item.groupId}</Badge>
               </Field>
               {target.groupReviews && target.groupReviews.length > 0 && (
-                <Card>
+                <Card size="sm">
                   <CardContent>
-                    <ItemGroup className="divide-y divide-[var(--border-soft)]">
+                    <ItemGroup className="gap-0">
                       {target.groupReviews.map((gr) => (
-                        <Item key={gr.groupId} className="justify-between gap-2 py-1.5">
-                          <span className="min-w-0 break-words text-[var(--text-primary)]">
-                            {gr.groupName}
-                          </span>
-                          <Badge variant={GROUP_REVIEW_BADGE[gr.status] ?? "muted"}>
+                        <Item key={gr.groupId} role="listitem" size="xs" className={FILE_ROW}>
+                          <ItemContent>
+                            <ItemTitle className="line-clamp-none break-words">
+                              {gr.groupName}
+                            </ItemTitle>
+                          </ItemContent>
+                          <Badge variant={GROUP_REVIEW_BADGE[gr.status] ?? "outline"}>
                             {groupReviewLabel(gr.status)}
                           </Badge>
                         </Item>
@@ -459,19 +490,14 @@ export function SkillVersionReview({
               )}
             </>
           ) : (
-            <Field>
-              <label className="flex items-center gap-2 text-[var(--text-primary)]">
-                <input
-                  type="radio"
-                  name="share-scope"
-                  value="org"
-                  checked
-                  readOnly
-                  className="accent-[var(--text-primary)]"
-                />
-                <span>{t.reviews.scopeNone}</span>
-              </label>
-            </Field>
+            <RadioGroup value="org" aria-label={t.reviews.scopeLabel}>
+              <Field orientation="horizontal">
+                <RadioGroupItem value="org" id="share-scope-org" />
+                <FieldLabel htmlFor="share-scope-org" className="font-normal">
+                  {t.reviews.scopeNone}
+                </FieldLabel>
+              </Field>
+            </RadioGroup>
           )}
           <FieldDescription>{t.reviews.scopeHelp}</FieldDescription>
         </FieldSet>

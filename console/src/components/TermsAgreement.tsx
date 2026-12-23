@@ -19,7 +19,7 @@ export function TermsAgreement({ version, text, lang = "ko" }: TermsAgreementPro
   const t = getMessages(lang);
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const label = "text-[var(--text-muted)]";
+  const label = "text-muted-foreground";
 
   if (!version) {
     return (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -19,7 +20,6 @@ import { BusyButton } from "./BusyButton";
 import { FilterMenu } from "./FilterMenu";
 import { InfoTip } from "./InfoTip";
 import { ToggleSwitch } from "./ToggleSwitch";
-import { MUTED_CHIP } from "./chips";
 
 export interface FilterRuleSettingsProps {
   api: AdminApiClient;
@@ -273,10 +273,10 @@ export function FilterRuleSettings({
                 {rule.name}
               </span>
               {rule.kind === "CUSTOM" && (
-                <span className={MUTED_CHIP}>
+                <Badge variant="outline">
                   {t.matchTypes[rule.matchType]} ·{" "}
                   {rule.caseInsensitive ? t.caseInsensitive : t.caseSensitive}
-                </span>
+                </Badge>
               )}
             </div>
             {rule.description && (
@@ -715,7 +715,7 @@ function RuleTester({
                     </mark>
                     {line.slice(m.end)}
                   </code>
-                  {m.allowed && <span className={MUTED_CHIP}>{t.testAllowed}</span>}
+                  {m.allowed && <Badge variant="outline">{t.testAllowed}</Badge>}
                 </li>
               );
             })}

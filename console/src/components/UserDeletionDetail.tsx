@@ -136,17 +136,18 @@ export function UserDeletionDetail({
   return (
     <>
       <ReviewPane
-        badges={<Badge variant="danger">{p.kindDeletion}</Badge>}
+        badges={<Badge variant="destructive">{p.kindDeletion}</Badge>}
         title={item.name || item.loginId}
         sub={item.loginId}
         alerts={
           <>
             {item.roles.length > 0 && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{p.deletionAdminNote}</AlertDescription>
               </Alert>
             )}
-            <Alert>
+            <Alert role="note">
               <AlertDescription>{p.deletionNotice}</AlertDescription>
             </Alert>
           </>
@@ -174,13 +175,14 @@ export function UserDeletionDetail({
         actions={
           <>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => openApprove(item)}
             >
               {p.deletionApprove}
             </Button>
             <Button
+variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);

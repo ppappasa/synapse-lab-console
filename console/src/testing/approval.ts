@@ -7,5 +7,5 @@ export function chooseSeveral(): void {
 
 /** The list item of an approval screen that holds `inside`. */
 export function queueItem(inside: HTMLElement): HTMLElement {
-  return inside.closest("li")!;
+  return inside.closest<HTMLElement>("[role=listitem]")!;
 }

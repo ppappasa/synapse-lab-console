@@ -9,6 +9,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   ApiApprovalAction,
   ApiApprovalTargetType,
@@ -21,7 +22,7 @@ import {
   userStatusLabel,
   type ConsoleLanguage,
 } from "../lib/i18n";
-import { CHIP_BY_TONE, type ChipTone } from "./chips";
+import type { BadgeVariant } from "./badge-variant";
 
 const ICON_CLASS = "h-3.5 w-3.5 shrink-0";
 
@@ -100,18 +101,16 @@ export function userStatusMeta(
   }
 }
 
-function userStatusTone(status: ApiUserStatus | string, locked?: boolean): ChipTone {
-  if (locked) return "danger";
+function userStatusVariant(status: ApiUserStatus | string, locked?: boolean): BadgeVariant {
+  if (locked) return "destructive";
   switch (status) {
     case "ACTIVE":
-      return "ok";
-    case "PENDING":
-      return "warn";
+      return "secondary";
     case "REVOKED":
     case "REJECTED":
-      return "danger";
+      return "destructive";
     default:
-      return "neutral";
+      return "outline";
   }
 }
 
@@ -119,23 +118,24 @@ export function UserStatusInline({
   status,
   locked,
   lang = "ko",
-  pill = false,
+  badge = false,
 }: {
   status: ApiUserStatus | string;
   locked?: boolean;
   lang?: ConsoleLanguage;
-  /** Draw the status as a pill (detail panel headers) instead of coloured text. */
-  pill?: boolean;
+  /** Draw the status as a badge (detail panel headers) instead of coloured text. */
+  badge?: boolean;
 }) {
   const meta = userStatusMeta(status, locked, lang);
-  if (pill) {
+  if (badge) {
     return (
-      <span className={CHIP_BY_TONE[userStatusTone(status, locked)]}>
-        <span className="[&>svg]:h-3 [&>svg]:w-3 flex">
+      <Badge variant={userStatusVariant(status, locked)}>
+        {/* The icon takes the badge's own text colour. */}
+        <span className="flex [&>svg]:size-3 [&>svg]:text-current">
           <UserStatusIcon status={status} locked={locked} />
         </span>
         <span>{meta.label}</span>
-      </span>
+      </Badge>
     );
   }
   return (
@@ -244,31 +244,31 @@ const SKILL_VERSION_STYLE: Record<ApiSkillVersionStatus, { Icon: typeof Ban; ton
   BLOCKED: { Icon: OctagonAlert, tone: DANGER_TONE.tone },
 };
 
-const SKILL_VERSION_PILL_TONE: Record<ApiSkillVersionStatus, ChipTone> = {
-  PENDING: "warn",
-  ACTIVE: "ok",
-  REJECTED: "danger",
-  WITHDRAWN: "neutral",
-  BLOCKED: "danger",
+const SKILL_VERSION_BADGE: Record<ApiSkillVersionStatus, BadgeVariant> = {
+  PENDING: "outline",
+  ACTIVE: "secondary",
+  REJECTED: "destructive",
+  WITHDRAWN: "outline",
+  BLOCKED: "destructive",
 };
 
 export function SkillVersionStatusInline({
   status,
   lang = "ko",
-  pill = false,
+  badge = false,
 }: {
   status: ApiSkillVersionStatus;
   lang?: ConsoleLanguage;
-  /** Draw the status as a pill (detail panel headers) instead of coloured text. */
-  pill?: boolean;
+  /** Draw the status as a badge (detail panel headers) instead of coloured text. */
+  badge?: boolean;
 }) {
   const { Icon, tone } = SKILL_VERSION_STYLE[status];
-  if (pill) {
+  if (badge) {
     return (
-      <span className={CHIP_BY_TONE[SKILL_VERSION_PILL_TONE[status]]}>
+      <Badge variant={SKILL_VERSION_BADGE[status]}>
         <Icon className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
         <span>{skillVersionStatusLabel(status, lang)}</span>
-      </span>
+      </Badge>
     );
   }
   return (

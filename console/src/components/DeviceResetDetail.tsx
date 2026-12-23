@@ -98,17 +98,19 @@ export function DeviceResetDetail({
   return (
     <>
       <ReviewPane
-        badges={<Badge variant="warn">{t.pending.kindDeviceReset}</Badge>}
+        badges={<Badge variant="outline">{t.pending.kindDeviceReset}</Badge>}
         title={item.name}
         sub={item.loginId}
         alerts={
           <>
             {blockedReason && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{blockedReason}</AlertDescription>
               </Alert>
             )}
-            <Alert variant="info" icon={<Info aria-hidden="true" />}>
+            <Alert role="note">
+                <Info aria-hidden="true" />
               <AlertDescription>
                 {t.pending.deviceResetNotice}
               </AlertDescription>
@@ -123,7 +125,7 @@ export function DeviceResetDetail({
             <Fact label={t.pending.department}>{item.department ?? "-"}</Fact>
             <Fact label={t.pending.deviceResetDeviceLabel} wide>
               {item.deviceName}{" "}
-              <span className="tabular-nums text-[var(--text-muted)]">
+              <span className="tabular-nums text-muted-foreground">
                 (<Timestamp value={item.deviceRegisteredAt} />)
               </span>
             </Fact>
@@ -135,14 +137,13 @@ export function DeviceResetDetail({
         actions={
           <>
             <Button
-              variant="confirm"
               disabled={busy || blockedReason !== null}
               onClick={() => open("approve")}
             >
               {t.pending.deviceResetApprove}
             </Button>
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy || blockedReason !== null}
               onClick={() => open("reject")}
             >

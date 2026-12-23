@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Package, Search, UsersRound } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   AdminApiClient,
   ContentSkillSort,
@@ -11,7 +12,6 @@ import { formatDate } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { BusyButton } from "./BusyButton";
-import { OUTLINE_CHIP } from "./chips";
 import { ContentReader } from "./ContentReader";
 import { FilterMenu } from "./FilterMenu";
 
@@ -326,12 +326,12 @@ function SkillCard({
         <span>{t.browse.recentUsers(skill.stats.recentInstallerCount)}</span>
         <time dateTime={skill.updatedAt}>{formatDate(skill.updatedAt)}</time>
         {groups.length > 0 && (
-          <span className={`${OUTLINE_CHIP} ml-auto min-w-0`} title={groups.map((g) => g.name).join(", ")}>
+          <Badge variant="outline" className="ml-auto min-w-0 shrink" title={groups.map((g) => g.name).join(", ")}>
             <UsersRound className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span className="truncate">
               {t.browse.sharedWith(groups[0]!.name, groups.length - 1)}
             </span>
-          </span>
+          </Badge>
         )}
       </span>
     </button>

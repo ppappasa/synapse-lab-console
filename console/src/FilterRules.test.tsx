@@ -324,10 +324,10 @@ describe("Settings > Filter rules", () => {
     const kind = within(aws).getByRole("button", { name: "예외 종류: 값" });
     expect(kind.getAttribute("aria-haspopup")).toBe("menu");
     fireEvent.click(kind);
-    fireEvent.click(within(aws).getByRole("menuitemradio", { name: "경로" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "경로" }));
     expect(within(aws).getByPlaceholderText("skills/*/docs/**")).toBeTruthy();
     fireEvent.click(within(aws).getByRole("button", { name: "예외 종류: 경로" }));
-    fireEvent.click(within(aws).getByRole("menuitemradio", { name: "값" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "값" }));
     const value = within(aws).getByPlaceholderText("문서의 예시 키");
     expect(value.className).toContain("flex-1");
     // The help says what each kind does, without a separate warning line.

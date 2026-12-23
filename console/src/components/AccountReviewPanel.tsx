@@ -24,10 +24,11 @@ import {
   RecoveryRequestDetail,
   type HandedRecovery,
 } from "./RecoveryRequestDetail";
+import type { BadgeVariant } from "./badge-variant";
 import { PersonName } from "./ReviewPane";
 import { SignupReviewDetail } from "./SignupReviewDetail";
 import { ToolbarSearch } from "./ToolbarSearch";
-import { Badge, type BadgeVariant } from "./ui/badge";
+import { Badge } from "./ui/badge";
 import { useBulkApproval, type Refused } from "./useBulkApproval";
 import { useReviewQueue, type QueuePage } from "./useReviewQueue";
 import { UserDeletionDetail } from "./UserDeletionDetail";
@@ -46,14 +47,14 @@ type RequestKind =
 type KindFilter = "" | RequestKind;
 
 const KIND_BADGE: Record<RequestKind, BadgeVariant> = {
-  signup: "ok",
-  resubmit: "warn",
-  reactivation: "warn",
-  device_reset: "warn",
-  recovery: "warn",
-  deletion: "danger",
-  group_create: "ok",
-  group_delete: "danger",
+  signup: "secondary",
+  resubmit: "outline",
+  reactivation: "outline",
+  device_reset: "outline",
+  recovery: "outline",
+  deletion: "destructive",
+  group_create: "secondary",
+  group_delete: "destructive",
 };
 
 type AccountRow =

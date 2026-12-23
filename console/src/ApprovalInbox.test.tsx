@@ -340,11 +340,9 @@ describe("Approval inbox navigation", () => {
     // The ledger page is empty here: the badge must come from the count endpoint.
     expect((await screen.findByTestId("pending-badge")).textContent).toBe("73");
     expect(screen.getByRole("button", { name: "계정·그룹 결재, 대기 73건" })).toBeTruthy();
-    // The badge is ink black with white digits (tokens), not a white pill with an edge.
-    const badgeClass = screen.getByTestId("pending-badge").className;
-    expect(badgeClass).toContain("bg-[var(--count-bg)]");
-    expect(badgeClass).toContain("text-[var(--count-fg)]");
-    expect(badgeClass).not.toContain("border");
+    // The badge is the filled default badge, not an outlined one.
+    const countBadge = screen.getByTestId("pending-badge");
+    expect(countBadge.dataset.variant).toBe("default");
 
     // A narrow desktop window folds the rail to a strip: no menu shows until it floats open.
     view.unmount();
@@ -437,14 +435,14 @@ describe("History filter menus", () => {
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items[0]?.textContent).toBe("전체");
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(items[0]);
+    await waitFor(() => expect(document.activeElement).toBe(items[0]));
     // Each decision reads with its status icon, as in the ledger.
     expect(items[1]?.querySelector("svg")).toBeTruthy();
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(items[1]));
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(document.activeElement).toBe(action);
+    await waitFor(() => expect(document.activeElement).toBe(action));
 
     fireEvent.click(target);
     expect(
@@ -493,7 +491,7 @@ describe("History period filter", () => {
       "최근 90일",
     ]);
     expect(presets[3]?.getAttribute("aria-pressed")).toBe("true");
-    expect(document.activeElement).toBe(presets[3]);
+    await waitFor(() => expect(document.activeElement).toBe(presets[3]));
 
     fireEvent.click(presets[0]!);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -638,8 +636,7 @@ describe("List pages", () => {
     expect(await screen.findByText("pending.1")).toBeTruthy();
     expect(page()).toBe("1");
     expect(
-      (screen.getByRole("checkbox", { name: "pending.1 선택" }) as HTMLInputElement).checked
-    ).toBe(false);
+      screen.getByRole("checkbox", { name: "pending.1 선택" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("keep refresh in the footer of an empty list, with no page numbers", async () => {
@@ -913,17 +910,15 @@ describe("Open queues follow the polled count (issue #13)", () => {
     const { state, client } = queueApi();
     render(<App client={client} initialAdmin={adminWith("USER_ADMIN")} />);
     chooseSeveral();
-    const alice = (await screen.findByRole("checkbox", { name: "alice.kim 선택" })) as HTMLInputElement;
+    const alice = await screen.findByRole("checkbox", { name: "alice.kim 선택" });
     fireEvent.click(alice);
-    expect(alice.checked).toBe(true);
+    expect(alice.getAttribute("aria-checked")).toBe("true");
 
     state.users = [...state.users, applicant("usr_b", "bob.lee")];
     fireEvent.focus(window);
 
     expect(await screen.findByRole("checkbox", { name: "bob.lee 선택" })).toBeTruthy();
-    expect((screen.getByRole("checkbox", { name: "alice.kim 선택" }) as HTMLInputElement).checked).toBe(
-      true
-    );
+    expect(screen.getByRole("checkbox", { name: "alice.kim 선택" }).getAttribute("aria-checked")).toBe("true");
     expect((await screen.findByTestId("pending-badge")).textContent).toBe("2");
   });
 

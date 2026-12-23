@@ -1,4 +1,4 @@
-import { DANGER_CHIP, WARN_CHIP } from "./chips";
+import { Badge } from "@/components/ui/badge";
 
 export interface SummaryPillMetric {
   label: string;
@@ -66,20 +66,18 @@ export function ConditionalStatusBanner({
 }) {
   const isDanger = tone === "danger";
   const barClass = isDanger
-    ? "border-[var(--pill-danger-border)] bg-[var(--status-danger-soft)] text-[var(--pill-danger-fg)]"
-    : "border-[var(--pill-warn-border)] bg-[var(--status-warn-soft)] text-[var(--pill-warn-fg)]";
-  const chipClass = isDanger ? DANGER_CHIP : WARN_CHIP;
-  const dotClass = isDanger ? "bg-[var(--status-danger)]" : "bg-[var(--status-warn)]";
+    ? "border-destructive/20 bg-destructive/5"
+    : "border-border bg-muted";
 
   return (
     <div
       data-testid={testId}
-      className={`tabular-nums -mt-px flex flex-wrap items-center gap-2 border-y px-6 py-1.5 text-[11.5px] ${barClass}`}
+      className={`tabular-nums -mt-px flex flex-wrap items-center gap-2 border-y px-6 py-1.5 text-[11.5px] text-foreground ${barClass}`}
     >
-      <span className={chipClass}>
-        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+      <Badge variant={isDanger ? "destructive" : "outline"} className={isDanger ? undefined : "bg-background"}>
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
         {badge}
-      </span>
+      </Badge>
       <span>{message}</span>
     </div>
   );

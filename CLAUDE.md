@@ -5,7 +5,7 @@
 `synapse-lab-console` is the on-premises admin server and embedded web console for the future **Synapse Lab server-linked edition** ("연계 버전"). It provides user signup/approval, session management, encrypted skill & artifact sharing, audit logging, and admin governance.
 
 - **Backend**: Rust (`axum`, `tokio`, `serde`, `utoipa`, `sqlx` + SQLite WAL)
-- **Console**: React 19 + TypeScript + Vite + Tailwind CSS 4, embedded as static assets in the single Rust binary. Design is finalized as Proposal 1 (`docs/design-console.md`).
+- **Console**: React 19 + TypeScript + Vite + Tailwind CSS 4 + shadcn/ui (Base UI, ADR-0064), embedded as static assets in the single Rust binary. Design is finalized as Proposal 1 (`docs/design-console.md`).
 - **Skill Package Format**: Orca bundle format (`schemaVersion 1`), verified in memory by Rust
 
 ## Authoritative Documentation
@@ -60,7 +60,7 @@ Read these before designing or implementing features:
 | Admin console React/TS/Tailwind/CSP UI | `ui-admin-custom` |
 | Visual design direction, typography, UI copy | `ui-design-anthropic` (selected for Proposal 1; `docs/design-console.md`) |
 | Layout, typography, colour, motion, accessibility and copy checks | `better-layout`, `better-typography` and the other `better-*` skills |
-| shadcn/ui composition rules (reference only; the library is not installed) | `shadcn` |
+| shadcn/ui components in `console/src/components/ui/` (ADR-0064): adding, composing | `shadcn` |
 | OpenAPI boundary & client/server sync | `be-api-ecc` |
 | Test registry, coverage & stage sign-off | `test-registry-ecc` |
 | Architectural trade-offs & D1–D22 decisions | `doc-adr-ecc` |

@@ -114,7 +114,7 @@ export function GroupRequestDetail({
     <>
       <ReviewPane
         badges={
-          <Badge variant={isDelete ? "danger" : "ok"}>
+          <Badge variant={isDelete ? "destructive" : "secondary"}>
             {isDelete ? t.pending.kindGroupDelete : t.pending.kindGroupCreate}
           </Badge>
         }
@@ -122,12 +122,14 @@ export function GroupRequestDetail({
         alerts={
           <>
             {isDelete && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{t.pending.groupDeleteWarning}</AlertDescription>
               </Alert>
             )}
             {!isDelete && item.requestLeader && !requesterActive && (
-              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
                 <AlertDescription>{t.pending.groupRequesterInactiveNote}</AlertDescription>
               </Alert>
             )}
@@ -194,13 +196,13 @@ export function GroupRequestDetail({
                 busy={busy && modal === null}
                 busyText={t.common.processing}
                 onClick={() => void approveCreate()}
-                className={buttonVariants({ variant: "confirm" })}
+                className={buttonVariants()}
               >
                 {t.pending.groupApproveCreate}
               </BusyButton>
             )}
             <Button
-              variant="destructiveOutline"
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);

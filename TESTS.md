@@ -29,8 +29,8 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Stage 0: OpenAPI spec & test client harness | contract | critical path | Contract validation, Provider contract tests | None | `tests/contract/tests/contract_suite.rs` | required |
 | Console account page: own details, avatar, own activity, lock after five wrong current passwords (`/admin/api/auth/account`, `/avatar`, `/activity`, `/password`, `/reauth`) | contract | rule protection, specialized protection | Provider contract tests | None | `tests/contract/tests/admin_account.rs` | required |
 | Console account page UI and avatar drawing | unit | rule protection, specialized protection | Consumer contract tests | None | `console/src/Account.test.tsx`, `console/src/ActivityGroups.test.tsx`, `console/src/RailFooter.test.tsx` | required |
-| Console light theme tone (neutral greys, ink-black key colour), shared button classes and pills (issue #81, ADR-0037, ADR-0038) | unit | rule protection | Consumer contract tests | None (reads `tokens.css` off disk) | `console/src/ButtonTone.test.tsx` | required |
-| Console dark theme takes the VS Code Dark+ colours, keeps the orange accent and stays readable (issue #72) | unit | rule protection | Consumer contract tests | None (reads `tokens.css` off disk) | `console/src/ButtonTone.test.tsx` | required |
+| Console theme: shadcn/ui neutral values in both themes, older tokens pointing at them, readable text, shared button classes and pills of the screens not yet moved (ADR-0064) | unit | rule protection | Consumer contract tests | None (reads `tokens.css` off disk) | `console/src/ButtonTone.test.tsx` | required |
+| Console confirmation dialog: focus, Escape during Hangul composition, press outside, no way out while submitting (ADR-0064) | unit | rule protection | Consumer contract tests | None | `console/src/components/ActionConfirmModal.test.tsx` | required |
 | Open-page links: `links` from `SYNAPSE_LAB_PUBLIC_URL`, bare origins only (issue #78, ADR-0042, ADR-0044) | unit, integration, contract | rule protection, specialized protection | Provider contract tests, Default server tests | SQLite tempdir | `server/crates/api/src/state.rs`, `tests/contract/tests/signup_department.rs` | required |
 | Console sign-in tells an unapproved account its state only after the password matched; the login screen's notices, resubmit link and account links; recovery guidance pages (ADR-0044) | integration, contract, unit, e2e | rule protection, specialized protection | Provider contract tests, Consumer contract tests, Default server tests | SQLite tempdir, jsdom, shipped binary | `tests/contract/tests/signup_contact.rs`, `console/src/App.test.tsx`, `console/src/Signup.test.tsx`, `server/crates/api/tests/e2e.rs` | required |
 | Signup web page at `/signup`: both forms, terms as plain text, field refusals in the page's words, idempotency key, language, embedding and headers (issue #78, ADR-0035, ADR-0042) | unit, e2e | rule protection, critical path, specialized protection | Consumer contract tests, Default server tests | jsdom, shipped binary | `console/src/Signup.test.tsx`, `server/crates/api/tests/e2e.rs` | required |
@@ -694,20 +694,20 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `npm --prefix console test`
 - Evidence: Exit 0 — passed (2026-12-15)
 
-### TEST-UI-043 — Light Theme Is Neutral Grey With an Ink-Black Key Colour; Buttons and Pills Share Colour Classes
+### TEST-UI-043 — Both Themes Are shadcn/ui's Neutral One, and Older Tokens Follow It
 
 - State: covered
 - Purpose: rule protection
-- Source: owner's request 2026-12-15 (issue #81), ADR-0037, ADR-0038, `docs/design-console.md` §4
+- Source: ADR-0064 (before it issue #81, ADR-0037, ADR-0038, ADR-0063), `docs/design-console.md` §4
 - Representative input: `console/src/styles/tokens.css` and the console component sources
-- Observable expectation: Every light surface, border, text and rail token is neutral (channels within one step); `--accent-primary` is `#171717` with hover `#3a3a3a` and pressed `#000000`, and no accent token keeps its old orange; the rail, selected-item and hover tokens equal the reference image values; the dark theme defines every new button and rail token; `btn-outline`, `btn-primary`, `btn-danger` and `btn-danger-solid` each define a hover and a pressed face that skip disabled buttons, and a focus ring; no component carries its own `hover:bg-[var(--accent-primary-hover)]`; the pill tokens match the reference colours, every pill text keeps 4.5:1 contrast in both themes, and the chip classes are fully round and use only pill tokens. In the user approval list a signup reads `신규` in a green pill and a resubmission `재신청` in an orange one; in the skill approval list and detail a change reads `변경` in an orange pill, a contribution badge is a grey outlined pill, and the status in the detail header is an orange pill while pending. The `구분` column of the approval lists is a percentage share (not fixed pixels) whose pill is never clipped, review pills never wrap, and a skill-name button ends in an ellipsis with the full name as its tooltip. The skill list reads 스킬명, 소유자 (`이름 (아이디)`), 버전 with no icon before the name, and shows `변경 대기 N건` (tooltip) and `차단 N` as the same outlined pills as the review result beside the version count.
+- Observable expectation: The theme values equal shadcn/ui's; every older surface, border, text, selection and key colour token points at one of them and has no hue, in both themes; text, primary, secondary, destructive and status colours keep 4.5:1, except muted text on a grey face in the light theme, which the owner accepted at 4.35:1; the selected row is a grey face with no bar; approvals and confirmations use the filled default button; the `.btn-*` classes of the screens not yet moved keep their hover and focus rules; no pill token or shared pill class is left, and a `secondary` badge stays visible on a selected row. In the approval lists, details and kind menus a new request is a `secondary` badge, a change `outline`, a removal and a secret-scan warning `destructive`
 - Level: unit
 - Execution group: Consumer contract tests
 - Boundary: Vitest jsdom; the stylesheet is read from disk because Vitest does not load CSS
-- Test file: `console/src/ButtonTone.test.tsx`, `console/src/UserDeletion.test.tsx`, `console/src/SkillReview.test.tsx`, `console/src/ListFilters.test.tsx`, `console/src/SkillDeletion.test.tsx`, `console/src/SkillGovernance.test.tsx`
-- Test node: `takes its greys from neutral values, with no blue cast`, `uses an ink-black key colour and no orange`, `matches the reference rail: grey rail, grey selected item with an edge, lighter hover`, `gives the dark theme the same set of button and rail tokens`, `defines hover and pressed faces that skip disabled buttons`, `keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled confirm button`, `keeps secondary text and status colours at 4.5:1 on the grey selected face`, `is used by every button, so none carries its own accent hover face`, `marks the selected row of every list with the rail's grey face alone, with no bar`, `takes the reference colours for the three meanings`, `keeps the text of every pill readable (4.5:1) in both themes`, `is drawn by the shared chip classes as a fully round pill on the pill tokens`, `heads a signup's detail with the request kind, as in the list, instead of its status`, `tells signups from resubmissions and filters by kind` (including the column order 선택·아이디·이름·구분·부서·신청 시각, no icon before the login ID, and the pills of the kind menu), `filter skill requests by kind and period`, `lists deletion requests among share requests under 전체 and decides them there (issue #61)`, `draws the request kind as pills in the list and the detail header: a change needs a look, a contribution is only information` (the contribution is said in the header and a note, not as a list chip), `lists 선택, 스킬, 게시자, 구분, 요청 시각, 검토 결과, with the publisher as name (ID) and the review as plain pills`, `shows a dash in the review column when a request has no scripts and no warnings`
+- Test file: `console/src/ButtonTone.test.tsx`, `console/src/UserDeletion.test.tsx`, `console/src/SkillReview.test.tsx`, `console/src/ListFilters.test.tsx`, `console/src/SkillDeletion.test.tsx`
+- Test node: `takes shadcn/ui's neutral values, unchanged`, `points every older surface, border, text, selection and key colour at it, in both themes`, `marks the selected row of every list with the rail's grey face alone, with no bar`, `keeps text readable: 4.5:1 on the sheet, and everywhere but light muted text on grey`, `defines hover and pressed faces that skip disabled buttons`, `keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled default of components/ui`, `is used by every button, so none carries its own accent hover face`, `are the only pills: no pill tokens and no shared pill classes are left`, `keep a grey badge visible on the grey face of a selected row`, `heads a signup's detail with the request kind, as in the list, instead of its status`, `tells signups from resubmissions and filters by kind`, `filter skill requests by kind and period`, `lists deletion requests among share requests under 전체 and decides them there (issue #61)`, `draws the request kind as badges in the list and the detail header`
 - Command: `npm --prefix console test`
-- Evidence: Exit 0 — 268 passed across the console suite (2026-12-15)
+- Evidence: Exit 0 (2026-12-23)
 
 ### TEST-AUTH-021 — A Given Email Address and Phone Number Are Checked and Kept
 
@@ -3714,20 +3714,9 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-contract-tests --test console_activity_labels`
 - Evidence: Exit 0 — failed on 11 actions before the fix, passes after it (2026-12-18)
 
-### TEST-UI-052 — The Dark Theme Uses the VS Code Dark+ Colours and Stays Readable
+### TEST-UI-052 — Retired: The Dark Theme Used the VS Code Dark+ Colours
 
-- State: covered
-- Purpose: rule protection
-- Source: owner's request 2026-12-23 (issue #72), `docs/design-console.md` §4
-- Representative input: the `.dark` block of `console/src/styles/tokens.css`
-- Observable expectation: The sheet is `#1e1e1e`, the rail and cards `#252526`, borders `#303031`, text `#d4d4d4` and secondary text `#cccccc` (the five Dark+ UI colours); the accent stays orange `#f07b32`; every dark surface and border is a neutral grey (channels within four steps, no blue cast); text, link, accent ink and the four status colours keep 4.5:1 on the sheet, the rail and the hover face; the label on the orange button and the muted text in the code viewer are readable too
-- Level: unit
-- Execution group: Consumer contract tests
-- Boundary: Vitest jsdom; the stylesheet is read from disk because Vitest does not load CSS
-- Test file: `console/src/ButtonTone.test.tsx`
-- Test node: `takes the five Dark+ UI colours from the adehone theme file`, `keeps the orange accent and has no blue-cast greys in its surfaces and borders`, `keeps text and status colours at 4.5:1 on the sheet, the rail and the hover face`
-- Command: `cd console && npx vitest run src/ButtonTone.test.tsx`
-- Evidence: Exit 0 (2026-12-23)
+- State: retired 2026-12-23. ADR-0064 replaced the Dark+ colours and the orange accent with shadcn/ui's neutral dark theme, which `TEST-UI-043` checks together with the light one
 
 ### TEST-MAIL-001 — Only the System Administrator Reads or Changes the Mail Connection
 
@@ -5325,13 +5314,28 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection
 - Source: issue #149, ADR-0061 decision 3, `DESIGN.md` §5.1, `docs/design-console.md` §3.1
 - Representative input: three signups and three share requests, with stubbed decisions that succeed, fail or answer late
-- Observable expectation: Nothing opens by itself at first; a confirmed approval or rejection opens the next request, or the one before after the last; an unconfirmed one stays; a double click never decides the next request; opening a share request reads no file; checkboxes and `선택 승인 (N)` show only after `여러 개 선택`; a secret-scan warning is orange in the list; the one-time password outlives a list reload; a real browser keeps both panes free of horizontal overflow at 1440px and 1100px
+- Observable expectation: Nothing opens by itself at first; a confirmed approval or rejection opens the next request, or the one before after the last; an unconfirmed one stays; a double click never decides the next request; opening a share request reads no file; checkboxes and `선택 승인 (N)` show only after `여러 개 선택`; a secret-scan warning is a red badge in the list; the reason field of the reject dialog takes the focus; no CSP violation is logged; the one-time password outlives a list reload; a real browser keeps both panes free of horizontal overflow at 1440px and 1100px
 - Level: integration, browser
 - Execution group: Consumer contract tests
 - Boundary: Vitest jsdom with the API client stubbed; `tools/console-check` with a real server and Chrome
 - Test file: `console/src/ReviewQueue.test.tsx`, `console/src/SkillReview.test.tsx`, `console/src/RecoveryRequest.test.tsx`, `tools/console-check/check.mjs`
 - Test node: `asks for a request first, then opens the next after each decision, the one before after the last`, `opens the next request after a rejection too`, `stays on the request when the server did not decide it`, `does not let a double click decide the next request`, `keeps a request picked by hand while the decision before it was on its way`, `says a confirmed decision went through when only the list failed to reload`, `reads the next share request's detail but never its files`, `offers checkboxes only while choosing several, and drops the ticks at the end`, `comes back to the request and the filters left behind`, `is the following one still listed, else the one before, else the first`, `leaves out this year, and gives the day alone for another`, `shows warnings of warn rules in the queue and the detail, and still offers the decision`, `issues the temporary password only after the password, shows it once and keeps it over the refreshed list`
 - Command: `cd console && npx vitest run src/ReviewQueue.test.tsx src/SkillReview.test.tsx src/RecoveryRequest.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-056 — The Confirmation Dialog Keeps What Is Typed and Never Invites a Saved Password
+
+- State: covered
+- Purpose: rule protection
+- Source: ADR-0064, `CLAUDE.md` (Korean IME, reason-gated destructive actions)
+- Representative input: the dialog with a reason, with a password, and while its request runs
+- Observable expectation: The reason has the focus at first, the password never does and stays read-only until it is focused; Escape and the X close it, but not Escape that ends a Hangul composition, a press outside, or anything while the request is on its way
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom
+- Test file: `console/src/components/ActionConfirmModal.test.tsx`
+- Test node: `starts on the reason, and closes on Escape and on its X`, `stays open when Escape ends a Hangul composition, and on a press outside`, `cannot be left while the request is on its way`, `does not focus the password by itself, which would let the browser fill it in`
+- Command: `cd console && npx vitest run src/components/ActionConfirmModal.test.tsx`
 - Evidence: Exit 0 (2026-12-23)
 
 ## 5. Manual Verification Exits
