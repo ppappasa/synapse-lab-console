@@ -4,7 +4,6 @@ import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse, type ApiAdminRole } from "./lib/api-client";
 import { EXTEND_INTERVAL_MS, MAX_WAIT_MS } from "./lib/idle-sign-out";
 import { json } from "./testing/json";
-import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -165,7 +164,7 @@ describe("Session timeout setting", () => {
       render(<App client={api.client} initialAdmin={admin} />);
       fireEvent.click(screen.getByRole("button", { name: "설정" }));
       const nav = await screen.findByRole("navigation", { name: "설정 메뉴" });
-      expect(pageButtons(nav).map((b) => b.textContent)).toEqual(menus);
+      expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(menus);
       cleanup();
     }
   });

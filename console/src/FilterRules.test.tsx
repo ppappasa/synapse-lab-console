@@ -9,7 +9,6 @@ import {
 } from "./lib/api-client";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
-import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -368,7 +367,9 @@ describe("Settings > Filter rules", () => {
     await openFilterRules(["SKILL_ADMIN"]);
     const menu = screen.getByRole("navigation", { name: "설정 메뉴" });
     expect(
-      pageButtons(menu).map((b) => b.textContent)
+      within(menu)
+        .getAllByRole("button")
+        .map((b) => b.textContent)
     ).toEqual(["계정", "콘솔 표시", "로그인 세션", "필터 규칙"]);
     // No note says so; the disabled controls show it.
     expect(screen.queryByText(/조회만 할 수 있습니다/)).toBeNull();
