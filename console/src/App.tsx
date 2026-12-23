@@ -12,7 +12,7 @@ import {
   Settings,
   ShieldCheck,
   UserCheck,
-  Users,
+  UserRound,
   UsersRound,
   X,
 } from "lucide-react";
@@ -116,7 +116,7 @@ type NavTab =
   | "skills"
   | "settings"
   | "audit";
-type NavGroupKey = "inbox" | "content" | "operations";
+type NavGroupKey = "inbox" | "content" | "operations" | "records";
 
 /** What a browser history entry names: the screen, and where the settings close to. */
 interface ScreenState {
@@ -205,10 +205,10 @@ const NAV_ITEMS = [
   { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
   { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
   { id: "skills", group: "content", Icon: Package, roles: SKILL_ROLES, allowLeader: true },
-  { id: "audit", group: "content", Icon: FileClock, roles: AUDIT_ROLES },
-  { id: "users", group: "operations", Icon: Users, roles: USER_ROLES },
+  { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
   { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
-  { id: "history", group: "operations", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
+  { id: "history", group: "records", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
+  { id: "audit", group: "records", Icon: FileClock, roles: AUDIT_ROLES },
 ] as const satisfies readonly {
   id: NavTab;
   group: NavGroupKey;
@@ -222,7 +222,7 @@ const NAV_ITEMS = [
   [key: string]: unknown;
 }[];
 
-const NAV_GROUPS: readonly NavGroupKey[] = ["inbox", "content", "operations"];
+const NAV_GROUPS: readonly NavGroupKey[] = ["inbox", "content", "operations", "records"];
 
 export interface AppProps {
   client?: AdminApiClient;

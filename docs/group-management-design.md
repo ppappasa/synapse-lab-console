@@ -22,15 +22,15 @@
    - 그룹의 **직접 생성 및 직접 삭제, 최초 리더 지정**은 글로벌 관리자(`SYSTEM_ADMIN`, `USER_ADMIN`)만 수행한다.
    - **일반 사용자**(및 그룹 리더)는 콘솔 `운영 > 그룹` 화면에서 **`그룹 생성 요청`** 을 보낼 수 있다(요청 시 본인을 초대 리더로 지정 희망할지 선택 가능).
    - **그룹 리더**는 자신이 리더인 그룹에 대해 **`그룹 삭제 요청`** 을 보낼 수 있다.
-   - 생성·삭제 요청은 글로벌 관리자가 `결재함 > 계정·그룹 결재`에서 승인·반려한다.
+   - 생성·삭제 요청은 글로벌 관리자가 `결재 > 계정·그룹 결재`에서 승인·반려한다.
 4. **회원가입 시 그룹 선택 및 계정·그룹 결재 라우팅**:
    - 회원가입(`/signup`) 및 재신청(`/signup/resubmit`) 화면에서 서버의 그룹 목록을 받아 **단일 그룹 선택 또는 `미지정`** 을 고른다.
-   - 선택한 그룹에 **리더가 지정되어 있으면 해당 그룹 리더**가 `결재함 > 계정·그룹 결재`에서 승인·반려·일괄 승인을 처리한다(글로벌 관리자 및 사용자 승인 대리자도 결재 가능).
+   - 선택한 그룹에 **리더가 지정되어 있으면 해당 그룹 리더**가 `결재 > 계정·그룹 결재`에서 승인·반려·일괄 승인을 처리한다(글로벌 관리자 및 사용자 승인 대리자도 결재 가능).
    - `미지정`이거나 **리더가 아직 없는 그룹**을 선택한 신청자는 글로벌 관리자(및 사용자 승인 대리자)가 결재한다.
    - 승인 시 선택한 유효 그룹이 있으면 같은 트랜잭션에서 해당 그룹 구성원으로 자동 편입된다.
    - 기승인(`ACTIVE`) 구성원의 계정 철회·재승인, 스킬 사용 차단·허용, 비밀번호 초기화, 세션 종료, 계정 삭제는 그룹 리더에게 부여하지 않고 기존 관리자 역할만 유지한다.
-5. **사이드바 결재함 2메뉴 상한 원칙**:
-   - 앞으로 아티팩트·룰 파일·설계문서 등 공유 자료가 추가되어도 사이드바 결재함 메뉴가 비대해지지 않도록, 결재함은 **"주체·조직 축(`계정·그룹 결재`)"** 과 **"공유·배포 자료 축(`스킬 결재`, 추후 `배포 결재`로 확장)"** **2개 메뉴로 상한을 고정**한다.
+5. **사이드바 결재 2메뉴 상한 원칙**:
+   - 앞으로 아티팩트·룰 파일·설계문서 등 공유 자료가 추가되어도 사이드바 결재 메뉴가 비대해지지 않도록, `결재` 그룹은 **"주체·조직 축(`계정·그룹 결재`)"** 과 **"공유·배포 자료 축(`스킬 결재`, 추후 `배포 결재`로 확장)"** **2개 메뉴로 상한을 고정**한다.
 6. **스킬 그룹 단위 배포와 그룹 리더별 독립 결재**:
    - 사용자가 스킬을 등록할 때 배포 대상을 **전체(`org`, 미지정)** 또는 **본인이 속한 그룹 중 1개 이상**으로 선택한다.
    - 단, `contribution_policy = 'open'`([ADR-0017](adr/0017-contribution-policy-and-publisher-based-visibility.md)) 스킬에 **소유자가 아닌 기여자**가 새 버전을 올릴 때는 소유자 동의 없는 범위 확장을 막기 위해 **기존 스킬의 배포 범위를 그대로 유지**한다(타 그룹 지정 불가).
@@ -64,7 +64,7 @@
 | 기승인 사용자 운영 (`철회·재승인·차단·초기화·세션종료`) | O | O | | | **불가** | |
 | `스킬 결재`: 전체(`org`) 또는 리더 없는 그룹 스킬 | O | | O | | | |
 | `스킬 결재`: 특정 그룹 지정 스킬 버전 결재·평문 열람 | O | | O | | O *(리더 그룹 대상건)* | |
-| `스킬`(콘텐츠 통제): 목록·상세 및 배포 범위 변경 | O | | O | | O *(리더 그룹 스킬 조회·본인 그룹 제외/포함만)* | |
+| `스킬`(콘텐츠): 목록·상세 및 배포 범위 변경 | O | | O | | O *(리더 그룹 스킬 조회·본인 그룹 제외/포함만)* | |
 | `처리 이력` 조회 범위 | 전체 | 사용자·그룹 | 스킬 | 전체 | 본인 리더 그룹(가입·스킬만) | |
 
 ### 2.1 개정 매트릭스 ([ADR-0057](adr/0057-three-tier-permissions-and-scoped-deputies.md), 제안)
@@ -258,10 +258,10 @@ CREATE TABLE IF NOT EXISTS skill_version_group_reviews (
      - 아직 어떤 그룹에서도 승인되지 않은 `PENDING` 버전이 있으면 `409 skill_review_pending`으로 새 버전 예약을 차단한다.
      - 단, 어느 1개 그룹이라도 이미 승인되어 `skill_versions.status == 'ACTIVE'`가 된 상태라면, 다른 그룹의 리뷰가 아직 `PENDING`으로 남아 있더라도 새 버전을 예약·확정할 수 있다. 새 버전이 확정되면 이전 버전의 미결(`PENDING`) 그룹 리뷰는 자동으로 `WITHDRAWN` 처리한다. (또는 게시자가 특정 그룹의 `PENDING` 리뷰만 개별 취소할 수도 있다.)
 2. **확정(`finalize`) 시**:
-   - 비밀 정보 검사 `BLOCK` rule 매칭 시 기존과 동일하게 시스템 자동 반려(`REJECTED`)되어 결재함에 오르지 않는다([ADR-0021](adr/0021-secret-scan-and-automatic-rejection.md)).
+   - 비밀 정보 검사 `BLOCK` rule 매칭 시 기존과 동일하게 시스템 자동 반려(`REJECTED`)되어 결재 대기에 오르지 않는다([ADR-0021](adr/0021-secret-scan-and-automatic-rejection.md)).
    - 통과 시 `skill_versions.status = 'PENDING'`, `target_scope` 저장.
    - `target_scope == 'groups'`이면 `target_group_ids` 각각에 대해 `skill_version_group_reviews` (`status = 'PENDING'`) 행을 생성한다.
-3. **결재함(`스킬 결재`) 및 승인·반려**:
+3. **`스킬 결재` 및 승인·반려**:
    - **대기열 조회 (`GET /admin/api/approvals/skill-queue`)**:
      - `SYSTEM_ADMIN` / `SKILL_ADMIN`: 모든 `org` 대기 버전, 모든 그룹별 `PENDING` 리뷰, 스킬 폐기 요청 조회.
      - **스킬 승인 대리자**: `org` 대기 버전 및 (리더 없는 그룹 포함) 글로벌 대기 공유 요청 조회(폐기 요청 제외).
@@ -321,7 +321,7 @@ CREATE TABLE IF NOT EXISTS skill_version_group_reviews (
   - `DELETE /admin/api/groups/requests/{requestId}`: 대기 요청 취소 (요청자 본인)
   - `POST /admin/api/groups/requests/{requestId}/approve`: 요청 승인 (`SYSTEM_ADMIN` / `USER_ADMIN`; 생성 요청 시 `leaderUserId?` 지정 가능, 삭제 요청 시 재확인 필요)
   - `POST /admin/api/groups/requests/{requestId}/reject`: 요청 반려 (`{ version, reason }`, `SYSTEM_ADMIN` / `USER_ADMIN`)
-- **결재함 통합 (`계정·그룹 결재`) 및 스킬 범위**:
+- **결재 통합 (`계정·그룹 결재`) 및 스킬 범위**:
   - `GET /admin/api/approvals/summary`: `pendingUsers`, `pendingUserDeletions`, `pendingGroupRequests`, `pendingSkills`, `pendingSkillDeletions` (권한별 필터링된 정확한 건수)
   - `GET /admin/api/approvals/user-queue`: 기존 가입·계정 폐기에 더해 `SYSTEM_ADMIN`/`USER_ADMIN`에게는 `GROUP_CREATE`, `GROUP_DELETE` 항목 병합 반환 (리더에게는 본인 리더 그룹의 `SIGNUP`만 반환)
   - `PATCH /admin/api/skills/{id}/scope`: 배포 범위 변경 (`SYSTEM_ADMIN` / `SKILL_ADMIN` / 제한적으로 대상 그룹 리더)
@@ -333,16 +333,17 @@ CREATE TABLE IF NOT EXISTS skill_version_group_reviews (
 [design-console.md](design-console.md)의 1안 규격(3단 레이아웃, CSS 토큰, `InspectorPane`, `ActionConfirmModal`, `UserSearchInput`, `FilterMenu`, `ToolbarSearch`, `Pager`)을 그대로 따른다.
 
 ### 6.1 사이드바 변경 ([App.tsx](../console/src/App.tsx))
-- **`결재함` (`inbox`)** *(2메뉴 상한 원칙)*:
+- **`결재` (`inbox`)** *(2메뉴 상한 원칙)*:
   - **`계정·그룹 결재`** *(기존 `사용자 결재` 확장)* — 대기 건수 배지 = `사용자 결재 + 계정 폐기 + 그룹 결재` (권한별 합산)
   - **`스킬 결재`** *(추후 아티팩트·룰·설계문서 추가 시 `배포 결재`로 확장)* — 대기 건수 배지 = 권한 범위 내 대기 스킬 + 스킬 폐기
-- **`콘텐츠 통제` (`content`)**:
+- **`콘텐츠` (`content`)**:
   - `스킬` *(글로벌 `SYSTEM_ADMIN`/`SKILL_ADMIN` 외에 **그룹 리더**에게도 본인 리더 그룹 스킬에 한해 조회·범위 제어 노출)*
-  - `감사 로그`
 - **`운영` (`operations`)**:
   - `사용자`
   - **`그룹`** *(아이콘: `UsersRound`, `사용자` 메뉴 바로 아래 배치)*
+- **`기록` (`records`)**:
   - `처리 이력`
+  - `감사 로그`
 
 ### 6.2 `그룹` 화면 (`GroupsPanel`)
 1. **헤더**:

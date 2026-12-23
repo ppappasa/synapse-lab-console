@@ -129,7 +129,7 @@ impl AdminAuth {
         self.decides(DelegateKind::Skill) || self.is_group_leader()
     }
 
-    /// Whether the caller may open the `콘텐츠 통제 > 스킬` screen (global skill manager or group leader).
+    /// Whether the caller may open the `콘텐츠 > 스킬` screen (global skill manager or group leader).
     pub fn can_view_skills_panel(&self) -> bool {
         self.manages(DelegateKind::Skill) || self.is_group_leader()
     }
