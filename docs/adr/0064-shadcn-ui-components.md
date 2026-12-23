@@ -11,7 +11,7 @@ The approved mock-ups already look much like ui.shadcn.com, and the owner wants 
 ## Decision
 
 1. **Parts**: `console/src/components/ui/` holds shadcn/ui's source (style `base-nova`, on `@base-ui/react`), added with its command line tool and left unedited. Screens compose them; what the console adds (a queue, a review, a busy button) lives in `components/`.
-2. **Colour**: both themes take shadcn/ui's neutral values unchanged. The VS Code greys and the orange of the dark theme are gone. The older token names (`--surface-*`, `--text-*` and others) point at the new ones until every screen is moved.
+2. **Colour**: both themes take shadcn/ui's neutral values unchanged. The VS Code greys and the orange of the dark theme are gone. The older token names (`--surface-*`, `--text-*` and others) pointed at the new ones while screens were being moved; every screen was moved on 2026-12-23 and those names and the `.btn-*` classes are deleted. File text and code are drawn with `CodeBlock` on the theme's own face and coloured by `shiki`, the highlighter that comes with it. Those colours tell syntax apart and are the one exception to decision 3. Only listed languages and texts of a bounded size are coloured, because the work runs while the page draws and the text is untrusted.
 3. **Meaning**: only red carries a meaning of its own. A request's kind and details are `Badge`s: `secondary` for something new or positive, `outline` for a change or plain information, `destructive` for a removal, a refusal or a secret-scan warning. The words and icons say the rest.
 4. **Size**: text is 14px, controls 32px. The audit log and the decision history keep 34px rows.
 5. **Kept**: `CSPProvider` in both entry points and no change to the server's CSP; no Geist font, which has no Hangul; the rail that folds and floats (ADR-0031), since shadcn/ui's sidebar turns into a mobile menu and does not float; failure notices closed by hand (ADR-0010).
@@ -42,4 +42,3 @@ The approved mock-ups already look much like ui.shadcn.com, and the owner wants 
 
 ### Risks
 - An update of a part could write `<style>` again. `tools/console-check/check.mjs` fails on any CSP violation in the real server.
-- Badges are on every screen, but until every screen is moved, some status text and icons outside a badge keep the old green, orange and red (`--status-*`): the settings, the audit log and the signup pages.

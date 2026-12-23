@@ -469,7 +469,7 @@ export function AccountReviewPanel({
           {owners.length > 0 ? (
             <ul
               data-testid="bulk-owned"
-              className="mt-3 flex flex-col gap-1 text-[12px] text-[var(--text-secondary)]"
+              className="mt-3 flex flex-col gap-1 text-sm text-muted-foreground"
             >
               {owners.map((d) => (
                 <li key={d.id}>

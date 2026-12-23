@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// TEST-UI-043: both themes are shadcn/ui's neutral one (ADR-0064). The console's older token names
-// point at it, and buttons not yet moved to `components/ui/` keep the shared `.btn-*` classes.
+// TEST-UI-043: both themes are shadcn/ui's neutral one (ADR-0064), and the console's older token
+// names and button classes are gone.
 
 // Vitest skips stylesheets (a `?raw` import of one is empty), so the tokens are read off disk;
 // the suite always runs from the `console/` directory.
@@ -82,27 +82,17 @@ describe("Theme", () => {
     expect(themes.dark.get("--destructive")).toBe("oklch(0.704 0.191 22.216)");
   });
 
-  it("points every older surface, border, text, selection and key colour at it, in both themes", () => {
-    for (const [name, theme] of Object.entries(themes)) {
-      const older = [...theme].filter(([token]) =>
-        /^--(surface|border|text|nav|accent-(primary|soft|ink)|confirm|count|btn)-/.test(`${token}-`) &&
-        !["--border", "--accent"].includes(token)
-      );
-      expect(older.length).toBeGreaterThanOrEqual(25);
-      for (const [token, value] of older) {
-        expect(value, `${token} in ${name}`).toMatch(/var\(--(?!surface|text|nav|status)/);
-        // Neutral: no hue is left in any of them.
-        if (value.startsWith("var(")) {
-          expect(resolve(theme, token), `${token} in ${name}`).toMatch(/^oklch\([\d.]+ 0 0( \/ \d+%)?\)$/);
-        }
-      }
-    }
+  it("is the only one: no older token or button class is defined or used anywhere", () => {
+    const older = /--(surface|text|status|nav|confirm|btn|switch|overlay|tooltip|monolith)-|--accent-(primary|soft|ink)|--border-(default|strong|soft|faint)|--danger-|\bbtn-/;
+    expect(css).not.toMatch(older);
+    expect(Object.keys(sources).length).toBeGreaterThan(20);
+    for (const [file, text] of Object.entries(sources)) expect(text, file).not.toMatch(older);
   });
 
   it("marks the selected row of every list with the rail's grey face alone, with no bar", () => {
     expect(css).not.toContain("--row-bar");
     const rule = css.slice(css.indexOf(".ledger-row-selected {"), css.indexOf("}", css.indexOf(".ledger-row-selected {")));
-    expect(rule).toContain("background-color: var(--nav-selected)");
+    expect(rule).toContain("background-color: var(--sidebar-accent)");
     expect(rule).not.toContain("box-shadow");
   });
 
@@ -116,10 +106,6 @@ describe("Theme", () => {
         ["--primary-foreground", "--primary"],
         ["--secondary-foreground", "--secondary"],
         ["--destructive", "--background"],
-        ["--status-ok", "--nav-selected"],
-        ["--status-warn", "--nav-selected"],
-        ["--status-danger", "--nav-selected"],
-        ["--monolith-muted", "--monolith-bg"],
       ] as const) {
         expect(on(fg, bg), `${fg} on ${bg} in ${name}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -146,69 +132,7 @@ describe("Badges", () => {
   });
 });
 
-describe("Status words and icons", () => {
-  it("use no green, orange or blue on the screens already moved: only red has a meaning", () => {
-    for (const file of [
-      "StatusIndicator",
-      "SummaryHeaderStrip",
-      "ListScreen",
-      "GroupsPanel",
-      "SkillsPanel",
-      "DecisionFlow",
-      "DecisionTimeline",
-      "FailureBanner",
-      "UserSearchInput",
-      "CandidateSearchInput",
-      "ConsoleDialog",
-      "OneTimeValueDialog",
-      "TempPasswordDialog",
-      "AvatarPickerDialog",
-      "ProfileEditDialog",
-      "PasswordChangeDialog",
-      "ContactVerificationDialog",
-      "RecoveryRequestDetail",
-      "SettingsList",
-      "ToggleSwitch",
-      "InfoTip",
-      "HoverTip",
-      "SegmentedControl",
-      "PolicySettings",
-      "RetentionSettings",
-      "SessionSettings",
-      "InactivitySettings",
-      "ServerInfoSettings",
-      "TwoFactorSettings",
-      "DelegateSettings",
-      "TermsSettings",
-      "AccountSettings",
-      "FilterRuleSettings",
-      "IntegrationCard",
-      "IntegrationSettings",
-      "SmsSettings",
-      "BrandHeading",
-      "FormAlert",
-      "LoginAccountParts",
-      "ContentBrowser",
-      "ContentReader",
-      "../signup/PageShell",
-      "../signup/SignupPage",
-      "../signup/RecoveryPage",
-    ]) {
-      const path = `./components/${file}.tsx`.replace("components/../", "");
-      expect(sources[path], file).not.toMatch(/--status-|\bbtn-/);
-    }
-  });
-});
-
-describe("Button colour classes", () => {
-  it("defines hover and pressed faces that skip disabled buttons", () => {
-    for (const cls of ["btn-outline", "btn-primary", "btn-confirm", "btn-danger", "btn-danger-solid"]) {
-      expect(css, `${cls} hover`).toContain(`.${cls}:hover:not(:disabled)`);
-      expect(css, `${cls} pressed`).toContain(`.${cls}:active:not(:disabled)`);
-      expect(css, `${cls} focus`).toContain(`.${cls}:focus-visible`);
-    }
-  });
-
+describe("Buttons", () => {
   it("fills the sign-in button, the sign-out of the account page and every button that carries a decision out", () => {
     const account = sources["./components/AccountSettings.tsx"]!;
     const logout = account.slice(account.indexOf("onClick={() => void signOut()}"), account.indexOf("{t.common.logout}"));
@@ -228,13 +152,5 @@ describe("Button colour classes", () => {
     expect(sources["./components/ActionConfirmModal.tsx"]).toContain(
       'variant={destructive ? "destructive" : "default"}'
     );
-  });
-
-  it("is used by every button, so none carries its own accent hover face", () => {
-    expect(Object.keys(sources).length).toBeGreaterThan(20);
-    const own = Object.entries(sources)
-      .filter(([, text]) => text.includes("hover:bg-[var(--accent-primary-hover)]"))
-      .map(([file]) => file);
-    expect(own).toEqual([]);
   });
 });

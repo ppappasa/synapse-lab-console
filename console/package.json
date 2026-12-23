@@ -18,7 +18,8 @@
     "lucide-react": "^0.468.0",
     "marked": "^18.4.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "shiki": "^4.8.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

@@ -97,12 +97,12 @@ describe("ResizableSplit", () => {
     const indicator = separator.firstElementChild as HTMLElement;
     expect(indicator.className).not.toContain("--accent-primary");
     expect(indicator.className).toContain("w-[2px]");
-    expect(indicator.className).toContain("group-hover:bg-[var(--border-strong)]");
-    expect(indicator.className).toContain("group-focus-visible:bg-[var(--border-strong)]");
+    expect(indicator.className).toContain("group-hover:bg-ring");
+    expect(indicator.className).toContain("group-focus-visible:bg-ring");
 
     fireEvent.pointerDown(separator, { button: 0, clientX: 500, pointerId: 1 });
     expect(indicator.className).toContain("w-[2px]");
-    expect(indicator.className).toContain("bg-[var(--border-strong)]");
+    expect(indicator.className).toContain("bg-ring");
   });
 
   it("shows the list alone until a row is chosen, and closes the detail from its X", () => {

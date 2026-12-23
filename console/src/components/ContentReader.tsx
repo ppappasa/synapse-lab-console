@@ -2,6 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronLeft, FileText, Package, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -15,6 +21,9 @@ import { describeFailure, type Failure } from "../lib/admin-errors";
 import { formatDate } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { MarkdownBody, parseMarkdown, stripFrontMatter } from "../lib/markdown";
+import { fileLanguage } from "../lib/code-language";
+import { CodeCopyButton } from "./CodeCopyButton";
+import { CodeText } from "./CodeText";
 import { EmptyNote } from "./ContentBrowser";
 import { FilterMenu } from "./FilterMenu";
 import { SegmentedControl } from "./SegmentedControl";
@@ -280,9 +289,9 @@ export function ContentReader({
                     ) : body.text === null || !document ? (
                       <TextSkeleton label={t.browse.loading} />
                     ) : raw ? (
-                      <CodeText text={body.text} label={bodyFile!.path} />
+                      <FileBlock text={body.text} label={bodyFile!.path} lang={lang} />
                     ) : (
-                      <MarkdownBody document={document} />
+                      <MarkdownBody document={document} lang={lang} />
                     )}
                   </div>
                   <aside className="min-w-0">
@@ -360,7 +369,7 @@ export function ContentReader({
                     ) : file.text === null ? (
                       <TextSkeleton label={t.browse.loading} />
                     ) : (
-                      <CodeText text={file.text} label={shownFile.path} />
+                      <FileBlock text={file.text} label={shownFile.path} lang={lang} />
                     )}
                   </div>
                 </div>
@@ -490,15 +499,20 @@ function PageSkeleton({ label }: { label: string }) {
   );
 }
 
-/** Text exactly as stored, on the dark code face. */
-function CodeText({ text, label }: { text: string; label: string }) {
+/** Text exactly as stored, under the path it came from. */
+function FileBlock({ text, label, lang }: { text: string; label: string; lang: ConsoleLanguage }) {
   return (
-    <pre
-      tabIndex={0}
-      aria-label={label}
-      className="overflow-auto whitespace-pre rounded-lg border border-[var(--monolith-border)] bg-[var(--monolith-bg)] px-[18px] py-4 font-mono text-[13px] leading-[1.7] text-[var(--monolith-text)]"
-    >
-      {text}
-    </pre>
+    <CodeBlock>
+      <CodeBlockHeader>
+        <CodeBlockTitle title={label}>
+          <FileText aria-hidden="true" />
+          {label}
+        </CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeCopyButton value={text} lang={lang} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeText text={text} language={fileLanguage(label, text)} aria-label={label} />
+    </CodeBlock>
   );
 }

@@ -261,6 +261,9 @@ export interface ConsoleMessages {
     close: string;
     closeDetail: string;
     copy: string;
+    codeCopy: string;
+    codeCopied: string;
+    codeCopyFailed: string;
     cancel: string;
     processing: string;
     contactReveal: string;
@@ -1617,6 +1620,9 @@ const KO_MESSAGES: ConsoleMessages = {
     close: "닫기",
     closeDetail: "상세 닫기",
     copy: "복사",
+    codeCopy: "코드 복사",
+    codeCopied: "복사했습니다",
+    codeCopyFailed: "복사하지 못했습니다. 직접 선택해 주세요",
     cancel: "취소",
     processing: "처리 중...",
     contactReveal: "연락처 보기",
@@ -3342,6 +3348,9 @@ const EN_MESSAGES: ConsoleMessages = {
     close: "Close",
     closeDetail: "Close details",
     copy: "Copy",
+    codeCopy: "Copy code",
+    codeCopied: "Copied",
+    codeCopyFailed: "Could not copy. Select it yourself",
     cancel: "Cancel",
     processing: "Processing...",
     contactReveal: "Show contact",

@@ -42,8 +42,8 @@
 
 /*
  * Design tokens (docs/design-console.md, ADR-0064). The first group is shadcn/ui's neutral theme,
- * unchanged. The console's older names below point at it, for the screens not yet moved to
- * `components/ui/`; new code uses the shadcn/ui names (`bg-background`, `text-muted-foreground`).
+ * unchanged, used by its Tailwind names (`bg-background`, `text-muted-foreground`). The rest is
+ * what the theme has no name for: the pane widths and the avatars.
  * Zero external CDN or Google Fonts; Pretendard uses local bundled/system fallback stack.
  */
 :root {
@@ -77,85 +77,7 @@
     sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Surfaces */
-  --surface-canvas: var(--sidebar);
-  --surface-rail: var(--sidebar);
-  --surface-sheet: var(--background);
-  --surface-subtle: var(--sidebar);
-  --surface-hover: var(--muted);
 
-  /* Borders */
-  --border-default: var(--border);
-  --border-strong: var(--ring);
-  --border-soft: var(--border);
-  /* One step fainter than soft: the rules between entries of a long list. */
-  --border-faint: var(--border);
-
-  /* Typography */
-  --text-primary: var(--foreground);
-  --text-secondary: var(--foreground);
-  --text-muted: var(--muted-foreground);
-  /* Between secondary and muted: the lighter text of lists that carry a lot of lines. */
-  --text-soft: var(--muted-foreground);
-
-  /*
-   * Key colour (issue #81). Light mode is neutral grey with an ink-black key colour: it fills
-   * the important button (`.btn-primary`) and the brand mark.
-   */
-  --accent-primary: var(--primary);
-  --accent-primary-hover: color-mix(in oklab, var(--primary) 80%, transparent);
-  --accent-primary-active: var(--primary);
-  --accent-primary-fg: var(--primary-foreground);
-  --accent-soft: var(--accent);
-  --accent-ink: var(--accent-foreground);
-
-  /* Default (outline) button: hover and pressed faces. Border is --border-default. */
-  --btn-hover: var(--muted);
-  --btn-active: var(--muted);
-  /* Danger button: outline in red, solid red for the final confirming step. */
-  --danger-border: #e2a9a2;
-  --danger-hover: #fdf1f0;
-  --danger-active: #fbe0dd;
-  --status-danger-hover: #a93226;
-  --status-danger-active: #922b21;
-
-  /* Rail navigation: selected item (face + edge). Hover uses --surface-hover. */
-  --nav-selected: var(--sidebar-accent);
-  --nav-selected-border: var(--sidebar-border);
-
-  /* The button that carries out an approval or a confirmation (ADR-0063). */
-  --confirm-bg: var(--primary);
-  --confirm-hover: color-mix(in oklab, var(--primary) 80%, transparent);
-  --confirm-active: var(--primary);
-  --confirm-fg: var(--primary-foreground);
-
-  /* Dark Monolith (server status card & plaintext script viewer) */
-  --monolith-bg: #171717;
-  --monolith-border: #303030;
-  --monolith-text: #ededed;
-  --monolith-muted: #a1a1a1;
-  /* Lifts a card that opens over the page (explanation card), so it reads as on top. */
-  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
-
-  /* Semantic Statuses */
-  --status-ok: #157347;
-  --status-ok-soft: #e8f6ee;
-  --status-warn: #b45309;
-  --status-warn-soft: #fef3e2;
-  --status-danger: #c0392b;
-  --status-danger-soft: #fdecec;
-  --status-danger-fg: #ffffff;
-  --status-info: #1d5ec4;
-  --status-info-soft: #eaf1fc;
-
-  /* Backdrop, Switch & Geometry */
-  --overlay-backdrop: rgba(17, 20, 26, 0.56);
-  /* Speech-bubble tip over a control (HoverTip): dark bubble, white text */
-  --tooltip-bg: var(--foreground);
-  --tooltip-fg: var(--background);
-  --switch-track-off: #cccccc;
-  --switch-track-on: var(--text-primary);
-  --switch-thumb: #ffffff;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -363,13 +285,7 @@
   --avatar-c-brown-warm: #573222;
 }
 
-/*
- * Dark theme (issue #72): VS Code Dark+ colours. The five UI colours below come from the
- * adehone client's Dark+ theme file (an unofficial port of the VS Code default theme, MIT):
- *   background / editor surface #1e1e1e, popover #252526, border #303031,
- *   foreground #d4d4d4, popover foreground #cccccc.
- * Every other token is derived from these, neutral grey with no blue cast. The orange accent stays.
- */
+/* Dark theme: shadcn/ui's neutral values, unchanged (ADR-0064). */
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -395,34 +311,6 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
-
-  --danger-border: #6b3a3c;
-  --danger-hover: #2b1a1b;
-  --danger-active: #3a2021;
-  --status-danger-hover: #e66a60;
-  --status-danger-active: #d95a50;
-
-
-  --monolith-bg: #141414;
-  --monolith-border: #303031;
-  --monolith-text: #d4d4d4;
-  --monolith-muted: #9a9a9a;
-  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-
-  --status-ok: #5bd18b;
-  --status-ok-soft: #1a2b21;
-  --status-warn: #f0b45a;
-  --status-warn-soft: #2d2515;
-  --status-danger: #f27b72;
-  --status-danger-soft: #331c1d;
-  --status-danger-fg: #14100c;
-  --status-info: #6da3f8;
-  --status-info-soft: #1c2636;
-
-  --overlay-backdrop: rgba(0, 0, 0, 0.62);
-  --switch-track-off: #4a4a4c;
-  --switch-track-on: #858585;
-  --switch-thumb: #ffffff;
 }
 
 /* Desktop breakpoint tuning (horizontal 3-pane preserved; never collapses to mobile stack) */
@@ -453,8 +341,8 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  background-color: var(--surface-canvas);
-  color: var(--text-primary);
+  background-color: var(--sidebar);
+  color: var(--foreground);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -465,7 +353,7 @@ body {
  * Chrome ignores once `scrollbar-color` is set.
  */
 :root {
-  scrollbar-color: var(--border-default) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -482,14 +370,14 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--border-default);
+  background-color: var(--border);
   background-clip: padding-box;
   border: 2px solid transparent;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--border-strong);
+  background-color: var(--ring);
 }
 
 /*
@@ -502,7 +390,7 @@ body {
 }
 
 .scroll-on-hover:hover {
-  scrollbar-color: var(--border-default) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 
 .scroll-on-hover::-webkit-scrollbar-thumb {
@@ -510,11 +398,11 @@ body {
 }
 
 .scroll-on-hover:hover::-webkit-scrollbar-thumb {
-  background-color: var(--border-default);
+  background-color: var(--border);
 }
 
 .scroll-on-hover:hover::-webkit-scrollbar-thumb:hover {
-  background-color: var(--border-strong);
+  background-color: var(--ring);
 }
 
 code,
@@ -554,8 +442,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
   overflow: hidden;
   grid-template-columns: var(--active-rail-width, var(--rail-width)) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  background-color: var(--surface-canvas);
-  color: var(--text-primary);
+  background-color: var(--sidebar);
+  color: var(--foreground);
   transition: grid-template-columns 160ms ease;
 }
 
@@ -704,102 +592,12 @@ button[aria-busy="true"]:disabled {
 
 /* What is selected is one grey face everywhere, the rail's own (ADR-0063). */
 .ledger-row-selected {
-  background-color: var(--nav-selected);
+  background-color: var(--sidebar-accent);
 }
 
 /* A grey badge would vanish on that face. */
 .ledger-row-selected [data-slot="badge"][data-variant="secondary"] {
   background-color: var(--background);
-}
-
-/*
- * Button colours (issue #81). Size, padding and type stay on each button; these classes carry only
- * the face, edge and the hover / pressed / focus states, so every button of one kind looks and
- * reacts the same.
- *
- *   .btn-outline       the default button: white face, thin edge
- *   .btn-primary       the important button: one per area (the confirming action)
- *   .btn-confirm       carries out an approval or a confirmation: filled, neutral in both themes
- *   .btn-danger        a risky action before it is confirmed: red edge, white face
- *   .btn-danger-solid  the final confirming step of a destructive flow
- *
- * Hover and pressed faces are skipped while a button is disabled or busy.
- */
-.btn-outline,
-.btn-primary,
-.btn-confirm,
-.btn-danger,
-.btn-danger-solid {
-  transition: background-color 120ms, border-color 120ms;
-}
-
-.btn-outline:focus-visible,
-.btn-primary:focus-visible,
-.btn-confirm:focus-visible,
-.btn-danger:focus-visible,
-.btn-danger-solid:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.btn-outline {
-  border: 1px solid var(--border-default);
-  background-color: var(--surface-sheet);
-  color: var(--text-primary);
-}
-.btn-outline:hover:not(:disabled) {
-  background-color: var(--btn-hover);
-}
-.btn-outline:active:not(:disabled) {
-  background-color: var(--btn-active);
-}
-
-.btn-primary {
-  border: 1px solid transparent;
-  background-color: var(--accent-primary);
-  color: var(--accent-primary-fg);
-}
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-primary-hover);
-}
-.btn-primary:active:not(:disabled) {
-  background-color: var(--accent-primary-active);
-}
-
-.btn-confirm {
-  border: 1px solid transparent;
-  background-color: var(--confirm-bg);
-  color: var(--confirm-fg);
-}
-.btn-confirm:hover:not(:disabled) {
-  background-color: var(--confirm-hover);
-}
-.btn-confirm:active:not(:disabled) {
-  background-color: var(--confirm-active);
-}
-
-.btn-danger {
-  border: 1px solid var(--danger-border);
-  background-color: var(--surface-sheet);
-  color: var(--status-danger);
-}
-.btn-danger:hover:not(:disabled) {
-  background-color: var(--danger-hover);
-}
-.btn-danger:active:not(:disabled) {
-  background-color: var(--danger-active);
-}
-
-.btn-danger-solid {
-  border: 1px solid transparent;
-  background-color: var(--status-danger);
-  color: var(--status-danger-fg);
-}
-.btn-danger-solid:hover:not(:disabled) {
-  background-color: var(--status-danger-hover);
-}
-.btn-danger-solid:active:not(:disabled) {
-  background-color: var(--status-danger-active);
 }
 
 /* The content store (ADR-0061): cards as wide as reading needs, and the reader's text and side. */
@@ -893,7 +691,7 @@ button[aria-busy="true"]:disabled {
 .md :is(h2, h3, h4, h5, h6):focus {
   outline: none;
 }
-.md :is(p, ul, ol, pre, blockquote, .md-table) {
+.md :is(p, ul, ol, [data-slot="code-block"], blockquote, .md-table) {
   margin: 0 0 1em;
 }
 .md :is(ul, ol) {
@@ -925,26 +723,13 @@ button[aria-busy="true"]:disabled {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.md code {
+.md :not(pre) > code {
   padding: 0.12em 0.36em;
   border-radius: var(--radius-sm);
   background-color: var(--muted);
   font-size: 0.88em;
 }
-.md pre {
-  overflow: auto;
-  padding: 14px 18px;
-  border: 1px solid var(--monolith-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--monolith-bg);
-  color: var(--monolith-text);
-  font-size: 13.5px;
-  line-height: 1.7;
-}
-.md pre code {
-  padding: 0;
-  background: none;
-  font-size: inherit;
+.md [data-slot="code-block"] {
   overflow-wrap: normal;
 }
 .md blockquote {

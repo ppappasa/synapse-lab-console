@@ -1087,7 +1087,7 @@ function Console({
         className={`flex h-full min-h-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground ${
           railStrip
             ? `rail-float absolute inset-y-0 left-0 z-30 ${
-                railFold.floating ? "shadow-[var(--shadow-popover)]" : ""
+                railFold.floating ? "shadow-lg" : ""
               }`
             : "relative"
         }`}
@@ -1320,9 +1320,9 @@ function Console({
       </div>
 
       <div className="flex h-full min-h-0 min-w-0 flex-col p-3">
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
           {failure && (
-            <div className="shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] px-6 py-3">
+            <div className="shrink-0 border-b bg-sidebar px-6 py-3">
               <FailureBanner failure={failure} lang={language} onClose={() => setFailure(null)} />
             </div>
           )}

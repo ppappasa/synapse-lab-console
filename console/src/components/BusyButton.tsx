@@ -7,8 +7,8 @@ export interface BusyButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   busy: boolean;
   /** Read out after the label while busy, since the circle says nothing to a screen reader. */
   busyText: string;
-  /** The look of shadcn/ui's `Button`. Without it the button is bare, for the screens not yet moved. */
-  variant?: ComponentProps<typeof Button>["variant"];
+  /** The look of shadcn/ui's `Button`. */
+  variant: NonNullable<ComponentProps<typeof Button>["variant"]>;
   size?: ComponentProps<typeof Button>["size"];
 }
 
@@ -39,16 +39,9 @@ export function BusyButton({
   ) : (
     children
   );
-  if (variant) {
-    return (
-      <Button variant={variant} size={size} aria-busy={busy || undefined} {...button}>
-        {label}
-      </Button>
-    );
-  }
   return (
-    <button type="button" aria-busy={busy || undefined} {...button}>
+    <Button variant={variant} size={size} aria-busy={busy || undefined} {...button}>
       {label}
-    </button>
+    </Button>
   );
 }
