@@ -222,7 +222,6 @@ describe("Console security and Stage 1 UX invariants", () => {
 
     render(<App client={client} initialAdmin={mockAdmin} />);
 
-    expect(await screen.findByRole("columnheader", { name: "요청 정보" })).toBeTruthy();
     fireEvent.click(await screen.findByText("백엔드개발팀"));
 
     const version = await screen.findByTestId("terms-version");
@@ -243,10 +242,10 @@ describe("Console security and Stage 1 UX invariants", () => {
     expect(title.closest("dl")).toBe(list);
     expect(purpose.closest("dl")).toBe(list);
     expect(purpose.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(purpose.nextElementSibling?.textContent).toBe("약관 동의");
-    expect(title.className).toContain(screen.getByText("약관 동의").className);
+    expect(purpose.parentElement!.nextElementSibling?.firstElementChild?.textContent).toBe("약관 동의");
+    expect(title.className).toBe(screen.getByText("약관 동의").className);
     expect(title.className).not.toMatch(/font-semibold|text-\[11\.5px\]/);
-    expect(list.className).not.toMatch(/border-y|border-b/);
+    expect(purpose.parentElement!.className).not.toMatch(/border/);
     // The version uses the same font as the other values.
     expect(version.className).not.toContain("font-mono");
     expect(screen.getAllByText("백엔드개발팀")).toHaveLength(2);

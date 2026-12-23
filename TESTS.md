@@ -2978,7 +2978,7 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 
 - State: covered
 - Purpose: rule protection, specialized protection
-- Source: issue #61, ADR-0028, `docs/design-console.md` (사용자 결재, 스킬 결재)
+- Source: issue #61, ADR-0028, `docs/design-console.md` (사용자 결재, 콘텐츠 결재)
 - Representative input: A system administrator's user approval screen and a skill administrator's skill approval screen on `구분: 전체`, each with deletion requests whose reason is hostile markup; single approval held until the fake server answers; two ticked skill deletions, one refused with `version_conflict`; a ticked account deletion that owns content, ticked with a signup; a wrong password
 - Observable expectation: The default `구분` is `전체`, read from the merged queue; the deletion row shows a `폐기` chip, comes in time order and has a checkbox; selecting it opens the deletion detail with the reason as inert text, and a single approval re-authenticates and claims nothing before the server answers. `선택 승인 (N)` with a deletion opens a dialog that says it cannot be undone, lists accounts with owned content and their counts, and sends nothing before the password; then it re-authenticates, sends the signups or share requests and the deletions to their bulk endpoints with each row's lock value, and names a refused request in one notice. A wrong password keeps the dialog open and approves nothing. The pager's refresh clears every tick and the open detail and reloads the list. The `폐기` view has the same checkbox column, button and dialog
 - Level: component
@@ -5317,6 +5317,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test file: `console/src/ContentBrowser.test.tsx`
 - Test node: `is the first screen of a plain user, who is not offered skill administration`, `leaves an administrator on the approvals, with the store one click away`, `searches on Enter but not while Korean is being composed, and clears`, `adds the next page without repeating a skill`, `says so when skill access is switched off`, `reads the newest approved version, with its contents, and the raw text on request`, `opens a file only when chosen, and never a binary one`, `lists the versions and marks the blocked one`, `asks for no text when every version is blocked`, `goes back to the list as it was with the browser's back, without loading it again`
 - Command: `cd console && npx vitest run src/ContentBrowser.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-055 — Approvals Go Through the Queue One Request After Another
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, ADR-0061 decision 3, `DESIGN.md` §5.1, `docs/design-console.md` §3.1
+- Representative input: three signups and three share requests, with stubbed decisions that succeed, fail or answer late
+- Observable expectation: Nothing opens by itself at first; a confirmed approval or rejection opens the next request, or the one before after the last; an unconfirmed one stays; a double click never decides the next request; opening a share request reads no file; checkboxes and `선택 승인 (N)` show only after `여러 개 선택`; a secret-scan warning is orange in the list; the one-time password outlives a list reload; a real browser keeps both panes free of horizontal overflow at 1440px and 1100px
+- Level: integration, browser
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom with the API client stubbed; `tools/console-check` with a real server and Chrome
+- Test file: `console/src/ReviewQueue.test.tsx`, `console/src/SkillReview.test.tsx`, `console/src/RecoveryRequest.test.tsx`, `tools/console-check/check.mjs`
+- Test node: `asks for a request first, then opens the next after each decision, the one before after the last`, `opens the next request after a rejection too`, `stays on the request when the server did not decide it`, `does not let a double click decide the next request`, `keeps a request picked by hand while the decision before it was on its way`, `says a confirmed decision went through when only the list failed to reload`, `reads the next share request's detail but never its files`, `offers checkboxes only while choosing several, and drops the ticks at the end`, `comes back to the request and the filters left behind`, `is the following one still listed, else the one before, else the first`, `leaves out this year, and gives the day alone for another`, `shows warnings of warn rules in the queue and the detail, and still offers the decision`, `issues the temporary password only after the password, shows it once and keeps it over the refreshed list`
+- Command: `cd console && npx vitest run src/ReviewQueue.test.tsx src/SkillReview.test.tsx src/RecoveryRequest.test.tsx`
 - Evidence: Exit 0 (2026-12-23)
 
 ## 5. Manual Verification Exits

@@ -62,6 +62,24 @@ function pickPeriod(label: string, value: string) {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: value }));
 }
 
+/**
+ * An approval screen's narrow list puts the search and `조회` above the filters (DESIGN.md §5.1);
+ * its rows still scroll in a box of their own above the page bar.
+ */
+function expectQueueToolbar(labels: string[]) {
+  const search = screen.getByRole("searchbox");
+  const order = [search, screen.getByRole("button", { name: "조회" }), ...labels.map(filterButton)];
+  order.slice(1).forEach((el, i) => {
+    expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  const footer = screen.getByRole("button", { name: "새로고침" }).closest("nav")!;
+  expect(footer.previousElementSibling).toBe(screen.getByTestId("queue-scroll"));
+  // A filter menu is wider than the list, so nothing around it may cut it off.
+  for (let el = filterButton(labels[0]!).parentElement; !el!.classList.contains("review-desk"); el = el!.parentElement) {
+    expect(el!.className).not.toContain("overflow");
+  }
+}
+
 /** Filter buttons come first, then the search box, then `조회`. */
 function expectToolbarOrder(labels: string[]) {
   const search = screen.getByRole("searchbox");
@@ -95,7 +113,7 @@ function search(text: string) {
 describe("List toolbars", () => {
   it("filter signups by period and search, all time by default", async () => {
     const { calls } = await open();
-    expectToolbarOrder(["기간"]);
+    expectQueueToolbar(["구분", "기간"]);
     expect(filterButton("기간").textContent).toBe("기간:전체");
     expect(lastQuery(calls, "/admin/api/users").has("from")).toBe(false);
 
@@ -112,9 +130,9 @@ describe("List toolbars", () => {
   });
 
   it("filter skill requests by kind and period", async () => {
-    const { calls } = await open("스킬 결재");
+    const { calls } = await open("콘텐츠 결재");
     await waitFor(() => lastQuery(calls, "/admin/api/approvals/skill-queue"));
-    expectToolbarOrder(["구분", "기간"]);
+    expectQueueToolbar(["구분", "기간"]);
     expect(filterButton("기간").textContent).toBe("기간:전체");
     fireEvent.click(filterButton("구분"));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");

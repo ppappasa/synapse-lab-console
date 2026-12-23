@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
+import { queueItem } from "./testing/approval";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -70,9 +71,9 @@ function open(req: typeof request = request, admin: AdminMeResponse = ADMIN) {
 describe("기기 초기화 in 사용자 결재", () => {
   it("lists the request with its kind, counts it, and shows the device and reason as plain text", async () => {
     open();
-    const row = (await screen.findByText("alice.dev")).closest("tr") as HTMLElement;
+    const row = queueItem(await screen.findByText("alice.dev"));
     expect(within(row).getByText("기기 초기화")).toBeTruthy();
-    fireEvent.click(row);
+    fireEvent.click(within(row).getByRole("button"));
 
     const reason = await screen.findByText(/노트북을 분실했습니다/);
     expect(reason.textContent).toContain("<b>급함</b>");

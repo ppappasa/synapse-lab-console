@@ -175,9 +175,15 @@ describe("Button colour classes", () => {
     expect(app.match(/btn-primary/g)).toHaveLength(1);
     const login = app.slice(app.indexOf("onClick={() => void handleLoginSubmit()}"), app.indexOf("{t.login.submit}"));
     expect(login).toContain("btn-primary");
-    for (const label of ["{t.pending.bulkApprove(", "{t.pending.approveConfirm}"]) {
-      expect(app.slice(0, app.indexOf(label)).split("className=").at(-1), label).toContain("btn-confirm");
+    for (const [file, label] of [
+      ["ApprovalDesk", "{bulkLabel("],
+      ["SignupReviewDetail", "{t.pending.approveConfirm}"],
+      ["SkillVersionReview", "{t.reviews.approve}"],
+    ] as const) {
+      const text = sources[`./components/${file}.tsx`]!;
+      expect(text.slice(0, text.indexOf(label)).split("className=").at(-1), label).toContain('variant: "confirm"');
     }
+    expect(sources["./components/ui/button.tsx"]).toContain('confirm: "btn-confirm"');
     expect(sources["./components/ActionConfirmModal.tsx"]).toContain("btn-confirm");
   });
 

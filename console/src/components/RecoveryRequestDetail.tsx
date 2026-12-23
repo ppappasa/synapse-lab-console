@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ClipboardCopy, UserRound } from "lucide-react";
+import { ClipboardCopy, Info, TriangleAlert, UserRound } from "lucide-react";
 import {
   type AdminApiClient,
   type AdminPasswordResetResponse,
@@ -9,10 +9,12 @@ import {
 import { describeFailure, errorMessage, isStaleRequest, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
-import { WARN_CHIP } from "./chips";
-import { InspectorPane } from "./InspectorPane";
+import { Fact, ReviewPane } from "./ReviewPane";
 import { TempPasswordDialog } from "./TempPasswordDialog";
 import { Timestamp } from "./Timestamp";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 
 export interface RecoveryRequestDetailProps {
   api: AdminApiClient;
@@ -22,14 +24,19 @@ export interface RecoveryRequestDetailProps {
   adminId: string;
   /** A group leader's or deputy approver's request is decided by a system administrator only. */
   isSystemAdmin: boolean;
-  onClosed: () => Promise<void> | void;
+  /** The server confirmed a decision: the list moves on to the next request. */
+  onDecided: () => Promise<void> | void;
+  /** Found decided or changed elsewhere, and already reported: the list closes it and reloads. */
+  onStale: () => Promise<void> | void;
+  /** The one-time result. The screen shows it, since this review closes for the next request. */
+  onHanded: (handed: HandedRecovery) => void;
   onError: (failure: Failure) => void;
 }
 
 /** What approving handed the approver, shown once and held in memory only. */
-type Handed =
-  | { kind: "PASSWORD"; issued: AdminPasswordResetResponse }
-  | { kind: "LOGIN_ID"; loginId: string };
+export type HandedRecovery =
+  | { kind: "PASSWORD"; account: string; issued: AdminPasswordResetResponse }
+  | { kind: "LOGIN_ID"; account: string; loginId: string };
 
 /**
  * A pending request for help with a forgotten password or login ID, made on the open page without
@@ -42,7 +49,9 @@ export function RecoveryRequestDetail({
   item,
   adminId,
   isSystemAdmin,
-  onClosed,
+  onDecided,
+  onStale,
+  onHanded,
   onError,
 }: RecoveryRequestDetailProps) {
   const t = getMessages(lang);
@@ -50,7 +59,6 @@ export function RecoveryRequestDetail({
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"approve" | "reject" | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [handed, setHanded] = useState<Handed | null>(null);
   // The server refuses these too; the screen says why before the click.
   const blockedReason =
     item.userId === adminId
@@ -69,21 +77,20 @@ export function RecoveryRequestDetail({
         await api.reauth(payload.reauthPassword);
         const done = await api.approveRecovery(item.id, item.version);
         setAsking(null);
-        // The list is refreshed when the one-time result is closed, so it stays on screen.
         if (done.kind === "PASSWORD" && done.temporaryPassword && done.expiresAt) {
-          setHanded({
+          onHanded({
             kind: "PASSWORD",
+            account: item.loginId,
             issued: { temporaryPassword: done.temporaryPassword, expiresAt: done.expiresAt },
           });
         } else if (done.loginId) {
-          setHanded({ kind: "LOGIN_ID", loginId: done.loginId });
-        } else {
-          await onClosed();
+          onHanded({ kind: "LOGIN_ID", account: item.loginId, loginId: done.loginId });
         }
+        await onDecided();
       } else {
         await api.rejectRecovery(item.id, item.version, payload.reason);
         setAsking(null);
-        await onClosed();
+        await onDecided();
       }
     } catch (e) {
       if (isStaleRequest(e)) {
@@ -97,7 +104,7 @@ export function RecoveryRequestDetail({
             lang
           )
         );
-        await onClosed();
+        await onStale();
       } else {
         setModalError(errorMessage(e, t.common.requestFailed, lang));
       }
@@ -111,73 +118,56 @@ export function RecoveryRequestDetail({
     setAsking(kind);
   }
 
-  async function closeHanded() {
-    setHanded(null);
-    await onClosed();
-  }
-
   return (
     <>
-      <InspectorPane
-        header={
-          <div>
-            <span className={WARN_CHIP}>{t.pending.kindRecovery}</span>
-            <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-              {item.name}
-            </h2>
-            <p className="font-mono text-[12px] text-[var(--text-muted)]">{item.loginId}</p>
-          </div>
+      <ReviewPane
+        badges={<Badge variant="warn">{t.pending.kindRecovery}</Badge>}
+        title={item.name}
+        sub={item.loginId}
+        alerts={
+          <>
+            {blockedReason && (
+              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+                <AlertDescription>{blockedReason}</AlertDescription>
+              </Alert>
+            )}
+            <Alert variant="info" icon={<Info aria-hidden="true" />}>
+              <AlertDescription>
+                {isPassword ? t.pending.recoveryNoticePassword : t.pending.recoveryNoticeLoginId}
+              </AlertDescription>
+            </Alert>
+          </>
         }
-        footer={
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
+        facts={
+          <>
+            <Fact label={t.pending.requestedAt} className="tabular-nums">
+              <Timestamp value={item.requestedAt} />
+            </Fact>
+            <Fact label={t.pending.department}>{item.department ?? "-"}</Fact>
+            <Fact label={t.pending.recoveryAskedLabel} wide>
+              {isPassword ? t.pending.recoveryKindPassword : t.pending.recoveryKindLoginId}
+            </Fact>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="confirm"
               disabled={busy || blockedReason !== null}
               onClick={() => open("approve")}
-              className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {isPassword ? t.pending.recoveryApprovePassword : t.pending.recoveryApproveLoginId}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="destructiveOutline"
               disabled={busy || blockedReason !== null}
               onClick={() => open("reject")}
-              className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {t.pending.recoveryReject}
-            </button>
-          </div>
+            </Button>
+          </>
         }
-      >
-        <div className="space-y-4">
-          <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-            <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
-              <Timestamp value={item.requestedAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.recoveryAskedLabel}</dt>
-            <dd className="text-[var(--text-primary)]">
-              {isPassword ? t.pending.recoveryKindPassword : t.pending.recoveryKindLoginId}
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.department}</dt>
-            <dd className="break-words text-[var(--text-primary)]">{item.department ?? "-"}</dd>
-          </dl>
-          {blockedReason && (
-            <p
-              role="note"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-            >
-              {blockedReason}
-            </p>
-          )}
-          <p
-            role="note"
-            className="rounded-[var(--radius-sm)] border border-[var(--status-info)] bg-[var(--status-info-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-          >
-            {isPassword ? t.pending.recoveryNoticePassword : t.pending.recoveryNoticeLoginId}
-          </p>
-        </div>
-      </InspectorPane>
+      />
 
       {asking === "approve" && (
         <ActionConfirmModal
@@ -218,23 +208,34 @@ export function RecoveryRequestDetail({
           onConfirm={decide}
         />
       )}
-      {handed?.kind === "PASSWORD" && (
-        <TempPasswordDialog
-          loginId={item.loginId}
-          issued={handed.issued}
-          lang={lang}
-          onClose={() => void closeHanded()}
-        />
-      )}
-      {handed?.kind === "LOGIN_ID" && (
-        <LoginIdDialog
-          accountLabel={item.loginId}
-          loginId={handed.loginId}
-          lang={lang}
-          onClose={() => void closeHanded()}
-        />
-      )}
     </>
+  );
+}
+
+/** Shows what an approved request handed over, until it is closed by hand. */
+export function HandedRecoveryDialog({
+  handed,
+  lang,
+  onClose,
+}: {
+  handed: HandedRecovery;
+  lang: ConsoleLanguage;
+  onClose: () => void;
+}) {
+  return handed.kind === "PASSWORD" ? (
+    <TempPasswordDialog
+      loginId={handed.account}
+      issued={handed.issued}
+      lang={lang}
+      onClose={onClose}
+    />
+  ) : (
+    <LoginIdDialog
+      accountLabel={handed.account}
+      loginId={handed.loginId}
+      lang={lang}
+      onClose={onClose}
+    />
   );
 }
 

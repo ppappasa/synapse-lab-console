@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
+import { queueItem } from "./testing/approval";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -90,43 +91,46 @@ async function confirmWithPassword(buttonName: string) {
 describe("찾기 요청 in 사용자 결재", () => {
   it("lists the request with what was asked for, counts it, and tells the decider to verify the person", async () => {
     open();
-    const row = (await screen.findByText("alice.dev")).closest("tr") as HTMLElement;
+    const row = queueItem(await screen.findByText("alice.dev"));
     expect(within(row).getByText("찾기 요청")).toBeTruthy();
     expect(within(row).getByText("비밀번호")).toBeTruthy();
     // The name is text, never markup.
     expect(within(row).getByText(/Alice <b>Dev<\/b>/)).toBeTruthy();
     expect(row.querySelector("b")).toBeNull();
-    fireEvent.click(row);
+    fireEvent.click(within(row).getByRole("button"));
     await screen.findByRole("note");
     expect(screen.getAllByRole("note").some((n) => n.textContent?.includes("이 시스템 밖에서"))).toBe(true);
     expect(screen.getByRole("button", { name: "계정·그룹 결재, 대기 1건" })).toBeTruthy();
   });
 
-  it("issues the temporary password only after the password, shows it once and refreshes when closed", async () => {
+  it("issues the temporary password only after the password, shows it once and keeps it over the refreshed list", async () => {
     const calls = open();
     fireEvent.click(await screen.findByText("alice.dev"));
+    const listCalls = () => calls.filter((c) => c.url.startsWith("/admin/api/approvals/user-queue")).length;
+    const before = listCalls();
     fireEvent.click(await screen.findByRole("button", { name: "임시 비밀번호 발급" }));
     expect(calls.some((c) => c.url.includes("recovery-requests/rcv_1"))).toBe(false);
     await confirmWithPassword("발급");
 
-    // The one-time result, with the request still in the list behind it.
+    // The one-time result stays until it is closed, whatever the list behind it does.
     expect(await screen.findByText("Tmp-Pass-1234")).toBeTruthy();
     expect(calls.find((c) => c.url === "/admin/api/users/recovery-requests/rcv_1/approve")?.body).toEqual({
       version: 2,
     });
     expect(calls.some((c) => c.url === "/admin/api/auth/reauth")).toBe(true);
-    const listCalls = () => calls.filter((c) => c.url.startsWith("/admin/api/approvals/user-queue")).length;
-    const before = listCalls();
+    await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(listCalls()).toBeGreaterThan(before + 1));
+    expect(screen.getByText("Tmp-Pass-1234")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     await waitFor(() => expect(screen.queryByText("Tmp-Pass-1234")).toBeNull());
-    await waitFor(() => expect(listCalls()).toBeGreaterThan(before));
   });
 
   it("shows the login ID once for a login ID request", async () => {
     open({ ...request, kind: "LOGIN_ID" }, ADMIN, { kind: "LOGIN_ID", loginId: "alice.dev" });
-    const row = (await screen.findByText("alice.dev")).closest("tr") as HTMLElement;
+    const row = queueItem(await screen.findByText("alice.dev"));
     expect(within(row).getByText("아이디")).toBeTruthy();
-    fireEvent.click(row);
+    fireEvent.click(within(row).getByRole("button"));
     fireEvent.click(await screen.findByRole("button", { name: "아이디 확인" }));
     await confirmWithPassword("확인");
     const dialog = await screen.findByRole("dialog", { name: "아이디" });

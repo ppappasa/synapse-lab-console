@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import {
   type AdminApiClient,
   type GroupCandidateDto,
@@ -9,24 +10,31 @@ import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { CandidateSearchInput } from "./CandidateSearchInput";
-import { DANGER_CHIP, OK_CHIP } from "./chips";
-import { InspectorPane } from "./InspectorPane";
+import { Fact, PersonName, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button, buttonVariants } from "./ui/button";
+import { Field, FieldDescription, FieldLegend, FieldSet } from "./ui/field";
 
 export interface GroupRequestDetailProps {
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   item: GroupRequestDto;
-  onClosed: () => Promise<void> | void;
+  /** The server confirmed a decision: the list moves on to the next request. */
+  onDecided: () => Promise<void> | void;
+  /** Found decided or changed elsewhere, and already reported: the list closes it and reloads. */
+  onStale: () => Promise<void> | void;
   onError: (failure: Failure) => void;
 }
 
-/** Inspector detail for pending `GROUP_CREATE` and `GROUP_DELETE` requests in `계정·그룹 결재`. */
+/** The review of pending `GROUP_CREATE` and `GROUP_DELETE` requests in `계정·그룹 결재`. */
 export function GroupRequestDetail({
   api,
   lang = "ko",
   item,
-  onClosed,
+  onDecided,
+  onStale,
   onError,
 }: GroupRequestDetailProps) {
   const t = getMessages(lang);
@@ -54,10 +62,10 @@ export function GroupRequestDetail({
         version: item.version,
         leaderUserId: assignedLeader?.id ?? null,
       });
-      await onClosed();
+      await onDecided();
     } catch (e) {
       onError(describeFailure(e, t.pending.groupApproveFailed(item.requestedName), lang));
-      if (isStaleRequest(e)) await onClosed();
+      if (isStaleRequest(e)) await onStale();
     } finally {
       setBusy(false);
     }
@@ -80,7 +88,7 @@ export function GroupRequestDetail({
         });
       }
       setModal(null);
-      await onClosed();
+      await onDecided();
     } catch (e) {
       if (isStaleRequest(e)) {
         setModal(null);
@@ -93,7 +101,7 @@ export function GroupRequestDetail({
             lang
           )
         );
-        await onClosed();
+        await onStale();
       } else {
         setModalError(errorMessage(e, t.common.requestFailed, lang));
       }
@@ -104,152 +112,123 @@ export function GroupRequestDetail({
 
   return (
     <>
-      <InspectorPane
-        header={
-          <div>
-            <span className={isDelete ? DANGER_CHIP : OK_CHIP}>
-              {isDelete ? t.pending.kindGroupDelete : t.pending.kindGroupCreate}
-            </span>
-            <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-              {item.requestedName}
-            </h2>
-          </div>
+      <ReviewPane
+        badges={
+          <Badge variant={isDelete ? "danger" : "ok"}>
+            {isDelete ? t.pending.kindGroupDelete : t.pending.kindGroupCreate}
+          </Badge>
         }
-        footer={
-          <div className="flex flex-col gap-2">
+        title={item.requestedName}
+        alerts={
+          <>
+            {isDelete && (
+              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+                <AlertDescription>{t.pending.groupDeleteWarning}</AlertDescription>
+              </Alert>
+            )}
+            {!isDelete && item.requestLeader && !requesterActive && (
+              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+                <AlertDescription>{t.pending.groupRequesterInactiveNote}</AlertDescription>
+              </Alert>
+            )}
+          </>
+        }
+        facts={
+          <>
+            <Fact label={t.pending.requestedAt} className="tabular-nums">
+              <Timestamp value={item.createdAt} />
+            </Fact>
+            <Fact label={t.pending.groupRequesterLabel}>
+              <PersonName name={item.requesterName} loginId={item.requesterLoginId} />
+            </Fact>
             {isDelete ? (
-              <button
-                type="button"
+              <>
+                <Fact label={t.pending.groupCurrentLeaderLabel}>
+                  {item.currentLeader ? (
+                    <PersonName name={item.currentLeader.name} loginId={item.currentLeader.loginId} />
+                  ) : (
+                    t.groups.leaderUnassignedText
+                  )}
+                </Fact>
+                <Fact label={t.pending.groupImpactLabel} className="tabular-nums">
+                  {t.pending.groupImpactSummary(
+                    item.memberCount ?? 0,
+                    item.skillCount ?? 0,
+                    item.pendingSignupCount ?? 0
+                  )}
+                </Fact>
+              </>
+            ) : (
+              <>
+                <Fact label={t.pending.groupLeaderWantedLabel} wide>
+                  {item.requestLeader
+                    ? t.pending.groupLeaderWantedYes
+                    : t.pending.groupLeaderWantedNo}
+                </Fact>
+                <Fact label={t.pending.groupDescriptionLabel} wide className={WRITTEN}>
+                  {item.requestedDescription || "-"}
+                </Fact>
+              </>
+            )}
+            <Fact label={t.pending.groupReasonLabel} wide className={WRITTEN}>
+              {item.reason}
+            </Fact>
+          </>
+        }
+        actions={
+          <>
+            {isDelete ? (
+              <Button
+                variant="destructive"
                 disabled={busy}
                 onClick={() => {
                   setModalError(null);
                   setModal("approve-delete");
                 }}
-                className="btn-danger-solid w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
               >
                 {t.pending.groupApproveDelete}
-              </button>
+              </Button>
             ) : (
               <BusyButton
                 disabled={busy}
                 busy={busy && modal === null}
                 busyText={t.common.processing}
                 onClick={() => void approveCreate()}
-                className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+                className={buttonVariants({ variant: "confirm" })}
               >
                 {t.pending.groupApproveCreate}
               </BusyButton>
             )}
-            <button
-              type="button"
+            <Button
+              variant="destructiveOutline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
                 setModal("reject");
               }}
-              className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {t.pending.rejectReasonBtn}
-            </button>
-          </div>
+            </Button>
+          </>
         }
       >
-        <div className="space-y-4">
-          <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 border-b border-[var(--border-default)] pb-3 text-[12px]">
-            <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
-              <Timestamp value={item.createdAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.groupRequesterLabel}</dt>
-            <dd className="break-words text-[var(--text-primary)]">
-              {item.requesterName || "-"}{" "}
-              {item.requesterLoginId && (
-                <span className="font-mono text-[var(--text-muted)]">
-                  ({item.requesterLoginId})
-                </span>
-              )}
-            </dd>
-            {!isDelete && (
-              <>
-                <dt className="text-[var(--text-muted)]">{t.pending.groupDescriptionLabel}</dt>
-                <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
-                  {item.requestedDescription || "-"}
-                </dd>
-                <dt className="text-[var(--text-muted)]">{t.pending.groupLeaderWantedLabel}</dt>
-                <dd className="text-[var(--text-primary)]">
-                  {item.requestLeader
-                    ? t.pending.groupLeaderWantedYes
-                    : t.pending.groupLeaderWantedNo}
-                </dd>
-              </>
-            )}
-            {isDelete && (
-              <>
-                <dt className="text-[var(--text-muted)]">{t.pending.groupCurrentLeaderLabel}</dt>
-                <dd className="break-words text-[var(--text-primary)]">
-                  {item.currentLeader ? (
-                    <>
-                      {item.currentLeader.name}{" "}
-                      <span className="font-mono text-[var(--text-muted)]">
-                        ({item.currentLeader.loginId})
-                      </span>
-                    </>
-                  ) : (
-                    t.groups.leaderUnassignedText
-                  )}
-                </dd>
-                <dt className="text-[var(--text-muted)]">{t.pending.groupImpactLabel}</dt>
-                <dd className="tabular-nums text-[var(--text-primary)]">
-                  {t.pending.groupImpactSummary(
-                    item.memberCount ?? 0,
-                    item.skillCount ?? 0,
-                    item.pendingSignupCount ?? 0
-                  )}
-                </dd>
-              </>
-            )}
-            <dt className="text-[var(--text-muted)]">{t.pending.groupReasonLabel}</dt>
-            <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
-              {item.reason}
-            </dd>
-          </dl>
-
-          {!isDelete && (
-            <div className="space-y-2">
-              <div className="text-[11.5px] font-semibold text-[var(--text-muted)]">
-                {t.pending.groupLeaderAssignLabel}
-              </div>
-              {item.requestLeader && !requesterActive && (
-                <p className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-2.5 py-2 text-[12px] text-[var(--text-primary)]">
-                  {t.pending.groupRequesterInactiveNote}
-                </p>
-              )}
-              <div className="flex items-center gap-2">
-                <CandidateSearchInput
-                  api={api}
-                  lang={lang}
-                  label={t.pending.groupLeaderAssignLabel}
-                  placeholder={t.pending.groupLeaderUnassigned}
-                  selected={assignedLeader}
-                  onSelect={setAssignedLeader}
-                />
-              </div>
-              <p className="text-[11.5px] text-[var(--text-muted)]">
-                {t.groups.initialLeaderOptionalHint}
-              </p>
-            </div>
-          )}
-
-          {isDelete && (
-            <p
-              role="note"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-            >
-              {t.pending.groupDeleteWarning}
-            </p>
-          )}
-        </div>
-      </InspectorPane>
+        {!isDelete && (
+          <FieldSet>
+            <FieldLegend>{t.pending.groupLeaderAssignLabel}</FieldLegend>
+            <Field>
+              <CandidateSearchInput
+                api={api}
+                lang={lang}
+                label={t.pending.groupLeaderAssignLabel}
+                placeholder={t.pending.groupLeaderUnassigned}
+                selected={assignedLeader}
+                onSelect={setAssignedLeader}
+              />
+            </Field>
+            <FieldDescription>{t.groups.initialLeaderOptionalHint}</FieldDescription>
+          </FieldSet>
+        )}
+      </ReviewPane>
 
       {modal && (
         <ActionConfirmModal

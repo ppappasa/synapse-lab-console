@@ -703,10 +703,10 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     render(<App client={client} initialAdmin={leader} />);
 
     // Leader sees scoped menus, never Users or Audit Logs.
-    expect(menuLabels()).toEqual(["계정·그룹 결재", "스킬 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["계정·그룹 결재", "콘텐츠 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
 
     // Skill review approval sends groupId and groupReviewVersion.
-    fireEvent.click(screen.getByRole("button", { name: /^스킬 결재/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^콘텐츠 결재/ }));
     fireEvent.click(await screen.findByRole("button", { name: "fe.lint" }));
     expect(await screen.findByText("결재 대상 그룹")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "승인 확정" }));

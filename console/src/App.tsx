@@ -22,18 +22,14 @@ import {
   ApiClientError,
   type AdminMeResponse,
   type AdminPasswordResetResponse,
-  type AdminReactivationRequestDto,
-  type AdminDeviceResetRequestDto,
-  type AdminRecoveryRequestDto,
-  type AdminUserDeletionRequestDto,
   type AdminUserDetailResponse,
   type AdminUserListItemDto,
   type AdminUserSummaryResponse,
   type ApiAdminRole,
   type ApiApprovalTargetType,
   type AuditLogListResponse,
-  type GroupRequestDto,
 } from "./lib/api-client";
+import { isDetailLocked } from "./lib/account-lock";
 import { describeFailure, errorMessage, type Failure } from "./lib/admin-errors";
 import {
   auditResultLabel,
@@ -57,7 +53,7 @@ import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
-import { auditResultChip, DANGER_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./components/chips";
+import { auditResultChip, OUTLINE_CHIP } from "./components/chips";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -80,7 +76,6 @@ import { PeriodFilter } from "./components/PeriodFilter";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
-import { GroupRequestDetail } from "./components/GroupRequestDetail";
 import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
 import { HistoryPanel, type HistoryPanelView } from "./components/HistoryPanel";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./components/ResizableSplit";
@@ -92,10 +87,8 @@ import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
 import { TwoFactorSettings } from "./components/TwoFactorSettings";
+import { AccountReviewPanel, type AccountReviewView } from "./components/AccountReviewPanel";
 import { ActorName } from "./components/ActorName";
-import { ReactivationDetail } from "./components/ReactivationDetail";
-import { DeviceResetDetail } from "./components/DeviceResetDetail";
-import { RecoveryRequestDetail } from "./components/RecoveryRequestDetail";
 import { SessionSettings } from "./components/SessionSettings";
 import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
@@ -104,7 +97,6 @@ import { InspectorPane } from "./components/InspectorPane";
 import { SkillReviewPanel } from "./components/SkillReviewPanel";
 import { SkillsPanel, type SkillsPanelView } from "./components/SkillsPanel";
 import { TempPasswordDialog } from "./components/TempPasswordDialog";
-import { UserDeletionDetail, UserDeletionList } from "./components/UserDeletionList";
 import { Timestamp } from "./components/Timestamp";
 import {
   UserStatusInline,
@@ -143,13 +135,13 @@ interface UsersView {
 
 /** Each panel's own view, as it last reported it. */
 interface PanelViews {
+  pending?: AccountReviewView;
   browse?: ContentBrowserView;
   history?: HistoryPanelView;
   groups?: GroupsPanelView;
   skills?: SkillsPanelView;
 }
 
-const ALL_TIME: Period = { kind: "all" };
 /** Audit logs pile up, so the screen opens on the last 30 days, like the decision history. */
 const AUDIT_DEFAULT_PERIOD: Period = { kind: "30d" };
 
@@ -170,42 +162,6 @@ const USER_HISTORY_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "AUDIT
 const SKILL_HISTORY_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 const HISTORY_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 const SUMMARY_POLL_MS = 60_000;
-
-/** The account & group approval queue's request kinds; `""` lists every permitted kind together. */
-type PendingKind =
-  | ""
-  | "signup"
-  | "resubmit"
-  | "reactivation"
-  | "device_reset"
-  | "recovery"
-  | "deletion"
-  | "group_create"
-  | "group_delete";
-
-/** The pill of each request kind. */
-const PENDING_KIND_CHIP: Record<Exclude<PendingKind, "">, string> = {
-  signup: OK_CHIP,
-  resubmit: WARN_CHIP,
-  reactivation: WARN_CHIP,
-  device_reset: WARN_CHIP,
-  recovery: WARN_CHIP,
-  deletion: DANGER_CHIP,
-  group_create: OK_CHIP,
-  group_delete: DANGER_CHIP,
-};
-
-/**
- * One row of the account & group queue. The "all" view lists sign-ups, account deletion requests,
- * and group creation/deletion requests together, newest first.
- */
-type PendingRow =
-  | { kind: "signup"; key: string; user: AdminUserListItemDto }
-  | { kind: "deletion"; key: string; request: AdminUserDeletionRequestDto }
-  | { kind: "group"; key: string; request: GroupRequestDto }
-  | { kind: "reactivation"; key: string; request: AdminReactivationRequestDto }
-  | { kind: "device_reset"; key: string; request: AdminDeviceResetRequestDto }
-  | { kind: "recovery"; key: string; request: AdminRecoveryRequestDto };
 
 // Menu visibility only (docs/group-management-design.md §2, §6); the server enforces every permission.
 const NAV_ITEMS = [
@@ -241,12 +197,6 @@ export interface AppProps {
 const ALL_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 
 type AuditItem = AuditLogListResponse["items"][number];
-
-function isDetailLocked(detail: AdminUserDetailResponse): boolean {
-  if (!detail.lockedUntil) return false;
-  const until = Date.parse(detail.lockedUntil);
-  return Number.isNaN(until) ? true : until > Date.now();
-}
 
 /** Why the last sign-in ended, when the login screen has to say so. */
 interface SessionEnd {
@@ -287,25 +237,6 @@ function Console({
 
   const [language, setLanguage] = useState<ConsoleLanguage>(() => readStoredLanguage());
   const t = useMemo(() => getMessages(language), [language]);
-  const pendingKindLabel = (kind: PendingKind): string =>
-    kind === "signup"
-      ? t.pending.kindSignup
-      : kind === "resubmit"
-        ? t.pending.kindResubmit
-        : kind === "reactivation"
-        ? t.pending.kindReactivation
-        : kind === "device_reset"
-        ? t.pending.kindDeviceReset
-        : kind === "recovery"
-        ? t.pending.kindRecovery
-        : kind === "deletion"
-          ? t.pending.kindDeletion
-          : kind === "group_create"
-            ? t.pending.kindGroupCreate
-            : kind === "group_delete"
-              ? t.pending.kindGroupDelete
-              : t.pending.kindAll;
-
   const [theme, setTheme] = useState<ConsoleTheme>(() => readStoredTheme());
   const [isNarrowDesktop, setIsNarrowDesktop] = useState<boolean>(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
@@ -356,24 +287,7 @@ function Console({
   const [failure, setFailure] = useState<Failure | null>(null);
 
   // Data state
-  const [pendingRows, setPendingRows] = useState<PendingRow[]>([]);
-  const pendingUsers = useMemo(
-    () => pendingRows.flatMap((row) => (row.kind === "signup" ? [row.user] : [])),
-    [pendingRows]
-  );
-  const [selectedPendingDeletion, setSelectedPendingDeletion] =
-    useState<AdminUserDeletionRequestDto | null>(null);
-  const [selectedPendingGroupRequest, setSelectedPendingGroupRequest] =
-    useState<GroupRequestDto | null>(null);
-  /** Account deletion request IDs ticked for bulk approval (ADR-0028). */
-  const [checkedPendingDeletions, setCheckedPendingDeletions] = useState<Set<string>>(new Set());
-  /** The password dialog a bulk approval with deletion requests opens first. */
-  const [bulkDeletionConfirm, setBulkDeletionConfirm] = useState(false);
-  /** The page the `폐기` view's own list loaded, and a token that makes it reload. */
-  const [pendingDeletionItems, setPendingDeletionItems] = useState<AdminUserDeletionRequestDto[]>([]);
-  const [pendingDeletionReload, setPendingDeletionReload] = useState(0);
-  const pendingPager = useCursorPager();
-  // Exact server count; the pending list itself is paginated.
+  // Exact server counts.
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [pendingSkillCount, setPendingSkillCount] = useState<number | null>(null);
   // Whether the caller may decide deletion requests (deputies and leaders may not).
@@ -383,35 +297,18 @@ function Console({
   // Group creation/deletion requests; counted for SYSTEM_ADMIN and USER_ADMIN.
   const [pendingGroupCount, setPendingGroupCount] = useState<number | null>(null);
   const [pendingReactivationCount, setPendingReactivationCount] = useState<number | null>(null);
-  const [selectedReactivation, setSelectedReactivation] =
-    useState<AdminReactivationRequestDto | null>(null);
   const [pendingDeviceResetCount, setPendingDeviceResetCount] = useState<number | null>(null);
-  const [selectedDeviceReset, setSelectedDeviceReset] =
-    useState<AdminDeviceResetRequestDto | null>(null);
   const [pendingRecoveryCount, setPendingRecoveryCount] = useState<number | null>(null);
-  const [selectedRecovery, setSelectedRecovery] = useState<AdminRecoveryRequestDto | null>(null);
-  const [pendingKind, setPendingKind] = useState<PendingKind>("");
   // The skill or group to show when another screen links to its list.
   const [linkedSkillId, setLinkedSkillId] = useState<string | undefined>(undefined);
   const [linkedGroupId, setLinkedGroupId] = useState<string | undefined>(undefined);
   const summarySeq = useRef(0);
-  const [selectedPendingIds, setSelectedPendingIds] = useState<Set<string>>(new Set());
-  const [selectedPendingDetail, setSelectedPendingDetail] =
-    useState<AdminUserDetailResponse | null>(null);
-  // Whether the chosen request is a resubmission; the detail itself does not say, the list row does.
-  const [selectedPendingResubmitted, setSelectedPendingResubmitted] = useState(false);
   const [users, setUsers] = useState<AdminUserListItemDto[]>([]);
   const [userSearch, setUserSearch] = useState("");
   // The search runs on Enter or `조회`; typing alone does not reload the list.
   const [userQuery, setUserQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [skillAccessFilter, setSkillAccessFilter] = useState<"" | "allowed" | "blocked">("");
-  const [pendingSearch, setPendingSearch] = useState("");
-  // Waiting requests must not drop out of the default view, so the queue opens on all time.
-  const [pendingFilters, setPendingFilters] = useState<{ q: string; period: Period }>({
-    q: "",
-    period: ALL_TIME,
-  });
   const [auditSearch, setAuditSearch] = useState("");
   const [auditFilters, setAuditFilters] = useState<{
     outcome: "" | "success" | "failure" | "denied" | "revoked";
@@ -503,7 +400,6 @@ function Console({
 
   // Modal state
   const [modalAction, setModalAction] = useState<
-    | { kind: "reject"; user: AdminUserListItemDto }
     | { kind: "revoke"; user: AdminUserDetailResponse }
     | { kind: "skillAccess"; user: AdminUserDetailResponse; allowed: boolean }
     | { kind: "delete"; user: AdminUserDetailResponse }
@@ -546,7 +442,6 @@ function Console({
       // A dialog belongs to the screen that opened it; one still sending stays to report.
       if (!submitting) {
         setModalAction(null);
-        setBulkDeletionConfirm(false);
       }
       setLinkedSkillId(undefined);
       setLinkedGroupId(undefined);
@@ -715,162 +610,7 @@ function Console({
   // Signs out once the console has gone unused for the account's idle timeout.
   const sessionChanged = useIdleSignOut(api, admin !== null, () => onSessionEnd({ idle: true }));
 
-  /** Bumped by every first-page load, so a late page from an older list is dropped. */
-  const pendingSeq = useRef(0);
-
-  /**
-   * Loads the first page of pending requests. A `background` reload follows a count change
-   * seen by polling: it keeps the checked rows that are still pending, and reports nothing.
-   */
-  const loadPending = useCallback(
-    async function loadPendingPage(background = false, index = 0): Promise<void> {
-      if (!background) void refreshSummary();
-      // Deletion requests have their own list, which loads itself.
-      if (pendingKind === "deletion") return;
-      const seq = ++pendingSeq.current;
-      const { from, to } = periodRange(pendingFilters.period);
-      const bounds = {
-        q: pendingFilters.q || undefined,
-        from: localDayBoundary(from, "start"),
-        to: localDayBoundary(to, "end"),
-      };
-      // "All" reads the merged queue; the server leaves deletion requests out for anyone but a
-      // system administrator.
-      const fetchPage = async (cursor: string | undefined) => {
-        if (pendingKind === "") {
-          const res = await api.listUserQueue({ ...bounds, cursor });
-          const rows = res.items.flatMap((entry): PendingRow[] => {
-            if (entry.kind === "DELETION" && entry.deletionRequest)
-              return [{ kind: "deletion", key: entry.deletionRequest.id, request: entry.deletionRequest }];
-            if (entry.kind === "SIGNUP" && entry.user)
-              return [{ kind: "signup", key: entry.user.id, user: entry.user }];
-            if (
-              (entry.kind === "GROUP_CREATE" || entry.kind === "GROUP_DELETE") &&
-              entry.groupRequest
-            )
-              return [{ kind: "group", key: entry.groupRequest.id, request: entry.groupRequest }];
-            if (entry.kind === "REACTIVATION" && entry.reactivationRequest)
-              return [
-                {
-                  kind: "reactivation",
-                  key: entry.reactivationRequest.id,
-                  request: entry.reactivationRequest,
-                },
-              ];
-            if (entry.kind === "DEVICE_RESET" && entry.deviceResetRequest)
-              return [
-                {
-                  kind: "device_reset",
-                  key: entry.deviceResetRequest.id,
-                  request: entry.deviceResetRequest,
-                },
-              ];
-            if (entry.kind === "RECOVERY" && entry.recoveryRequest)
-              return [
-                {
-                  kind: "recovery",
-                  key: entry.recoveryRequest.id,
-                  request: entry.recoveryRequest,
-                },
-              ];
-            return [];
-          });
-          return { ...res, items: rows };
-        }
-        if (pendingKind === "reactivation") {
-          const res = await api.listReactivationRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "reactivation", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "device_reset") {
-          const res = await api.listDeviceResetRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "device_reset", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "recovery") {
-          const res = await api.listRecoveryRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "recovery", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "group_create" || pendingKind === "group_delete") {
-          const res = await api.listGroupRequests({
-            ...bounds,
-            kind: pendingKind === "group_create" ? "CREATE" : "DELETE",
-            status: "PENDING",
-            cursor,
-          });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "group", key: request.id, request })
-            ),
-          };
-        }
-        const res = await api.listUsers({ ...bounds, status: "PENDING", kind: pendingKind, cursor });
-        return {
-          ...res,
-          items: res.items.map((user): PendingRow => ({ kind: "signup", key: user.id, user })),
-        };
-      };
-      const res = await fetchPage(await pendingPager.cursorUpTo(index, fetchPage));
-      if (seq !== pendingSeq.current) return;
-      // A page emptied by decisions steps back to the one before.
-      if (!pendingPager.loaded(index, res)) return loadPendingPage(background, index - 1);
-      const stillPending = (id: string) =>
-        res.items.some((row) => row.kind === "signup" && row.key === id);
-      setPendingRows(res.items);
-      setSelectedPendingIds((prev) =>
-        background ? new Set([...prev].filter(stillPending)) : new Set()
-      );
-      setSelectedPendingDetail((prev) => (prev && stillPending(prev.id) ? prev : null));
-      setCheckedPendingDeletions((prev) => {
-        const listed = new Set(
-          res.items.flatMap((row) => (row.kind === "deletion" ? [row.key] : []))
-        );
-        return background ? new Set([...prev].filter((id) => listed.has(id))) : new Set();
-      });
-      setSelectedPendingDeletion((prev) =>
-        prev && res.items.some((row) => row.kind === "deletion" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedPendingGroupRequest((prev) =>
-        prev && res.items.some((row) => row.kind === "group" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedReactivation((prev) =>
-        prev && res.items.some((row) => row.kind === "reactivation" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedDeviceReset((prev) =>
-        prev && res.items.some((row) => row.kind === "device_reset" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedRecovery((prev) =>
-        prev && res.items.some((row) => row.kind === "recovery" && row.key === prev.id)
-          ? prev
-          : null
-      );
-    },
-    [api, refreshSummary, pendingFilters, pendingKind, pendingPager.cursorUpTo, pendingPager.loaded]
-  );
-
-  // The rail count is polled; when it moves while the queue is open, the list follows it.
+  // Everything waiting on the account and group screen; while it is open, its list follows the count.
   const pendingQueueCount =
     pendingCount === null &&
     pendingUserDeletionCount === null &&
@@ -885,17 +625,6 @@ function Console({
         (pendingReactivationCount ?? 0) +
         (pendingDeviceResetCount ?? 0) +
         (pendingRecoveryCount ?? 0);
-  const lastPendingCount = useRef<number | null>(null);
-  useEffect(() => {
-    const previous = lastPendingCount.current;
-    lastPendingCount.current = pendingQueueCount;
-    if (tab !== "pending" || previous === null || pendingQueueCount === null) return;
-    if (previous === pendingQueueCount) return;
-    // A failed background reload leaves the list as it was, unannounced: the refresh button or
-    // the next count change loads it again, and an ended session shows up through the poll.
-    loadPending(true, pendingPager.page).catch(() => undefined);
-  }, [pendingQueueCount, tab, loadPending]);
-
   /** Loads page `index` of the user list, and the summary, which ignores the list's filters. */
   const loadUsers = useCallback(
     async function loadUsersPage(index = 0): Promise<void> {
@@ -937,7 +666,6 @@ function Console({
   const refreshActiveTab = useCallback(async () => {
     if (!admin) return;
     try {
-      if (tab === "pending") await loadPending();
       if (tab === "users") {
         const page = userReturnPage.current;
         userReturnPage.current = 0;
@@ -947,7 +675,7 @@ function Console({
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
     }
-  }, [admin, tab, loadPending, loadUsers, loadAudits, t, fail]);
+  }, [admin, tab, loadUsers, loadAudits, t, fail]);
 
   useEffect(() => {
     if (admin) {
@@ -958,35 +686,10 @@ function Console({
   /** The refresh button: reloads the page on screen rather than going back to the first. */
   async function refreshCurrentPage() {
     try {
-      if (tab === "pending") await loadPending(false, pendingPager.page);
       if (tab === "users") await loadUsers(usersPager.page);
       if (tab === "audit") await loadAudits(auditPager.page);
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
-    }
-  }
-
-  /** The queue's refresh button: starts over with nothing ticked and no detail open. */
-  async function refreshPendingQueue() {
-    setSelectedPendingIds(new Set());
-    setCheckedPendingDeletions(new Set());
-    setSelectedPendingDetail(null);
-    setSelectedPendingDeletion(null);
-    setSelectedPendingGroupRequest(null);
-    setSelectedReactivation(null);
-    setSelectedDeviceReset(null);
-    setSelectedRecovery(null);
-    await refreshCurrentPage();
-  }
-
-  const reloadPendingPage = () => loadPending(false, pendingPager.page);
-
-  /** Moves between pages; a failure is announced like any screen load. */
-  async function pagePending(index: number) {
-    try {
-      await loadPending(false, index);
-    } catch (e) {
-      fail(e, t.common.screenLoadFailed(t.rail.tabs.pending));
     }
   }
 
@@ -1129,127 +832,12 @@ function Console({
       .catch((e) => fail(e, failed));
   }
 
-  async function handleApprove(user: Pick<AdminUserListItemDto, "id" | "loginId" | "version">) {
-    await run(`approve:${user.id}`, () =>
-      applyChange(
-        () => api.approveUser(user.id, user.version),
-        t.pending.approveFailed(user.loginId),
-        reloadPendingPage
-      )
-    );
-  }
-
-  /** One failure notice naming the refused requests and why; nothing when all went through. */
-  function refusalNotice(
-    refused: { loginId: string; code: string }[],
-    total: number,
-    withDeletions: boolean
-  ): Failure | null {
-    if (refused.length === 0) return null;
-    const title = withDeletions
-      ? t.pending.bulkRefusedAny(refused.length, total)
-      : t.pending.bulkRefused(refused.length, total);
-    const codes = new Set(refused.map((r) => r.code));
-    const [code] = codes;
-    const cause =
-      codes.size === 1 && code
-        ? describeFailure(new ApiClientError(400, { code, message: "" }), title, language).details
-        : [t.pending.bulkMixedReason, t.pending.bulkAction];
-    return {
-      title,
-      details: [...cause.slice(0, 2), t.pending.bulkRefusedList(refused.map((r) => r.loginId))],
-    };
-  }
-
-  function chosenPending() {
-    if (pendingKind === "deletion") {
-      return {
-        signups: [],
-        deletions: pendingDeletionItems.filter((d) => checkedPendingDeletions.has(d.id)),
-      };
-    }
-    return {
-      signups: pendingUsers.filter((u) => selectedPendingIds.has(u.id)),
-      deletions: pendingRows.flatMap((row) =>
-        row.kind === "deletion" && checkedPendingDeletions.has(row.key) ? [row.request] : []
-      ),
-    };
-  }
-
-  /** Account deletions are irreversible, so ticking one asks for the password first. */
-  function handleBulkApprove() {
-    const { signups, deletions } = chosenPending();
-    if (deletions.length > 0) {
-      setModalError(null);
-      setBulkDeletionConfirm(true);
-    } else if (signups.length > 0) {
-      void approveChosenPending();
-    }
-  }
-
-  async function confirmBulkWithDeletions(payload: { reauthPassword: string }) {
-    setSubmitting(true);
-    setModalError(null);
-    try {
-      await api.reauth(payload.reauthPassword);
-    } catch (e) {
-      setModalError(errorMessage(e, t.common.requestFailed, language));
-      return;
-    } finally {
-      setSubmitting(false);
-    }
-    setBulkDeletionConfirm(false);
-    await approveChosenPending();
-  }
-
-  async function approveChosenPending() {
-    const { signups, deletions } = chosenPending();
-    const total = signups.length + deletions.length;
-    if (total === 0) return;
-    await run("bulk-approve", async () => {
-      const refused: { loginId: string; code: string }[] = [];
-      try {
-        if (signups.length > 0) {
-          const res = await api.bulkApprove({
-            items: signups.map((u) => ({ userId: u.id, version: u.version })),
-          });
-          for (const r of res.results.filter((r) => !r.ok)) {
-            const loginId = signups.find((u) => u.id === r.userId)?.loginId ?? r.userId;
-            refused.push({ loginId, code: r.errorCode ?? "" });
-          }
-        }
-        if (deletions.length > 0) {
-          const res = await api.bulkApproveUserDeletions({
-            items: deletions.map((d) => ({ userId: d.userId, requestId: d.id, version: d.version })),
-          });
-          for (const r of res.results.filter((r) => !r.ok)) {
-            const loginId = deletions.find((d) => d.id === r.requestId)?.loginId ?? r.userId;
-            refused.push({ loginId, code: r.errorCode ?? "" });
-          }
-        }
-      } catch (e) {
-        fail(e, t.pending.bulkApproveFailed(total));
-        setPendingDeletionReload((n) => n + 1);
-        await reload(reloadPendingPage);
-        return;
-      }
-      setPendingDeletionReload((n) => n + 1);
-      await reload(reloadPendingPage);
-      const refusal = refusalNotice(refused, total, deletions.length > 0);
-      if (refusal) setFailure(refusal);
-    });
-  }
-
   async function handleModalConfirm(payload: { reason: string; reauthPassword: string }) {
     if (!modalAction) return;
     setSubmitting(true);
     setModalError(null);
     try {
-      if (modalAction.kind === "reject") {
-        await api.rejectUser(modalAction.user.id, modalAction.user.version, payload.reason);
-        setModalAction(null);
-        await reload(reloadPendingPage);
-      } else if (modalAction.kind === "revoke") {
+      if (modalAction.kind === "revoke") {
         await api.revokeUser(modalAction.user.id, modalAction.user.version, payload.reason);
         setModalAction(null);
         await reload(() => refreshUser(modalAction.user.id));
@@ -1721,640 +1309,20 @@ function Console({
           )}
 
           {tab === "pending" && (
-            <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-start justify-between gap-4 px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.pending.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.pending.subtitle}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <BusyButton
-                    {...whileRunning("bulk-approve")}
-                    onClick={handleBulkApprove}
-                    className="btn-confirm rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
-                    disabled={
-                      selectedPendingIds.size + checkedPendingDeletions.size === 0 ||
-                      running !== null
-                    }
-                  >
-                    {t.pending.bulkApprove(selectedPendingIds.size + checkedPendingDeletions.size)}
-                  </BusyButton>
-                </div>
-              </div>
-
-              <ListToolbar>
-                <FilterMenu<PendingKind>
-                  label={t.pending.kindFilterLabel}
-                  menuLabel={t.pending.kindAria}
-                  value={pendingKind}
-                  options={(
-                    [
-                      "",
-                      "signup",
-                      "resubmit",
-                      "reactivation",
-                      "device_reset",
-                      ...(pendingRecoveryCount != null ? (["recovery"] as const) : []),
-                      ...(pendingUserDeletionCount != null ? (["deletion"] as const) : []),
-                      ...(canManageUsers ? (["group_create", "group_delete"] as const) : []),
-                    ] as const
-                  ).map((value) => ({
-                    value,
-                    label: pendingKindLabel(value),
-                    // The kinds read in the menu as the pills they are in the list; `전체` stays text.
-                    content: value ? (
-                      <span className={PENDING_KIND_CHIP[value]}>{pendingKindLabel(value)}</span>
-                    ) : undefined,
-                  }))}
-                  onChange={(value) => {
-                    setSelectedPendingIds(new Set());
-                    setCheckedPendingDeletions(new Set());
-                    setSelectedPendingDetail(null);
-                    setSelectedPendingDeletion(null);
-                    setSelectedPendingGroupRequest(null);
-                    setSelectedReactivation(null);
-                    setSelectedDeviceReset(null);
-                    setSelectedRecovery(null);
-                    setPendingKind(value);
-                  }}
-                />
-                <PeriodFilter
-                  label={t.pending.periodLabel}
-                  menuLabel={t.pending.periodAria}
-                  value={pendingFilters.period}
-                  initial={ALL_TIME}
-                  onChange={(period) => setPendingFilters((f) => ({ ...f, period }))}
-                  lang={language}
-                />
-                <ToolbarSearch
-                  value={pendingSearch}
-                  onChange={setPendingSearch}
-                  onSubmit={(q) => setPendingFilters((f) => ({ ...f, q }))}
-                  placeholder={t.pending.searchPlaceholder}
-                  ariaLabel={t.pending.searchAria}
-                  lang={language}
-                />
-              </ListToolbar>
-
-              {pendingKind === "deletion" ? (
-                <UserDeletionList
-                  api={api}
-                  lang={language}
-                  query={pendingFilters.q}
-                  period={pendingFilters.period}
-                  pendingCount={pendingUserDeletionCount}
-                  onDecided={() => void refreshSummary()}
-                  onError={setFailure}
-                  checked={checkedPendingDeletions}
-                  onCheckedChange={setCheckedPendingDeletions}
-                  onLoaded={(loaded) => {
-                    setPendingDeletionItems(loaded);
-                    setCheckedPendingDeletions(
-                      (prev) => new Set([...prev].filter((id) => loaded.some((d) => d.id === id)))
-                    );
-                  }}
-                  reloadToken={pendingDeletionReload}
-                />
-              ) : (
-              <ResizableSplit
-                open={
-                  selectedPendingDetail !== null ||
-                  selectedPendingDeletion !== null ||
-                  selectedPendingGroupRequest !== null ||
-                  selectedReactivation !== null ||
-                  selectedDeviceReset !== null ||
-                  selectedRecovery !== null
-                }
-                onClose={() => {
-                  setSelectedPendingDetail(null);
-                  setSelectedPendingDeletion(null);
-                  setSelectedPendingGroupRequest(null);
-                  setSelectedReactivation(null);
-                  setSelectedDeviceReset(null);
-                  setSelectedRecovery(null);
-                }}
-                closeLabel={t.common.closeDetail}
-                storageKey="console:inspector-width"
-                {...WIDE_INSPECTOR_SIZE}
-                ariaLabel={t.pending.inspectorResizeLabel}
-                resizeTitle={t.common.dragToResizeTitle}
-                left={
-                  <div className="ledger-pane min-h-0 min-w-0">
-                    <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="w-16 min-w-16 whitespace-nowrap px-4 py-2">
-                              {t.pending.colSelect}
-                            </th>
-                            <th className="w-[14%] whitespace-nowrap px-4 py-2">
-                              {t.pending.colKind}
-                            </th>
-                            <th className="px-4 py-2">{t.pending.colTarget}</th>
-                            <th className="px-4 py-2">{t.pending.colInfo}</th>
-                            <th className="whitespace-nowrap px-4 py-2">
-                              {t.pending.colRequestedAt}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pendingRows.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={5}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.pending.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            pendingRows.map((row) => {
-                              if (row.kind === "group") {
-                                const gr = row.request;
-                                const open = selectedPendingGroupRequest?.id === gr.id;
-                                const isDel = gr.kind === "DELETE";
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(gr);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                };
-                                return (
-                                  <tr
-                                    key={`group:${gr.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={isDel ? DANGER_CHIP : OK_CHIP}>
-                                        {pendingKindLabel(isDel ? "group_delete" : "group_create")}
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                                      {gr.requestedName}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
-                                      {gr.requesterName || "-"}{" "}
-                                      {gr.requesterLoginId && (
-                                        <span className="font-mono text-[var(--text-muted)]">
-                                          ({gr.requesterLoginId})
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={gr.createdAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "reactivation") {
-                                const r = row.request;
-                                const open = selectedReactivation?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedReactivation(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`reactivation:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("reactivation")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "device_reset") {
-                                const r = row.request;
-                                const open = selectedDeviceReset?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedDeviceReset(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`device_reset:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("device_reset")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "recovery") {
-                                const r = row.request;
-                                const open = selectedRecovery?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`recovery:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("recovery")}</span>{" "}
-                                      <span className="text-[12px] text-[var(--text-muted)]">
-                                        {r.kind === "PASSWORD"
-                                          ? t.pending.recoveryKindPassword
-                                          : t.pending.recoveryKindLoginId}
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "deletion") {
-                                const r = row.request;
-                                const open = selectedPendingDeletion?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedPendingDeletion(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`deletion:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td
-                                      className="ledger-keep px-4 py-2.5"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        aria-label={t.pending.selectAria(r.loginId)}
-                                        checked={checkedPendingDeletions.has(r.id)}
-                                        onChange={(e) => {
-                                          const next = new Set(checkedPendingDeletions);
-                                          if (e.target.checked) next.add(r.id);
-                                          else next.delete(r.id);
-                                          setCheckedPendingDeletions(next);
-                                        }}
-                                      />
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={DANGER_CHIP}>{pendingKindLabel("deletion")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              const u = row.user;
-                              const selected = selectedPendingDetail?.id === u.id;
-                              return (
-                                <tr
-                                  key={u.id}
-                                  onClick={() => {
-                                    setSelectedPendingDeletion(null);
-                                    setSelectedPendingGroupRequest(null);
-                                    setSelectedReactivation(null);
-                                    setSelectedDeviceReset(null);
-                                    setSelectedRecovery(null);
-                                    setSelectedPendingResubmitted(Boolean(u.resubmitted));
-                                    openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedPendingDetail);
-                                  }}
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td
-                                    className="ledger-keep px-4 py-2.5"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      aria-label={t.pending.selectAria(u.loginId)}
-                                      checked={selectedPendingIds.has(u.id)}
-                                      onChange={(e) => {
-                                        const next = new Set(selectedPendingIds);
-                                        if (e.target.checked) next.add(u.id);
-                                        else next.delete(u.id);
-                                        setSelectedPendingIds(next);
-                                      }}
-                                    />
-                                  </td>
-                                  <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                    <span className={u.resubmitted ? WARN_CHIP : OK_CHIP}>
-                                      {pendingKindLabel(u.resubmitted ? "resubmit" : "signup")}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5">
-                                    <span className="font-medium text-[var(--text-primary)]">
-                                      {u.name}
-                                    </span>{" "}
-                                    <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                      (<span>{u.loginId}</span>)
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                                      {u.requestedGroup && (
-                                        <span className={OUTLINE_CHIP}>{u.requestedGroup.name}</span>
-                                      )}
-                                      <span>{u.department ?? (u.requestedGroup ? "" : "-")}</span>
-                                    </span>
-                                  </td>
-                                  <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                    <Timestamp value={u.createdAt} />
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    <Pager
-                      pager={pendingPager}
-                      onPage={(index) => void pagePending(index)}
-                      onRefresh={refreshPendingQueue}
-                      lang={language}
-                    />
-                  </div>
-                }
-                right={
-                  selectedRecovery ? (
-                    <RecoveryRequestDetail
-                      key={selectedRecovery.id}
-                      api={api}
-                      lang={language}
-                      item={selectedRecovery}
-                      adminId={admin.id}
-                      isSystemAdmin={isSystemAdmin}
-                      onClosed={async () => {
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedDeviceReset ? (
-                    <DeviceResetDetail
-                      key={selectedDeviceReset.id}
-                      api={api}
-                      lang={language}
-                      item={selectedDeviceReset}
-                      adminId={admin.id}
-                      isSystemAdmin={isSystemAdmin}
-                      onClosed={async () => {
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedReactivation ? (
-                    <ReactivationDetail
-                      key={selectedReactivation.id}
-                      api={api}
-                      lang={language}
-                      item={selectedReactivation}
-                      onClosed={async () => {
-                        setSelectedReactivation(null);
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingGroupRequest ? (
-                    <GroupRequestDetail
-                      key={selectedPendingGroupRequest.id}
-                      api={api}
-                      lang={language}
-                      item={selectedPendingGroupRequest}
-                      onClosed={async () => {
-                        setSelectedPendingGroupRequest(null);
-                        setSelectedReactivation(null);
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingDeletion ? (
-                    <UserDeletionDetail
-                      key={selectedPendingDeletion.id}
-                      api={api}
-                      lang={language}
-                      item={selectedPendingDeletion}
-                      onClosed={async () => {
-                        setSelectedPendingDeletion(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingDetail ? (
-                    <InspectorPane
-                      header={
-                        <div>
-                          {/* The kind of the request, as in the list; a locked account also says so. */}
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <span className={selectedPendingResubmitted ? WARN_CHIP : OK_CHIP}>
-                              {pendingKindLabel(selectedPendingResubmitted ? "resubmit" : "signup")}
-                            </span>
-                            {isDetailLocked(selectedPendingDetail) && (
-                              <UserStatusInline
-                                status={selectedPendingDetail.status}
-                                locked
-                                lang={language}
-                                pill
-                              />
-                            )}
-                          </span>
-                          <h2 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-                            {selectedPendingDetail.name}
-                          </h2>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">
-                            {selectedPendingDetail.loginId}
-                          </p>
-                        </div>
-                      }
-                      footer={
-                        <div className="flex flex-col gap-2">
-                          <BusyButton
-                            {...whileRunning(`approve:${selectedPendingDetail.id}`)}
-                            onClick={() => void handleApprove(selectedPendingDetail)}
-                            className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-                          >
-                            {t.pending.approveConfirm}
-                          </BusyButton>
-                          <button
-                            type="button"
-                            disabled={running !== null}
-                            onClick={() => {
-                              const matched = pendingUsers.find(
-                                (item) => item.id === selectedPendingDetail.id
-                              );
-                              if (!matched) return;
-                              setModalError(null);
-                              setModalAction({ kind: "reject", user: matched });
-                            }}
-                            className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-                          >
-                            {t.pending.rejectReasonBtn}
-                          </button>
-                        </div>
-                      }
-                    >
-                        <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-                          <dd className="tabular-nums text-[var(--text-primary)]">
-                            <Timestamp value={selectedPendingDetail.createdAt} />
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.pending.department}</dt>
-                          <dd className="break-words text-[var(--text-primary)]">
-                            {selectedPendingDetail.department ?? "-"}
-                          </dd>
-                          {/* Masked until the audited reveal (ADR-0026). */}
-                          <ContactRows
-                            key={`${selectedPendingDetail.id}:${selectedPendingDetail.version}`}
-                            emailMasked={selectedPendingDetail.emailMasked}
-                            phoneMasked={selectedPendingDetail.phoneMasked}
-                            reveal={() => api.revealUserContact(selectedPendingDetail.id)}
-                            lang={language}
-                            onError={setFailure}
-                            labelClassName="text-[var(--text-muted)]"
-                            testIdPrefix="pending"
-                          />
-                          {/* A long purpose wraps within the value column, left-aligned under its first line. */}
-                          <dt className="text-[var(--text-muted)]">{t.pending.purposeLabel}</dt>
-                          <dd
-                            data-testid="pending-purpose"
-                            className="min-w-0 whitespace-pre-wrap break-words text-left text-[var(--text-primary)]"
-                          >
-                            {selectedPendingDetail.purpose || "-"}
-                          </dd>
-                          <TermsAgreement
-                            key={selectedPendingDetail.id}
-                            version={selectedPendingDetail.termsVersion}
-                            text={selectedPendingDetail.termsText}
-                            lang={language}
-                          />
-                          <dt className="text-[var(--text-muted)]">{t.pending.requestedGroupLabel}</dt>
-                          <dd className="break-words text-[var(--text-primary)]">
-                            {selectedPendingDetail.requestedGroup
-                              ? selectedPendingDetail.requestedGroup.name
-                              : t.pending.requestedGroupNone}
-                          </dd>
-                        </dl>
-                    </InspectorPane>
-                  ) : (
-                    <InspectorPane />
-                  )
-                }
-              />
-              )}
-            </section>
+            <AccountReviewPanel
+              api={api}
+              lang={language}
+              adminId={admin.id}
+              isSystemAdmin={isSystemAdmin}
+              canManageUsers={canManageUsers}
+              recoveryEnabled={pendingRecoveryCount != null}
+              deletionsEnabled={pendingUserDeletionCount != null}
+              pendingCount={pendingQueueCount}
+              onDecided={() => void refreshSummary()}
+              onError={setFailure}
+              restore={panelViews.current.pending}
+              onView={(view) => (panelViews.current.pending = view)}
+            />
           )}
 
           {tab === "reviews" && (
@@ -3335,45 +2303,10 @@ function Console({
         </main>
       </div>
 
-      {bulkDeletionConfirm && (
-        <ActionConfirmModal
-          title={t.pending.bulkDeletionTitle}
-          description={t.pending.bulkDeletionDesc(
-            checkedPendingDeletions.size,
-            selectedPendingIds.size
-          )}
-          confirmLabel={t.pending.bulkDeletionConfirm}
-          destructive
-          requireReauth
-          submitting={submitting}
-          errorMessage={modalError}
-          lang={language}
-          onCancel={() => setBulkDeletionConfirm(false)}
-          onConfirm={confirmBulkWithDeletions}
-        >
-          {(() => {
-            const owners = chosenPending().deletions.filter(
-              (d) => d.ownedSkillCount > 0 || d.ownedArtifactCount > 0
-            );
-            return owners.length > 0 ? (
-              <ul data-testid="bulk-owned" className="mt-3 space-y-1 text-[12px] text-[var(--text-secondary)]">
-                {owners.map((d) => (
-                  <li key={d.id}>
-                    <span className="font-mono">{d.loginId}</span>{" "}
-                    {t.pending.deletionOwned(d.ownedSkillCount, d.ownedArtifactCount)}
-                  </li>
-                ))}
-              </ul>
-            ) : null;
-          })()}
-        </ActionConfirmModal>
-      )}
       {modalAction && (
         <ActionConfirmModal
           title={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalTitle
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalTitle
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed
@@ -3386,9 +2319,7 @@ function Console({
                       : t.users.rolesModalTitle
           }
           description={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalDesc(modalAction.user.loginId)
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalDesc(modalAction.user.loginId)
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed
@@ -3405,9 +2336,7 @@ function Console({
                     )
           }
           confirmLabel={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalConfirm
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalConfirm
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed

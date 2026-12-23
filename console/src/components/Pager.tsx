@@ -108,6 +108,8 @@ interface PagerProps {
   /** Reloads the page on screen; the icon spins until the returned promise settles. */
   onRefresh: () => void | Promise<unknown>;
   lang?: ConsoleLanguage;
+  /** Page numbers shown at once; fewer fit a narrow list. */
+  pagesShown?: number;
 }
 
 /** Least time the refresh icon spins, so a quick reload is still seen. */
@@ -120,7 +122,7 @@ const ARROW =
  * The list footer, always at the bottom of the visible list: refresh on the left, page numbers
  * on the right. The numbers are hidden while the list is empty.
  */
-export function Pager({ pager, onPage, onRefresh, lang = "ko" }: PagerProps) {
+export function Pager({ pager, onPage, onRefresh, lang = "ko", pagesShown = PAGE_BLOCK }: PagerProps) {
   const t = getMessages(lang);
   const [spinning, setSpinning] = useState(false);
   const mounted = useRef(true);
@@ -147,9 +149,9 @@ export function Pager({ pager, onPage, onRefresh, lang = "ko" }: PagerProps) {
   }
 
   const count = Math.max(pager.pageCount, pager.page + 1);
-  const blockStart = Math.floor(pager.page / PAGE_BLOCK) * PAGE_BLOCK;
+  const blockStart = Math.floor(pager.page / pagesShown) * pagesShown;
   const numbers = Array.from(
-    { length: Math.min(PAGE_BLOCK, count - blockStart) },
+    { length: Math.min(pagesShown, count - blockStart) },
     (_, i) => blockStart + i
   );
   return (

@@ -791,6 +791,47 @@ button[aria-busy="true"]:disabled {
   }
 }
 
+/*
+ * An approval screen (DESIGN.md §5.1): the queue on the left, the review on the right. No overflow
+ * is hidden here, so the filter menus of the narrow queue may open over the review.
+ */
+.review-desk {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.review-gutter {
+  padding-inline: 36px;
+}
+
+.review-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 20px;
+}
+
+/* A label and its value. Rows of several labels, such as the contact details, share the columns. */
+.review-fact {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 9px 12px;
+}
+
+@media (max-width: 1199px) {
+  .review-desk {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .review-gutter {
+    padding-inline: 24px;
+  }
+  .review-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* A document written in Markdown, drawn by `lib/markdown.tsx` (ADR-0062). */
 .md {
   font-size: 16px;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Info, TriangleAlert } from "lucide-react";
 import {
   type AdminApiClient,
   type AdminDeviceResetRequestDto,
@@ -6,9 +7,11 @@ import {
 import { describeFailure, errorMessage, isStaleRequest, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
-import { WARN_CHIP } from "./chips";
-import { InspectorPane } from "./InspectorPane";
+import { Fact, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 
 export interface DeviceResetDetailProps {
   api: AdminApiClient;
@@ -18,7 +21,10 @@ export interface DeviceResetDetailProps {
   adminId: string;
   /** An administrator account's request is decided by a system administrator only. */
   isSystemAdmin: boolean;
-  onClosed: () => Promise<void> | void;
+  /** The server confirmed a decision: the list moves on to the next request. */
+  onDecided: () => Promise<void> | void;
+  /** Found decided or changed elsewhere, and already reported: the list closes it and reloads. */
+  onStale: () => Promise<void> | void;
   onError: (failure: Failure) => void;
 }
 
@@ -33,7 +39,8 @@ export function DeviceResetDetail({
   item,
   adminId,
   isSystemAdmin,
-  onClosed,
+  onDecided,
+  onStale,
   onError,
 }: DeviceResetDetailProps) {
   const t = getMessages(lang);
@@ -61,7 +68,7 @@ export function DeviceResetDetail({
         await api.rejectDeviceReset(item.id, item.version, payload.reason);
       }
       setAsking(null);
-      await onClosed();
+      await onDecided();
     } catch (e) {
       if (isStaleRequest(e)) {
         setAsking(null);
@@ -74,7 +81,7 @@ export function DeviceResetDetail({
             lang
           )
         );
-        await onClosed();
+        await onStale();
       } else {
         setModalError(errorMessage(e, t.common.requestFailed, lang));
       }
@@ -90,73 +97,60 @@ export function DeviceResetDetail({
 
   return (
     <>
-      <InspectorPane
-        header={
-          <div>
-            <span className={WARN_CHIP}>{t.pending.kindDeviceReset}</span>
-            <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-              {item.name}
-            </h2>
-            <p className="font-mono text-[12px] text-[var(--text-muted)]">{item.loginId}</p>
-          </div>
+      <ReviewPane
+        badges={<Badge variant="warn">{t.pending.kindDeviceReset}</Badge>}
+        title={item.name}
+        sub={item.loginId}
+        alerts={
+          <>
+            {blockedReason && (
+              <Alert variant="warning" icon={<TriangleAlert aria-hidden="true" />}>
+                <AlertDescription>{blockedReason}</AlertDescription>
+              </Alert>
+            )}
+            <Alert variant="info" icon={<Info aria-hidden="true" />}>
+              <AlertDescription>
+                {t.pending.deviceResetNotice}
+              </AlertDescription>
+            </Alert>
+          </>
         }
-        footer={
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              disabled={busy || blockedReason !== null}
-              onClick={() => open("approve")}
-              className="btn-confirm w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-            >
-              {t.pending.deviceResetApprove}
-            </button>
-            <button
-              type="button"
-              disabled={busy || blockedReason !== null}
-              onClick={() => open("reject")}
-              className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-            >
-              {t.pending.deviceResetReject}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-            <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
+        facts={
+          <>
+            <Fact label={t.pending.requestedAt} className="tabular-nums">
               <Timestamp value={item.requestedAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.department}</dt>
-            <dd className="break-words text-[var(--text-primary)]">{item.department ?? "-"}</dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.deviceResetDeviceLabel}</dt>
-            <dd className="break-words text-[var(--text-primary)]">
+            </Fact>
+            <Fact label={t.pending.department}>{item.department ?? "-"}</Fact>
+            <Fact label={t.pending.deviceResetDeviceLabel} wide>
               {item.deviceName}{" "}
               <span className="tabular-nums text-[var(--text-muted)]">
                 (<Timestamp value={item.deviceRegisteredAt} />)
               </span>
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.deviceResetReasonLabel}</dt>
-            <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
+            </Fact>
+            <Fact label={t.pending.deviceResetReasonLabel} wide className={WRITTEN}>
               {item.reason}
-            </dd>
-          </dl>
-          {blockedReason && (
-            <p
-              role="note"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
+            </Fact>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="confirm"
+              disabled={busy || blockedReason !== null}
+              onClick={() => open("approve")}
             >
-              {blockedReason}
-            </p>
-          )}
-          <p
-            role="note"
-            className="rounded-[var(--radius-sm)] border border-[var(--status-info)] bg-[var(--status-info-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-          >
-            {t.pending.deviceResetNotice}
-          </p>
-        </div>
-      </InspectorPane>
+              {t.pending.deviceResetApprove}
+            </Button>
+            <Button
+              variant="destructiveOutline"
+              disabled={busy || blockedReason !== null}
+              onClick={() => open("reject")}
+            >
+              {t.pending.deviceResetReject}
+            </Button>
+          </>
+        }
+      />
 
       {asking === "approve" && (
         <ActionConfirmModal

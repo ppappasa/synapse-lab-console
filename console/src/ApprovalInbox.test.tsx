@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse, type ApiAdminRole } from "./lib/api-client";
 import { localDayBoundary, periodRange } from "./lib/datetime";
+import { chooseSeveral } from "./testing/approval";
 import { json, skillQueue, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -265,7 +266,7 @@ function menuLabels() {
 }
 
 describe("Approval inbox navigation", () => {
-  const DECIDE = ["계정·그룹 결재", "스킬 결재"];
+  const DECIDE = ["계정·그룹 결재", "콘텐츠 결재"];
   const RECORDS = ["처리 이력", "감사 로그"];
 
   it.each<[string, Partial<AdminMeResponse>, [string, string[]][]]>([
@@ -282,7 +283,7 @@ describe("Approval inbox navigation", () => {
     [
       "a skill administrator",
       { roles: ["SKILL_ADMIN"] },
-      [["결재", ["스킬 결재"]], ["콘텐츠", ["둘러보기", "스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["콘텐츠 결재"]], ["콘텐츠", ["둘러보기", "스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
     ["an auditor", { roles: ["AUDITOR"] }, [["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", RECORDS]]],
     [
@@ -298,7 +299,7 @@ describe("Approval inbox navigation", () => {
     [
       "a skill deputy",
       { delegations: ["skill"] },
-      [["결재", ["스킬 결재"]], ["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["콘텐츠 결재"]], ["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
     ["a user with no permission", {}, [["콘텐츠", ["둘러보기"]], ["운영", ["그룹"]]]],
   ])("shows %s only the menu groups holding a permitted screen, in order", (_who, account, groups) => {
@@ -412,8 +413,8 @@ describe("Approval inbox navigation", () => {
   it("offers skill administrators the skill queue and history, never the user queue", () => {
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={adminWith("SKILL_ADMIN")} />);
-    expect(menuLabels()).toEqual(["스킬 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
-    expect(screen.getByRole("heading", { name: "스킬 결재" })).toBeTruthy();
+    expect(menuLabels()).toEqual(["콘텐츠 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
+    expect(screen.getByRole("heading", { name: "콘텐츠 결재" })).toBeTruthy();
   });
 });
 
@@ -619,6 +620,7 @@ describe("List pages", () => {
     expect(page()).toBe("1");
     // The footer shows no total count.
     expect(screen.getByRole("navigation", { name: "목록 페이지" }).textContent).not.toContain("총");
+    chooseSeveral();
     fireEvent.click(screen.getByRole("checkbox", { name: "pending.1 선택" }));
     // Page numbers for every page; the current one is marked and cannot be clicked.
     const current = screen.getByRole("button", { name: "1페이지" });
@@ -910,6 +912,7 @@ describe("Open queues follow the polled count (issue #13)", () => {
   it("reloads the open user queue when a poll finds a new request, keeping checked rows", async () => {
     const { state, client } = queueApi();
     render(<App client={client} initialAdmin={adminWith("USER_ADMIN")} />);
+    chooseSeveral();
     const alice = (await screen.findByRole("checkbox", { name: "alice.kim 선택" })) as HTMLInputElement;
     fireEvent.click(alice);
     expect(alice.checked).toBe(true);
@@ -927,18 +930,18 @@ describe("Open queues follow the polled count (issue #13)", () => {
   it("leaves the queue alone when the count is unchanged, and stays quiet if a reload fails", async () => {
     const { state, calls, client } = queueApi();
     render(<App client={client} initialAdmin={adminWith("USER_ADMIN")} />);
-    await screen.findByRole("checkbox", { name: "alice.kim 선택" });
+    await screen.findByRole("button", { name: /^alice\.kim/ });
     await waitFor(() => expect(listLoads(calls)).toBe(1));
 
     fireEvent.focus(window);
-    await waitFor(() => expect(calls.filter((u) => u.includes("/approvals/summary")).length).toBe(3));
+    await waitFor(() => expect(calls.filter((u) => u.includes("/approvals/summary")).length).toBe(2));
     expect(listLoads(calls)).toBe(1);
 
     state.listFails = true;
     state.users = [...state.users, applicant("usr_b", "bob.lee")];
     fireEvent.focus(window);
     await waitFor(() => expect(listLoads(calls)).toBe(2));
-    expect(screen.getByRole("checkbox", { name: "alice.kim 선택" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^alice\.kim/ })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

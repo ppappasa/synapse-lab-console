@@ -18,8 +18,8 @@ try {
   for(let i=0;i<5;i++){const g=await seed.generate("skill");
     if(i===4){ g.draft.script="#!/bin/sh\necho ok\n"; g.draft.skillMd="---\nname: "+g.draft.skillName+"\ndescription: x\n---\n# 코드 리뷰 도우미\n\n변경 내용을 읽고 **위험한 부분**을 먼저 알려 줍니다. [안내](https://example.com) [위험](javascript:alert(1))\n\n## 쓰는 법\n\n1. 변경을 준비합니다.\n2. `review` 를 실행합니다.\n\n- [x] 테스트\n- [ ] 문서\n\n### 예시\n\n```sh\nreview --base develop\n```\n\n## 판단 기준\n\n| 등급 | 뜻 |\n|---|---|\n| 높음 | 바로 고칩니다 |\n| 낮음 | 나중에 고쳐도 됩니다 |\n\n> 확실하지 않으면 묻습니다.\n\n<img src=x onerror=\"window.pwned=1\">\n\n![구조도](https://example.com/a.png)\n"; }
     await seed.send("skill",g.draft); if(i===4) users.skill=g.draft.bundleName;}
-  for(let i=0;i<2;i++){const g=await seed.generate("skill-request"); await seed.send("skill-request",g.draft);}
-  for(let i=0;i<2;i++){const g=await seed.generate("signup"); await seed.send("signup",g.draft);}
+  for(let i=0;i<3;i++){const g=await seed.generate("skill-request"); await seed.send("skill-request",g.draft);}
+  for(let i=0;i<4;i++){const g=await seed.generate("signup"); await seed.send("signup",g.draft);}
   chrome=spawn(CHROME,["--headless=new","--remote-debugging-port=9377","--user-data-dir="+T+"/chrome","--no-first-run","--window-size=1440,900","about:blank"],{stdio:"ignore"});
   let t; for(let i=0;i<60&&!t;i++){await new Promise(r=>setTimeout(r,150)); t=await fetch("http://127.0.0.1:9377/json").then(r=>r.json()).then(l=>l.find(x=>x.type==="page")).catch(()=>null);}
   const ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise(r=>ws.onopen=r);
@@ -47,10 +47,21 @@ try {
   await c("Emulation.setDeviceMetricsOverride",{width:1100,height:760,deviceScaleFactor:1,mobile:false}); await new Promise(r=>setTimeout(r,300)); await shot("store-narrow"); ok("narrow: no overflow",await ev("document.documentElement.scrollWidth<=innerWidth"));
   await c("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await c("Network.clearBrowserCookies"); await login(srv.adminLoginId,srv.adminPassword);
-  await until("document.querySelectorAll('tbody tr').length>=2","admin queue"); await ev("document.querySelector('tbody tr').click()"); await new Promise(r=>setTimeout(r,600)); await shot("admin-pending");
+  // 결재 화면: 왼쪽 목록, 오른쪽 검토, 결정하면 다음 요청(DESIGN.md 5.1).
+  const size=(width,height)=>c("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false}); const nap=ms=>new Promise(r=>setTimeout(r,ms));
+  const items="document.querySelectorAll('.review-desk>section:first-child li')", title="document.querySelector('[data-testid=inspector-header] h2')?.textContent", fits="document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.review-desk>section')].every(s=>s.scrollWidth<=s.clientWidth)";
+  const review=async(name,count)=>{ await until(`${items}.length===${count}`,name+" queue"); await shot(name+"-guide"); ok(name+": nothing opens by itself",await ev(`!${title}`));
+    await ev(`${items}[0].querySelector('button').click()`); await until(`!!(${title})`,name+" opens"); await nap(200); await shot(name); ok(name+": fits",await ev(fits));
+    await ev("document.documentElement.classList.add('dark')"); await nap(700); await shot(name+"-dark"); await ev("document.documentElement.classList.remove('dark')");
+    await size(1100,760); await nap(400); await shot(name+"-narrow"); ok(name+": narrow fits",await ev(fits)); await size(1440,900); await nap(300);
+    await click("구분"); await nap(200); await shot(name+"-menu"); ok(name+": menu is not cut",await ev("(()=>{const m=document.querySelector('[role=menu]').getBoundingClientRect();return document.elementFromPoint(m.right-6,m.top+20)?.closest('[role=menu]')!=null})()")); await ev("document.querySelector('[role=menu]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+    const second=await ev(`${items}[1].querySelector('button span[id$=title]').textContent`); await click("승인 확정"); await until(`${items}.length===${count-1}&&!!(${title})`,name+" next opens"); ok(name+": the next request opened",second.startsWith(await ev(title)),second); await nap(200); await shot(name+"-next");
+    await click("여러 개 선택"); await ev("[...document.querySelectorAll('.review-desk li input')].forEach(i=>i.click())"); await nap(200); await shot(name+"-several"); ok(name+": ticks counted",await ev(`document.body.textContent.includes('선택 승인 (${count-1})')`)); await click("선택 끝내기"); };
+  await review("approve-accounts",4);
+  await click("콘텐츠 결재"); await review("approve-skills",3); ok("no file read by itself",!reqs.some(u=>u.includes("/admin/api/skills/")&&u.includes("/files")));
   await click("감사 로그"); await until("document.querySelectorAll('tbody tr').length>5"); await ev("document.querySelectorAll('tbody tr')[2].click()"); await new Promise(r=>setTimeout(r,500));
   await shot("audit"); ok("file views audited",(await ev("document.body.textContent.includes('skill.file_view')")));
-  await click("둘러보기"); await until("document.querySelectorAll('[data-skill]').length===5","admin sees the same five");
+  await click("둘러보기"); await until("document.querySelectorAll('[data-skill]').length===6","admin sees the five and the one just approved");
   ok("only same-origin requests",reqs.every(u=>u.startsWith(srv.origin)||u.startsWith("data:")||u.startsWith("about:")),reqs.filter(u=>!u.startsWith(srv.origin)).join());
   ok("no console errors",logs.filter(l=>!l.includes("401")&&!l.includes("favicon.ico")).length===0,logs.join("\n"));
 } catch(e){ out.push("ERROR "+e.stack); } finally { if(chrome){const gone=new Promise(r=>chrome.on("exit",r)); chrome.kill(); await gone;} await srv.stop(); fs.rmSync(T,{recursive:true,force:true,maxRetries:5}); console.log(out.join("\n")+"\n화면: "+S); process.exit(out.some(l=>!l.startsWith("ok"))?1:0); }

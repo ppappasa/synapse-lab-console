@@ -44,6 +44,13 @@ export function formatDate(value: string): string {
   return localDayOf(value) ?? value;
 }
 
+/** A waiting request's time in a narrow list: `MM-DD HH:mm`, or the full day in another year. */
+export function formatQueueTime(value: string, now: Date = new Date()): string {
+  const date = parse(value);
+  if (!date) return value;
+  return date.getFullYear() === now.getFullYear() ? minutes(date).slice(5) : localToday(date);
+}
+
 /** The local time of day of a server timestamp (`HH:mm`); other values are returned unchanged. */
 export function formatTimeOfDay(value: string): string {
   const date = parse(value);

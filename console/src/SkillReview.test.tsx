@@ -12,6 +12,7 @@ import {
   type ApprovalHistoryItemDto,
 } from "./lib/api-client";
 import { diffAgainstApproved } from "./lib/skill-diff";
+import { chooseSeveral, queueItem } from "./testing/approval";
 import { json, skillQueue } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -187,7 +188,7 @@ describe("Skill approval screen", () => {
   it("draws the request kind as pills in the list and the detail header: a change needs a look, a contribution is only information", async () => {
     await openRequest(fakeApi({ request: CONTRIBUTION }));
     await approveButton();
-    const row = screen.getByRole("button", { name: "corp.guard" }).closest("tr")!;
+    const row = queueItem(screen.getByRole("button", { name: "corp.guard" }));
     const kind = within(row).getByText("변경");
     expect(kind.className).toContain("--pill-warn-");
     expect(kind.className).toContain("rounded-full");
@@ -203,39 +204,24 @@ describe("Skill approval screen", () => {
     expect(screen.queryByText("요청 구분")).toBeNull();
   });
 
-  it("lists 선택, 스킬, 게시자, 구분, 요청 시각, 검토 결과, with the publisher as name (ID) and the review as plain pills", async () => {
-    await openRequest(fakeApi({ request: CONTRIBUTION }));
+  it("lists the skill, the publisher as name (ID), the kind, the scripts and the group, and no column for none", async () => {
+    await openRequest(fakeApi({ request: { ...CONTRIBUTION, groupName: "플랫폼" } }));
     const name = screen.getByRole("button", { name: "corp.guard" });
-    const row = name.closest("tr")!;
-    const table = row.closest("table")!;
-    expect([...table.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual([
-      "선택",
-      "스킬명",
-      "게시자",
-      "구분",
-      "요청 시각",
-      "검토 결과",
-    ]);
-    // No icon before the skill name; the publisher reads `이름 (아이디)`.
-    expect(name.closest("td")!.querySelector("svg")).toBeNull();
-    const cells = [...row.querySelectorAll("td")];
-    expect(cells[2]!.textContent).toBe("Bob (bob.dev)");
-    // The review column holds the scripts and warnings as plain outlined pills (the reference chip).
-    const scripts = within(cells[5] as HTMLElement).getByText("스크립트 포함");
-    expect(scripts.closest("span[class*='rounded-full']")?.className).toContain("--pill-outline-");
-    // The row keeps one height: the pills never wrap, a long skill name ends in "…" (full name as
-    // the tooltip) instead of being cut, and the kind column is a share of the width, not fixed.
-    expect(cells[5]!.querySelector("[class*='flex-wrap']")).toBeNull();
-    expect(scripts.closest("span[class*='rounded-full']")?.className).toContain("ledger-badge");
-    expect(name.className).toContain("truncate");
-    expect(name.getAttribute("title")).toBe("corp.guard");
-    expect(table.querySelectorAll("thead th")[3]!.className).toMatch(/w-\[\d+%\]/);
-  });
+    const row = queueItem(name);
+    expect(name.getAttribute("aria-current")).toBe("true");
+    expect(within(row).getByText("Bob").parentElement?.textContent).toBe("Bob (bob.dev)");
+    // The scripts are a plain outlined pill, and one that gives way before the kind does.
+    const scripts = within(row).getByText("스크립트 포함").closest("span[class*='rounded-full']")!;
+    expect(scripts.className).toContain("--pill-outline-");
+    expect(scripts.className).toContain("min-w-0");
+    expect(within(row).getByText("플랫폼")).toBeTruthy();
+    expect(within(row).getByText("corp.guard").className).toContain("truncate");
+    cleanup();
 
-  it("shows a dash in the review column when a request has no scripts and no warnings", async () => {
-    await openRequest(fakeApi({ request: { ...REQUEST, hasScripts: false, scanWarningCount: 0 } }));
-    const row = screen.getByRole("button", { name: "corp.guard" }).closest("tr")!;
-    expect([...row.querySelectorAll("td")][5]!.textContent).toBe("-");
+    await openRequest(fakeApi({ request: { ...REQUEST, hasScripts: false } }));
+    const plain = queueItem(screen.getByRole("button", { name: "corp.guard" }));
+    expect(within(plain).queryByText("스크립트 포함")).toBeNull();
+    expect(within(plain).queryByText(/^경고/)).toBeNull();
   });
 
   it("shows the count, the changes, the scope, and content as inert text on demand", async () => {
@@ -354,8 +340,8 @@ describe("Skill approval screen", () => {
     await openRequest(fakeApi({ request: CONTRIBUTION }));
     expect((await screen.findAllByText("소유자가 아닌 사용자의 버전")).length).toBeGreaterThan(0);
     const body = within(await screen.findByTestId("inspector-body"));
-    expect(body.getByText("(bob.dev)")).toBeTruthy();
-    expect(body.getAllByText("(alice.dev)").length).toBeGreaterThan(0);
+    expect(body.getByText("bob.dev")).toBeTruthy();
+    expect(body.getAllByText("alice.dev").length).toBeGreaterThan(0);
     expect(screen.getByText("v1")).toBeTruthy();
     expect(screen.getByRole("note").textContent).toContain("기준 버전(v1)이 최신 승인 버전(v3)과 다릅니다");
   });
@@ -384,7 +370,11 @@ describe("Skill approval screen", () => {
     await openRequest(
       fakeApi({ request: { ...REQUEST, scanWarningCount: 3 }, detail: detail("ACTIVE", warned) })
     );
-    expect(screen.getByText("경고 3건")).toBeTruthy();
+    // The warning is orange in the list, right after the kind, so it is the last to give way.
+    const badge = screen.getByText("경고 3건").closest("span[class*='rounded-full']")!;
+    expect(badge.className).toContain("--pill-warn-");
+    expect(badge.className).not.toContain("min-w-0");
+    expect(badge.previousElementSibling?.textContent).toBe("변경");
     expect((await approveButton()).disabled).toBe(false);
     const note = screen.getByRole("note", { name: "비밀 정보로 보일 수 있는 내용 3건" });
     expect(note.textContent).toContain("skills/guard/scripts/run.sh:4");
@@ -491,9 +481,11 @@ describe("Skill bulk approval", () => {
     let resolve: (r: Response) => void = () => {};
     const { calls, client } = bulkApi(() => new Promise<Response>((r) => (resolve = r)));
     render(<App client={client} initialAdmin={adminWith("SKILL_ADMIN")} />);
+    // Deciding one by one, the list has neither checkboxes nor the bulk button.
+    expect(screen.queryByRole("button", { name: /^선택 승인/ })).toBeNull();
+    chooseSeveral();
     const tick = (await screen.findByRole("checkbox", { name: "corp.guard 선택" })) as HTMLInputElement;
 
-    expect(screen.getByRole("columnheader", { name: "선택" })).toBeTruthy();
     expect(bulkButton().textContent).toBe("선택 승인 (0)");
     expect(bulkButton().disabled).toBe(true);
     fireEvent.click(tick);
@@ -525,7 +517,9 @@ describe("Skill bulk approval", () => {
     );
     expect(await screen.findByText("대기 중인 공유 요청이 없습니다.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(bulkButton().textContent).toBe("선택 승인 (0)");
+    // Everything went through, so choosing several ends by itself.
+    expect(screen.queryByRole("button", { name: /^선택 승인/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "여러 개 선택" })).toBeTruthy();
   });
 
   it("names the refused requests and why, and keeps them waiting", async () => {
@@ -538,6 +532,7 @@ describe("Skill bulk approval", () => {
       })
     );
     render(<App client={client} initialAdmin={adminWith("SKILL_ADMIN")} />);
+    chooseSeveral();
     fireEvent.click(await screen.findByRole("checkbox", { name: "corp.guard 선택" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "corp.second 선택" }));
     fireEvent.click(bulkButton());

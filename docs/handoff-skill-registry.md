@@ -105,7 +105,7 @@ Synapse Lab 클라이언트의 설정 메뉴 `Synapse Lab 스킬`(가제)에서 
 | 번들 검증 | `server/crates/skill-package/` |
 | DB | `server/crates/storage/` (`migrations/`, `tests/`) |
 | 계약 테스트·시험 클라이언트 | `tests/contract/` (`src/lib.rs`, `src/skill_fixtures.rs`, `tests/*.rs`) |
-| 콘솔 | `console/src/` (`App.tsx`, `components/{SkillsPanel,SkillReviewPanel,SkillDeletionList,HistoryPanel,FilterRuleSettings,PolicySettings,DelegateSettings}.tsx`, 공용 `components/{FilterMenu,ToggleSwitch,InfoTip,ActionConfirmModal}.tsx`, `lib/api-client.ts`, `lib/i18n.ts`, `generated/api.ts`, 토큰 `styles/tokens.css`) |
+| 콘솔 | `console/src/` (`App.tsx`, `components/{SkillsPanel,SkillReviewPanel,SkillVersionReview,SkillDeletionDetail,HistoryPanel,FilterRuleSettings,PolicySettings,DelegateSettings}.tsx`, 공용 `components/{FilterMenu,ToggleSwitch,InfoTip,ActionConfirmModal}.tsx`, `lib/api-client.ts`, `lib/i18n.ts`, `generated/api.ts`, 토큰 `styles/tokens.css`) |
 | 시뮬레이터 | `tools/linked-client-sim/` (`README.md`, `src/scenarios.mjs`) |
 
 콘솔 문구는 `lib/i18n.ts`의 **한국어와 영어 두 곳을 함께** 고친다. 화면 규칙은 `docs/design-console.md`와 `ui-admin-custom` 스킬을 따른다.

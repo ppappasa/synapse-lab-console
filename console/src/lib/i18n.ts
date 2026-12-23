@@ -424,6 +424,19 @@ export interface ConsoleMessages {
     deleteSkillDesc: (name: string) => string;
     deleteSkillHistoryDesc: (name: string) => string;
   };
+  /** What both approval screens share. */
+  queue: {
+    listAria: string;
+    reviewAria: string;
+    loading: string;
+    failed: string;
+    multiStart: string;
+    multiEnd: string;
+    pickTitle: string;
+    pickBody: string;
+    noneTitle: string;
+    noneBody: string;
+  };
   reviews: {
     kindAria: string;
     kindAll: string;
@@ -431,15 +444,8 @@ export interface ConsoleMessages {
     periodLabel: string;
     periodAria: string;
     title: string;
-    subtitle: string;
-    inspectorResizeLabel: string;
     searchAria: string;
     searchPlaceholder: string;
-    colName: string;
-    colPublisher: string;
-    colKind: string;
-    colScripts: string;
-    colRequestedAt: string;
     empty: string;
     /** The "all" view, which lists deletion requests too. */
     emptyAll: string;
@@ -475,8 +481,6 @@ export interface ConsoleMessages {
     baseOutdatedWarning: (base: string, latest: string) => string;
     kindDeletion: string;
     deletionEmpty: string;
-    deletionColOwner: string;
-    deletionColReason: string;
     deletionOwnerLabel: string;
     deletionRequesterLabel: string;
     deletionReasonLabel: string;
@@ -503,7 +507,6 @@ export interface ConsoleMessages {
     loadFailed: string;
     detailLoadFailed: string;
     approveFailed: (name: string) => string;
-    colSelect: string;
     selectAria: (name: string) => string;
     bulkApprove: (count: number) => string;
     bulkRefused: (refused: number, total: number) => string;
@@ -720,13 +723,7 @@ export interface ConsoleMessages {
     searchAria: string;
     searchPlaceholder: string;
     title: string;
-    subtitle: string;
     bulkApprove: (count: number) => string;
-    inspectorResizeLabel: string;
-    colSelect: string;
-    colLoginId: string;
-    colName: string;
-    colRequestedAt: string;
     selectAria: (loginId: string) => string;
     empty: string;
     requestedAt: string;
@@ -734,6 +731,7 @@ export interface ConsoleMessages {
     purposeLabel: string;
     approveConfirm: string;
     rejectReasonBtn: string;
+    rejectFailed: (loginId: string) => string;
     approveFailed: (loginId: string) => string;
     bulkRefused: (refused: number, total: number) => string;
     bulkRefusedList: (loginIds: string[]) => string;
@@ -809,9 +807,6 @@ export interface ConsoleMessages {
     recoveryLoginIdDesc: (loginId: string) => string;
     recoveryLoginIdOnce: string;
     recoveryLoginIdClose: string;
-    colKind: string;
-    colTarget: string;
-    colInfo: string;
     requestedGroupLabel: string;
     requestedGroupNone: string;
     groupRequesterLabel: string;
@@ -838,7 +833,6 @@ export interface ConsoleMessages {
     groupRejectFailed: (name: string) => string;
     groupRequesterInactiveNote: string;
     deletionEmpty: string;
-    deletionColReason: string;
     deletionStatusLabel: string;
     deletionRolesLabel: string;
     deletionOwnedLabel: string;
@@ -1688,7 +1682,7 @@ const KO_MESSAGES: ConsoleMessages = {
     tabs: {
       browse: "둘러보기",
       pending: "계정·그룹 결재",
-      reviews: "스킬 결재",
+      reviews: "콘텐츠 결재",
       history: "처리 이력",
       users: "사용자",
       groups: "그룹",
@@ -1770,22 +1764,27 @@ const KO_MESSAGES: ConsoleMessages = {
     deleteSkillHistoryDesc: (name) =>
       `${name}의 처리 이력과 반려되었거나 취소된 버전의 데이터를 삭제합니다. 스킬과 승인되었거나 차단된 버전은 유지됩니다. 삭제하면 되돌릴 수 없습니다.`,
   },
+  queue: {
+    listAria: "요청 목록",
+    reviewAria: "요청 검토",
+    loading: "요청을 불러오는 중입니다.",
+    failed: "목록을 불러오지 못했습니다. 아래의 새로고침을 눌러 다시 불러오세요.",
+    multiStart: "여러 개 선택",
+    multiEnd: "선택 끝내기",
+    pickTitle: "검토할 요청을 고르세요",
+    pickBody: "승인하거나 반려하면 다음 요청이 이어서 열립니다.",
+    noneTitle: "목록에 검토할 요청이 없습니다",
+    noneBody: "새 요청이 들어오면 왼쪽 목록에 나타납니다.",
+  },
   reviews: {
     kindAria: "구분 필터",
     kindAll: "전체",
     kindFilterLabel: "구분",
     periodLabel: "기간",
     periodAria: "기간 필터",
-    title: "스킬 결재",
-    subtitle: "게시자가 공유를 요청한 스킬 버전을 확인하고 승인하거나 반려합니다.",
-    inspectorResizeLabel: "스킬 결재 상세 패널 너비 조절",
+    title: "콘텐츠 결재",
     searchAria: "스킬 이름 또는 게시자 검색",
     searchPlaceholder: "스킬 이름 또는 게시자 아이디 검색",
-    colName: "스킬명",
-    colPublisher: "게시자",
-    colKind: "구분",
-    colScripts: "검토 결과",
-    colRequestedAt: "요청 시각",
     empty: "대기 중인 공유 요청이 없습니다.",
     emptyAll: "대기 중인 요청이 없습니다.",
     scriptsBadge: "스크립트 포함",
@@ -1823,8 +1822,6 @@ const KO_MESSAGES: ConsoleMessages = {
       `기준 버전(${base})이 최신 승인 버전(${latest})과 다릅니다. 최신 변경이 반영되지 않았을 수 있으니 내용을 비교해 확인하세요.`,
     kindDeletion: "폐기",
     deletionEmpty: "대기 중인 폐기 요청이 없습니다.",
-    deletionColOwner: "소유자",
-    deletionColReason: "사유",
     deletionOwnerLabel: "소유자",
     deletionRequesterLabel: "요청자",
     deletionReasonLabel: "폐기 사유",
@@ -1856,7 +1853,6 @@ const KO_MESSAGES: ConsoleMessages = {
     loadFailed: "대기 중인 공유 요청을 불러오지 못했습니다.",
     detailLoadFailed: "공유 요청 상세를 불러오지 못했습니다.",
     approveFailed: (name) => `${name} 공유 요청을 승인하지 못했습니다.`,
-    colSelect: "선택",
     selectAria: (name) => `${name} 선택`,
     bulkApprove: (count) => `선택 승인 (${count})`,
     bulkRefused: (refused, total) => `공유 요청 ${total}건 중 ${refused}건을 승인하지 못했습니다.`,
@@ -2131,14 +2127,7 @@ const KO_MESSAGES: ConsoleMessages = {
     searchAria: "신청자 아이디 또는 이름 검색",
     searchPlaceholder: "아이디, 이름 검색",
     title: "계정·그룹 결재",
-    subtitle:
-      "가입·폐기 신청과 그룹 생성·삭제 요청을 확인하고 승인하거나 사유를 적어 반려합니다.",
     bulkApprove: (count) => `선택 승인 (${count})`,
-    inspectorResizeLabel: "계정·그룹 결재 상세 패널 너비 조절",
-    colSelect: "선택",
-    colLoginId: "아이디",
-    colName: "이름",
-    colRequestedAt: "신청 시각",
     selectAria: (loginId) => `${loginId} 선택`,
     empty: "승인 대기 중인 신청이 없습니다.",
     requestedAt: "신청 시각",
@@ -2146,6 +2135,7 @@ const KO_MESSAGES: ConsoleMessages = {
     purposeLabel: "사용 목적",
     approveConfirm: "승인 확정",
     rejectReasonBtn: "반려 사유 입력",
+    rejectFailed: (id) => `${id} 가입 신청을 반려하지 못했습니다.`,
     approveFailed: (loginId) => `${loginId} 가입 신청을 승인하지 못했습니다.`,
     bulkRefused: (refused, total) => `가입 신청 ${total}건 중 ${refused}건을 승인하지 못했습니다.`,
     bulkRefusedList: (ids) =>
@@ -2237,9 +2227,6 @@ const KO_MESSAGES: ConsoleMessages = {
       `${loginId} 계정의 아이디입니다. 신청자에게 이 시스템 밖에서 직접 전달하세요.`,
     recoveryLoginIdOnce: "이 창을 닫으면 요청 목록에서 사라지며, 아이디는 계정 목록에서 다시 볼 수 있습니다.",
     recoveryLoginIdClose: "닫기",
-    colKind: "구분",
-    colTarget: "대상",
-    colInfo: "요청 정보",
     requestedGroupLabel: "희망 그룹",
     requestedGroupNone: "미지정",
     groupRequesterLabel: "요청자",
@@ -2269,7 +2256,6 @@ const KO_MESSAGES: ConsoleMessages = {
     groupRejectFailed: (name) => `그룹 요청 '${name}'을(를) 반려하지 못했습니다.`,
     groupRequesterInactiveNote: "요청자가 활성 상태가 아니어서 리더로 자동 지정할 수 없습니다.",
     deletionEmpty: "대기 중인 폐기 신청이 없습니다.",
-    deletionColReason: "사유",
     deletionStatusLabel: "계정 상태",
     deletionRolesLabel: "관리자 역할",
     deletionOwnedLabel: "소유",
@@ -2515,8 +2501,8 @@ const KO_MESSAGES: ConsoleMessages = {
     versionAria: (id) => `버전 ${id}`,
     pendingChip: (count) => `변경 대기 ${count}건`,
     pendingChipTip: (count) =>
-      `지금 쓰는 버전은 그대로입니다. 변경 ${count}건이 스킬 결재를 기다리고 있습니다.`,
-    pendingNotice: "결재 > 스킬 결재에서 처리합니다.",
+      `지금 쓰는 버전은 그대로입니다. 변경 ${count}건이 콘텐츠 결재를 기다리고 있습니다.`,
+    pendingNotice: "결재 > 콘텐츠 결재에서 처리합니다.",
     unapprovedChip: "미승인",
     rejectionReasonPrefix: (reason) => `반려 사유: ${reason}`,
     unblockVersion: "차단 해제",
@@ -3370,7 +3356,7 @@ const EN_MESSAGES: ConsoleMessages = {
     tabs: {
       browse: "Browse",
       pending: "Account & Group Approvals",
-      reviews: "Skill Approvals",
+      reviews: "Content Approvals",
       history: "Decision History",
       users: "Users",
       groups: "Groups",
@@ -3452,22 +3438,27 @@ const EN_MESSAGES: ConsoleMessages = {
     deleteSkillHistoryDesc: (name) =>
       `Deletes the decision history of ${name} and the data of its rejected or withdrawn versions. The skill and its approved or blocked versions are kept. This cannot be undone.`,
   },
+  queue: {
+    listAria: "Requests",
+    reviewAria: "Review",
+    loading: "Loading requests.",
+    failed: "The list could not be loaded. Press refresh below to try again.",
+    multiStart: "Select several",
+    multiEnd: "Stop selecting",
+    pickTitle: "Choose a request to review",
+    pickBody: "Once you approve or reject it, the next one opens.",
+    noneTitle: "There is no request to review in the list",
+    noneBody: "New requests appear in the list on the left.",
+  },
   reviews: {
     kindAria: "Kind filter",
     kindAll: "All",
     kindFilterLabel: "Kind",
     periodLabel: "Period",
     periodAria: "Period filter",
-    title: "Skill Approvals",
-    subtitle: "Review skill versions publishers asked to share, then approve or reject them.",
-    inspectorResizeLabel: "Resize skill approval detail panel",
+    title: "Content Approvals",
     searchAria: "Search skill name or publisher",
     searchPlaceholder: "Search skill name or publisher ID",
-    colName: "Skill name",
-    colPublisher: "Publisher",
-    colKind: "Kind",
-    colScripts: "Review",
-    colRequestedAt: "Requested At",
     empty: "No share requests are waiting.",
     emptyAll: "No requests are waiting.",
     scriptsBadge: "Has scripts",
@@ -3507,8 +3498,6 @@ const EN_MESSAGES: ConsoleMessages = {
       `The base version (${base}) is not the newest approved version (${latest}). Recent changes may be missing, so compare the contents before approving.`,
     kindDeletion: "Deletion",
     deletionEmpty: "No deletion requests are waiting.",
-    deletionColOwner: "Owner",
-    deletionColReason: "Reason",
     deletionOwnerLabel: "Owner",
     deletionRequesterLabel: "Requested by",
     deletionReasonLabel: "Reason for deletion",
@@ -3540,7 +3529,6 @@ const EN_MESSAGES: ConsoleMessages = {
     loadFailed: "Failed to load pending share requests.",
     detailLoadFailed: "Failed to load the share request.",
     approveFailed: (name) => `Could not approve the share request for ${name}.`,
-    colSelect: "Select",
     selectAria: (name) => `Select ${name}`,
     bulkApprove: (count) => `Approve Selected (${count})`,
     bulkRefused: (refused, total) => `Could not approve ${refused} of ${total} share requests.`,
@@ -3818,14 +3806,7 @@ const EN_MESSAGES: ConsoleMessages = {
     searchAria: "Search applicant ID or name",
     searchPlaceholder: "Search ID or name",
     title: "Account & Group Approvals",
-    subtitle:
-      "Review signup and deletion requests alongside group creation and deletion requests before approving or rejecting.",
     bulkApprove: (count) => `Approve Selected (${count})`,
-    inspectorResizeLabel: "Resize account & group approval detail panel",
-    colSelect: "Select",
-    colLoginId: "ID",
-    colName: "Name",
-    colRequestedAt: "Requested At",
     selectAria: (loginId) => `Select ${loginId}`,
     empty: "No pending signup requests.",
     requestedAt: "Requested At",
@@ -3833,6 +3814,7 @@ const EN_MESSAGES: ConsoleMessages = {
     purposeLabel: "Purpose",
     approveConfirm: "Confirm Approval",
     rejectReasonBtn: "Enter Rejection Reason",
+    rejectFailed: (id) => `Could not reject the signup of ${id}.`,
     approveFailed: (loginId) => `Could not approve the signup of ${loginId}.`,
     bulkRefused: (refused, total) => `Could not approve ${refused} of ${total} signups.`,
     bulkRefusedList: (ids) =>
@@ -3925,9 +3907,6 @@ const EN_MESSAGES: ConsoleMessages = {
       `The login ID of ${loginId}. Hand it to the applicant yourself, outside this system.`,
     recoveryLoginIdOnce: "Closing this removes the request from the list; the login ID stays in the account list.",
     recoveryLoginIdClose: "Close",
-    colKind: "Kind",
-    colTarget: "Target",
-    colInfo: "Details",
     requestedGroupLabel: "Requested Group",
     requestedGroupNone: "Unassigned",
     groupRequesterLabel: "Requester",
@@ -3958,7 +3937,6 @@ const EN_MESSAGES: ConsoleMessages = {
     groupRejectFailed: (name) => `Could not reject group request '${name}'.`,
     groupRequesterInactiveNote: "The requester is not active and cannot be assigned as leader automatically.",
     deletionEmpty: "No account deletion requests are waiting.",
-    deletionColReason: "Reason",
     deletionStatusLabel: "Account status",
     deletionRolesLabel: "Admin roles",
     deletionOwnedLabel: "Owns",
@@ -4205,8 +4183,8 @@ const EN_MESSAGES: ConsoleMessages = {
     versionAria: (id) => `Version ${id}`,
     pendingChip: (count) => `${count} ${count === 1 ? "change" : "changes"} pending`,
     pendingChipTip: (count) =>
-      `The current version stays in use. ${count} ${count === 1 ? "change awaits" : "changes await"} review in Skill Approvals.`,
-    pendingNotice: "Decide it under Approvals, Skill Approvals.",
+      `The current version stays in use. ${count} ${count === 1 ? "change awaits" : "changes await"} review in Content Approvals.`,
+    pendingNotice: "Decide it under Approvals, Content Approvals.",
     unapprovedChip: "Unapproved",
     rejectionReasonPrefix: (reason) => `Rejection reason: ${reason}`,
     unblockVersion: "Unblock Version",
