@@ -88,11 +88,11 @@ describe("Sidebar footer", () => {
     ).toBe("face-04");
     // Name and login ID on one line, then what the account was granted.
     expect(profile.textContent).toContain("Console Admin(console.admin)");
-    // The login ID has the name's font and weight (semibold); only its colour is muted.
+    // The login ID has the name's font and weight (medium); only its colour is muted.
     const idSpan = within(profile).getByText("(console.admin)");
     expect(idSpan.className).not.toMatch(/font-(normal|mono|medium|light)/);
-    expect(idSpan.className).toContain("--text-muted");
-    expect(idSpan.parentElement!.className).toContain("font-semibold");
+    expect(idSpan.className).toContain("text-muted-foreground");
+    expect(idSpan.parentElement!.className).toContain("font-medium");
     expect(within(profile).getByTestId("rail-permissions").textContent).toBe(
       "시스템 관리자",
     );
@@ -112,7 +112,6 @@ describe("Sidebar footer", () => {
     const row = settings.parentElement!;
     expect(row.contains(info)).toBe(true);
     expect(row.className).toContain("border-t");
-    expect(row.className).toContain("border-[var(--border-default)]");
     // Settings at the left end, information at the right end.
     expect(row.className).toContain("justify-between");
     expect([...row.children]).toEqual([settings, info]);

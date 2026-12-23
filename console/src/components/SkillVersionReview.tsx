@@ -37,7 +37,7 @@ import { SkillVersionStatusInline } from "./StatusIndicator";
 import { Timestamp } from "./Timestamp";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Badge } from "./ui/badge";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "./ui/field";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "./ui/item";
@@ -345,7 +345,7 @@ export function SkillVersionReview({
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className={buttonVariants()}
+              variant="default"
             >
               {t.reviews.approve}
             </BusyButton>

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Eye, FileText, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 
 export interface TermsAgreementProps {
@@ -25,7 +26,7 @@ export function TermsAgreement({ version, text, lang = "ko" }: TermsAgreementPro
     return (
       <>
         <dt className={label}>{t.terms.label}</dt>
-        <dd className="text-[var(--text-primary)]">-</dd>
+        <dd>-</dd>
       </>
     );
   }
@@ -33,52 +34,52 @@ export function TermsAgreement({ version, text, lang = "ko" }: TermsAgreementPro
   return (
     <>
       <dt className={label}>{t.terms.label}</dt>
-      <dd className="flex min-w-0 items-center gap-2 text-[var(--text-primary)]">
+      <dd className="flex min-w-0 items-center gap-2">
         <span data-testid="terms-version" className="min-w-0 break-all">
           {version}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="xs"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={panelId}
           aria-label={t.terms.viewAria(version)}
-          className="btn-outline inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium"
         >
-          <Eye className="h-3 w-3" aria-hidden="true" />
+          <Eye data-icon="inline-start" aria-hidden="true" />
           <span>{t.terms.view}</span>
-        </button>
+        </Button>
       </dd>
       {open && (
         <dd
           id={panelId}
           data-testid="terms-text"
-          className="col-span-2 mt-1 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]"
+          className="col-span-2 mt-1 overflow-hidden rounded-lg border"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-soft)] px-3 py-1.5">
-            <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
               <FileText
-                className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+                className="size-3.5 shrink-0 text-muted-foreground"
                 strokeWidth={2.1}
                 aria-hidden="true"
               />
               <span className="break-all">{t.terms.heading(version)}</span>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setOpen(false)}
               aria-label={t.terms.closeAria}
-              className="rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+              <X aria-hidden="true" />
+            </Button>
           </div>
           {text ? (
-            <p className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 text-[12px] leading-relaxed text-[var(--text-primary)]">
+            <p className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 text-sm leading-relaxed">
               {text}
             </p>
           ) : (
-            <p className="p-3 text-[12px] text-[var(--text-muted)]">{t.terms.notKept}</p>
+            <p className="p-3 text-sm text-muted-foreground">{t.terms.notKept}</p>
           )}
         </dd>
       )}

@@ -453,7 +453,7 @@ describe("Console terms management", () => {
     fireEvent.click(within(row("t5")).getByRole("button", { name: "배포" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "배포" }));
     const alert = await screen.findByRole("alert");
-    expect([...alert.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+    expect([...alert.querySelectorAll("[data-slot=alert-title], [data-slot=alert-description] > div")].map((p) => p.textContent)).toEqual([
       "약관을 배포하지 못했습니다.",
       "다른 관리자가 이 약관을 먼저 바꿨습니다.",
       "목록을 새로 불러왔으니 바뀐 내용을 확인해 주세요.",

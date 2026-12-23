@@ -14,7 +14,7 @@ import { Fact, PersonName, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 import { Field, FieldDescription, FieldLegend, FieldSet } from "./ui/field";
 
 export interface GroupRequestDetailProps {
@@ -196,7 +196,7 @@ export function GroupRequestDetail({
                 busy={busy && modal === null}
                 busyText={t.common.processing}
                 onClick={() => void approveCreate()}
-                className={buttonVariants()}
+                variant="default"
               >
                 {t.pending.groupApproveCreate}
               </BusyButton>

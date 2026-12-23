@@ -388,22 +388,16 @@ describe("Approval inbox navigation", () => {
     expect(steps[1]?.innerHTML).not.toContain("--accent-soft");
     // Every dot is the same quiet gray; the status color is on the result's words.
     const dots = screen.getAllByTestId("timeline-dot").map((d) => d.className);
-    expect(dots[0]).toContain("bg-[var(--border-strong)]");
+    expect(dots[0]).toContain("bg-ring");
     expect(dots[1]).toBe(dots[0]);
     // Auditors read the submission too (ADR-0016), as inert text, outlined on the panel's
     // background, every submitted value in the same color (the reveal button row is not a value).
     expect(within(steps[0]!).getByText(HOSTILE_PURPOSE)).toBeTruthy();
     const submitted = within(steps[0]!).getByTestId("signup-application");
-    expect(submitted.className).toContain("bg-[var(--surface-subtle)]");
-    expect(submitted.className).toContain("border-[var(--border-soft)]");
+    expect(submitted.className.split(" ")).toContain("border");
     const values = Array.from(submitted.querySelectorAll("dd:not(.col-start-2)"));
-    expect(values.map((dd) => dd.className.includes("text-[var(--text-primary)]"))).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(values).toHaveLength(5);
+    for (const dd of values) expect(dd.className).not.toMatch(/muted|destructive/);
     expect(screen.queryByRole("button", { name: "사용자 상세로 이동" })).toBeNull();
     expect(calls.some((u) => u.includes("/approvals/summary"))).toBe(false);
   });
@@ -781,7 +775,7 @@ describe("Decision history screen", () => {
     const stub = within(flow).getByTestId("timeline-continues");
     expect(stub.closest("li")).toBe(within(flow).getByRole("listitem"));
     // A plain segment of the same line, without a gradient.
-    expect(stub.className).toContain("bg-[var(--border-default)]");
+    expect(stub.className).toContain("bg-border");
     expect(stub.className).not.toMatch(/gradient|bg-linear|from-|to-\[/);
 
     const toggle = within(flow).getByRole("button", { name: "전체 보기 (2건)" });
@@ -826,7 +820,7 @@ describe("Decision history screen", () => {
     expect(steps[3]?.textContent).toContain("스킬 사용 허용");
     const dots = screen.getAllByTestId("timeline-dot").map((d) => d.className);
     expect(dots[2]).toBe(dots[3]);
-    expect(dots[3]).toContain("bg-[var(--border-strong)]");
+    expect(dots[3]).toContain("bg-ring");
     expect(container.querySelector("img")).toBeNull();
   });
 

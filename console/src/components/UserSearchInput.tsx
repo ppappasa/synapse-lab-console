@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Search, UserCheck, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { AdminApiClient, AdminUserListItemDto } from "../lib/api-client";
 import { getMessages, roleLabel, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
@@ -98,27 +100,27 @@ export function UserSearchInput({
 
   if (selected) {
     return (
-      <span className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[12.5px]">
+      <span className="flex min-w-[220px] flex-1 h-8 items-center gap-2 rounded-lg border pr-1 pl-2.5 text-sm">
         <UserCheck
-          className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]"
+          className="size-4 shrink-0 text-muted-foreground"
           strokeWidth={2.1}
           aria-hidden="true"
         />
-        <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
+        <span className="min-w-0 flex-1 truncate text-foreground">
           {selected.name}{" "}
-          <span className="font-mono text-[var(--text-muted)]">({selected.loginId})</span>
+          <span className="font-mono text-muted-foreground">({selected.loginId})</span>
         </span>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={t.clearAria(label)}
           onClick={() => {
             refocus.current = true;
             onSelect(null);
           }}
-          className="rounded-[var(--radius-sm)] p-0.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+          <X aria-hidden="true" />
+        </Button>
       </span>
     );
   }
@@ -128,10 +130,10 @@ export function UserSearchInput({
   return (
     <div className="relative min-w-[220px] flex-1">
       <Search
-        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]"
+        className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
         aria-hidden="true"
       />
-      <input
+      <Input
         ref={input}
         type="text"
         role="combobox"
@@ -162,18 +164,20 @@ export function UserSearchInput({
             const index = active >= 0 ? active : selectable.length === 1 ? selectable[0]! : -1;
             const user = items[index];
             if (user) choose(user);
-          } else if (e.key === "Escape") {
+          } else if (e.key === "Escape" && open) {
+            // Only the list closes, not a dialog the input may sit in.
+            e.stopPropagation();
             setOpen(false);
           }
         }}
-        className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] py-1.5 pl-8 pr-2.5 text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+        className="pl-8"
       />
       {open && (
         <div
           ref={list}
           // Pressing inside the list must not take focus from the input, which would close it.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-sheet)] py-1 text-[12.5px]"
+          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10"
         >
           <ul id={listId} role="listbox" aria-label={t.listAria(label)}>
             {items.map((user, index) => {
@@ -192,26 +196,26 @@ export function UserSearchInput({
                   aria-disabled={reason !== null}
                   onMouseEnter={() => reason === null && setActive(index)}
                   onClick={() => choose(user)}
-                  className={`flex items-center gap-2 px-3 py-1.5 ${
+                  className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${
                     reason ? "cursor-default" : "cursor-pointer"
-                  } ${index === active ? "bg-[var(--surface-hover)]" : ""}`}
+                  } ${index === active ? "bg-accent" : ""}`}
                 >
                   <span
                     className={`min-w-0 flex-1 truncate ${
-                      reason ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
+                      reason ? "text-muted-foreground" : "text-foreground"
                     }`}
                   >
                     {user.name}{" "}
-                    <span className="font-mono text-[var(--text-muted)]">({user.loginId})</span>
+                    <span className="font-mono text-muted-foreground">({user.loginId})</span>
                   </span>
-                  <span className="whitespace-nowrap text-[11.5px] text-[var(--text-muted)]">
+                  <span className="whitespace-nowrap text-xs text-muted-foreground">
                     {reason ?? detail.join(", ")}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <p aria-live="polite" className="px-3 text-[11.5px] text-[var(--text-muted)]">
+          <p aria-live="polite" className="px-2 text-xs text-muted-foreground">
             {results.state === "loading"
               ? t.searching
               : results.state === "failed"

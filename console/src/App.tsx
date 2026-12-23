@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  CheckIcon,
   BookOpen,
   ChevronsLeft,
   ChevronsRight,
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   AdminApiClient,
   ApiClientError,
@@ -102,6 +104,7 @@ import { Timestamp } from "./components/Timestamp";
 import {
   UserStatusInline,
 } from "./components/StatusIndicator";
+import { DETAIL_FACTS, LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./components/ListScreen";
 
 type NavTab =
   | "browse"
@@ -1071,7 +1074,7 @@ function Console({
             ? { width: railFold.floating ? `${rail.width}px` : "var(--rail-strip-width)" }
             : undefined
         }
-        className={`flex h-full min-h-0 flex-col overflow-hidden border-r border-[var(--border-default)] bg-[var(--surface-rail)] ${
+        className={`flex h-full min-h-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground ${
           railStrip
             ? `rail-float absolute inset-y-0 left-0 z-30 ${
                 railFold.floating ? "shadow-[var(--shadow-popover)]" : ""
@@ -1109,44 +1112,46 @@ function Console({
           // The folded strip: nothing but the way to open the rail. On a narrow window opening it
           // for good would crowd the ledger, so there it only floats the rail open.
           <div className="flex shrink-0 justify-center py-3">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               data-testid="rail-open"
               onClick={() => (isNarrowDesktop ? railFold.open() : railFold.setFolded(false))}
               aria-label={isNarrowDesktop ? t.common.railOpen : t.common.railExpand}
               title={isNarrowDesktop ? t.common.railOpen : t.common.railExpand}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="text-muted-foreground"
             >
-              <ChevronsRight className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <ChevronsRight strokeWidth={2} aria-hidden="true" />
+            </Button>
           </div>
         ) : (
         <>
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <span className="truncate text-[13.5px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            <span className="truncate text-sm font-semibold tracking-tight">
               {t.common.brandName}
             </span>
           </div>
           {/* A narrow window keeps the rail folded, so it has nothing to fold or unfold. */}
           {!isNarrowDesktop && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               data-testid="rail-fold"
               onClick={() => railFold.setFolded(!railFold.folded)}
               aria-label={railFold.folded ? t.common.railExpand : t.common.railCollapse}
               title={railFold.folded ? t.common.railExpand : t.common.railCollapse}
-              className="shrink-0 rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="text-muted-foreground"
             >
               {railFold.folded ? (
-                <ChevronsRight className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                <ChevronsRight strokeWidth={2} aria-hidden="true" />
               ) : (
-                <ChevronsLeft className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                <ChevronsLeft strokeWidth={2} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -1159,7 +1164,7 @@ function Console({
             if (groupItems.length === 0) return null;
             return (
               <div key={groupKey}>
-                <div className="mb-1.5 px-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                <div className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
                   {t.rail.groups[groupKey]}
                 </div>
                 <div className="space-y-0.5">
@@ -1191,16 +1196,16 @@ function Console({
                         title={description}
                         aria-label={waiting > 0 ? description : undefined}
                         aria-current={active ? "page" : undefined}
-                        className={`relative flex w-full items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-[12.5px] ${
+                        className={`relative flex w-full items-center justify-between rounded-lg h-8 px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                           active
-                            ? "border border-[var(--nav-selected-border)] bg-[var(--nav-selected)] font-semibold text-[var(--text-primary)]"
-                            : "border border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                            : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <Icon
                             className={`h-4 w-4 shrink-0 ${
-                              active ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+                              active ? "" : "text-muted-foreground"
                             }`}
                             strokeWidth={2}
                             aria-hidden="true"
@@ -1231,35 +1236,36 @@ function Console({
             const permissions = permissionLabels(admin, language);
             const accountTitle = t.settings.sections.account.title;
             const logoutButton = (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => void signOut()}
                 aria-label={t.common.logout}
                 title={t.common.logout}
-                className="shrink-0 rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className="text-muted-foreground"
               >
-                <LogOut className="mx-auto h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </button>
+                <LogOut strokeWidth={2} aria-hidden="true" />
+              </Button>
             );
             return (
-              <div className="flex items-center justify-between gap-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-1.5">
+              <div className="flex items-center justify-between gap-1 rounded-lg p-1.5">
                 <button
                   type="button"
                   onClick={() => openSettings("account")}
                   title={accountTitle}
                   data-testid="rail-profile"
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius-sm)] px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Avatar avatar={avatar} loginId={admin.loginId} size={32} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
+                    <span className="block truncate text-sm font-medium">
                       {admin.name}
-                      <span className="text-[var(--text-muted)]">({admin.loginId})</span>
+                      <span className="text-muted-foreground">({admin.loginId})</span>
                     </span>
                     <span
                       data-testid="rail-permissions"
                       title={permissions.join(", ")}
-                      className="block truncate text-[11px] text-[var(--text-muted)]"
+                      className="block truncate text-xs text-muted-foreground"
                     >
                       {permissions.length > 1
                         ? t.rail.permissionsMore(permissions[0], permissions.length - 1)
@@ -1272,27 +1278,29 @@ function Console({
             );
           })()}
           <div
-            className="mt-2 flex justify-between gap-1 border-t border-[var(--border-default)] pt-2"
+            className="mt-2 flex justify-between gap-1 border-t pt-2"
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               onClick={() => openSettings()}
               aria-label={t.rail.tabs.settings}
               title={t.rail.tabs.settings}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+              className="text-muted-foreground"
             >
-              <Settings className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <Settings strokeWidth={2} aria-hidden="true" />
+            </Button>
             {/* Shows nothing yet; what it should show is issue #75. */}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               disabled
               aria-label={t.rail.info}
               title={t.rail.infoSoon}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] opacity-60"
+              className="text-muted-foreground"
             >
-              <CircleHelp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <CircleHelp strokeWidth={2} aria-hidden="true" />
+            </Button>
           </div>
         </div>
         </>
@@ -1377,47 +1385,36 @@ function Console({
 
           {tab === "users" && (
             <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-default)] px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.users.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.users.subtitle}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <HeaderSummaryPill
-                    testId="user-summary"
-                    items={[
-                      {
-                        label: t.users.summaryTotalLabel,
-                        value: userSummary
-                          ? t.users.summaryTotalCount(
-                              userSummary.total + (userSummary.deleted ?? 0)
-                            )
-                          : "-",
-                      },
-                      {
-                        label: t.users.summaryActive,
-                        value: userSummary ? userSummary.active : "-",
-                        tone: "ok",
-                      },
-                      {
-                        label: t.users.summaryInactive,
-                        value: userSummary ? userSummary.revoked : "-",
-                        tone: "muted",
-                      },
-                      {
-                        label: t.users.summaryDeleted,
-                        value: userSummary ? (userSummary.deleted ?? 0) : "-",
-                        tone:
-                          userSummary && (userSummary.deleted ?? 0) > 0 ? "danger" : "muted",
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
+              <ScreenHeader title={t.users.title} description={t.users.subtitle}>
+                <HeaderSummaryPill
+                  testId="user-summary"
+                  items={[
+                    {
+                      label: t.users.summaryTotalLabel,
+                      value: userSummary
+                        ? t.users.summaryTotalCount(
+                            userSummary.total + (userSummary.deleted ?? 0)
+                          )
+                        : "-",
+                    },
+                    {
+                      label: t.users.summaryActive,
+                      value: userSummary ? userSummary.active : "-",
+                    },
+                    {
+                      label: t.users.summaryInactive,
+                      value: userSummary ? userSummary.revoked : "-",
+                      tone: "muted",
+                    },
+                    {
+                      label: t.users.summaryDeleted,
+                      value: userSummary ? (userSummary.deleted ?? 0) : "-",
+                      tone:
+                        userSummary && (userSummary.deleted ?? 0) > 0 ? "danger" : "muted",
+                    },
+                  ]}
+                />
+              </ScreenHeader>
 
               {userSummary && userSummary.locked > 0 && (
                 <ConditionalStatusBanner
@@ -1476,77 +1473,58 @@ function Console({
                 left={
                   <div className="ledger-pane min-h-0 min-w-0">
                     <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="px-4 py-2">{t.users.colLoginId}</th>
-                            <th className="px-4 py-2">{t.users.colName}</th>
-                            <th className="px-4 py-2">{t.users.colStatus}</th>
-                            <th className="px-4 py-2">{t.users.colRoles}</th>
-                            <th className="px-4 py-2">{t.users.colLastLogin}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {users.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={5}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.users.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            users.map((u) => {
-                              const selected = selectedUser?.id === u.id;
-                              return (
-                                <tr
-                                  key={u.id}
-                                  onClick={() =>
-                                    openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedUser)
-                                  }
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-primary)]">
-                                    {/* The status column carries the status; no second icon here. */}
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <span>{u.loginId}</span>
-                                      {!u.skillAccess && (
-                                        <Badge
-                                          data-testid="skill-blocked-badge"
-                                          variant="destructive"
-                                          className="ledger-badge font-sans"
-                                        >
-                                          <OctagonAlert className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
-                                          <span>{t.users.skillAccessBadge}</span>
-                                        </Badge>
-                                      )}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                                    {u.name}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-2.5 text-[12px]">
-                                    <UserStatusInline
-                                      status={u.status}
-                                      locked={u.locked}
-                                      lang={language}
-                                    />
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[11.5px] text-[var(--text-muted)]">
-                                    {u.roles.map((r) => roleLabel(r, language)).join(", ") || "-"}
-                                  </td>
-                                  <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                    <Timestamp value={u.lastLoginAt} />
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
+                      <LedgerTable
+                        columns={[
+                          { label: t.users.colLoginId, className: "w-[30%]" },
+                          { label: t.users.colName, className: "min-w-20" },
+                          { label: t.users.colStatus },
+                          { label: t.users.colRoles },
+                          { label: t.users.colLastLogin },
+                        ]}
+                        empty={users.length === 0 && t.users.empty}
+                      >
+                        {users.map((u) => {
+                          const selected = selectedUser?.id === u.id;
+                          return (
+                            <LedgerRow
+                              key={u.id}
+                              selected={selected}
+                              onSelect={() =>
+                                openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedUser)
+                              }
+                            >
+                              <LedgerCell className="font-mono">
+                                {/* The status column carries the status; no second icon here. */}
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span>{u.loginId}</span>
+                                  {!u.skillAccess && (
+                                    <Badge
+                                      data-testid="skill-blocked-badge"
+                                      variant="destructive"
+                                      className="ledger-badge font-sans"
+                                    >
+                                      <OctagonAlert className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+                                      <span>{t.users.skillAccessBadge}</span>
+                                    </Badge>
+                                  )}
+                                </span>
+                              </LedgerCell>
+                              <LedgerCell>{u.name}</LedgerCell>
+                              <LedgerCell className="ledger-keep">
+                                <UserStatusInline
+                                  status={u.status}
+                                  locked={u.locked}
+                                  lang={language}
+                                />
+                              </LedgerCell>
+                              <LedgerCell className="text-muted-foreground">
+                                {u.roles.map((r) => roleLabel(r, language)).join(", ") || "-"}
+                              </LedgerCell>
+                              <LedgerCell className="tabular-nums text-muted-foreground"><Timestamp value={u.lastLoginAt} /></LedgerCell>
+                            </LedgerRow>
+                          );
+                        })}
+                      </LedgerTable>
                     </div>
                     <Pager
                       pager={usersPager}
@@ -1565,11 +1543,12 @@ function Console({
                             status={selectedUser.status}
                             locked={isDetailLocked(selectedUser)}
                             lang={language}
+                            badge
                           />
-                          <h2 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                          <h2 className="mt-1.5 text-lg font-semibold tracking-tight">
                             {selectedUser.name}
                           </h2>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">
+                          <p className="font-mono text-sm text-muted-foreground">
                             {selectedUser.loginId}
                           </p>
                         </div>
@@ -1588,7 +1567,8 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+                              variant="outline"
+                              className="w-full"
                             >
                               {t.users.reinstate}
                             </BusyButton>
@@ -1601,7 +1581,7 @@ function Console({
                                   resetPassword(selectedUser.id, selectedUser.loginId)
                                 )
                               }
-                              className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
                             >
                               {t.users.resetPassword}
                             </BusyButton>
@@ -1616,7 +1596,7 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
                             >
                               {t.users.revokeSessions}
                             </BusyButton>
@@ -1633,14 +1613,16 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
+                              className="w-full"
                             >
                               {t.users.unlock}
                             </BusyButton>
                           )}
                           {selectedUser.status === "ACTIVE" && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="outline"
+                              className="w-full"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({
@@ -1649,54 +1631,53 @@ function Console({
                                   allowed: !selectedUser.skillAccess,
                                 });
                               }}
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium"
                             >
                               {selectedUser.skillAccess ? t.users.skillAccessOff : t.users.skillAccessOn}
-                            </button>
+                            </Button>
                           )}
                           {selectedUser.twoFactorDevice && selectedUser.id !== admin?.id && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="outline"
+                              className="w-full"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({ kind: "twoFactorReset", user: selectedUser });
                               }}
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium"
                             >
                               {t.users.twoFactorReset}
-                            </button>
+                            </Button>
                           )}
                           <div className="flex gap-2 pt-1">
                             {selectedUser.status === "ACTIVE" && (
-                              <button
-                                type="button"
+                              <Button
+                                variant="destructive"
+                                className="flex-1"
                                 onClick={() => {
                                   setModalError(null);
                                   setModalAction({ kind: "revoke", user: selectedUser });
                                 }}
-                                className="flex-1 rounded-[var(--radius-md)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--status-danger)]"
                               >
                                 {t.users.revoke}
-                              </button>
+                              </Button>
                             )}
-                            <button
-                              type="button"
+                            <Button
+                              variant="destructive"
+                              className="flex-1"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({ kind: "delete", user: selectedUser });
                               }}
-                              className="flex-1 rounded-[var(--radius-md)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--status-danger)]"
                             >
                               {t.users.delete}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       }
                     >
                       <div className="space-y-4">
-                        <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.users.deptLabel}</dt>
-                          <dd className="text-[var(--text-primary)]">
+                        <dl className={DETAIL_FACTS}>
+                          <dt className="text-muted-foreground">{t.users.deptLabel}</dt>
+                          <dd>
                             {selectedUser.department ?? "-"}
                           </dd>
                           {/* Masked until the audited reveal (ADR-0026). */}
@@ -1707,14 +1688,14 @@ function Console({
                             reveal={() => api.revealUserContact(selectedUser.id)}
                             lang={language}
                             onError={setFailure}
-                            labelClassName="text-[var(--text-muted)]"
+                            labelClassName="text-muted-foreground"
                             testIdPrefix="user"
                           />
                           {/* A long purpose wraps within the value column, left-aligned under its first line. */}
-                          <dt className="text-[var(--text-muted)]">{t.users.purposeLabel}</dt>
+                          <dt className="text-muted-foreground">{t.users.purposeLabel}</dt>
                           <dd
                             data-testid="user-purpose"
-                            className="min-w-0 whitespace-pre-wrap break-words text-left text-[var(--text-primary)]"
+                            className="min-w-0 whitespace-pre-wrap break-words text-left"
                           >
                             {selectedUser.purpose || "-"}
                           </dd>
@@ -1724,17 +1705,17 @@ function Console({
                             text={selectedUser.termsText}
                             lang={language}
                           />
-                          <dt className="text-[var(--text-muted)]">{t.users.twoFactorDeviceLabel}</dt>
+                          <dt className="text-muted-foreground">{t.users.twoFactorDeviceLabel}</dt>
                           <dd
                             data-testid="user-two-factor-device"
-                            className="min-w-0 break-words text-[var(--text-primary)]"
+                            className="min-w-0 break-words"
                           >
                             {selectedUser.twoFactorDevice ? (
                               <>
                                 {selectedUser.twoFactorDevice.name} ·{" "}
                                 <Timestamp value={selectedUser.twoFactorDevice.registeredAt} />
                                 {selectedUser.twoFactorDevice.lockedUntil && (
-                                  <span className="text-[var(--status-danger)]">
+                                  <span className="text-destructive">
                                     {" "}
                                     · {t.users.twoFactorDeviceLocked}
                                   </span>
@@ -1744,8 +1725,8 @@ function Console({
                               t.users.twoFactorDeviceNone
                             )}
                           </dd>
-                          <dt className="text-[var(--text-muted)]">{t.users.groupsLabel}</dt>
-                          <dd className="text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.groupsLabel}</dt>
+                          <dd>
                             {selectedUser.groups && selectedUser.groups.length > 0 ? (
                               <span className="inline-flex flex-wrap gap-1">
                                 {selectedUser.groups.map((grp) => (
@@ -1761,20 +1742,20 @@ function Console({
                           </dd>
                           {selectedUser.requestedGroup && (
                             <>
-                              <dt className="text-[var(--text-muted)]">
+                              <dt className="text-muted-foreground">
                                 {t.users.requestedGroupLabel}
                               </dt>
-                              <dd className="text-[var(--text-primary)]">
+                              <dd>
                                 {selectedUser.requestedGroup.name}
                               </dd>
                             </>
                           )}
                           {selectedUser.status === "REVOKED" && selectedUser.revokedReason && (
                             <>
-                              <dt className="text-[var(--text-muted)]">
+                              <dt className="text-muted-foreground">
                                 {t.users.revokedReasonLabel}
                               </dt>
-                              <dd data-testid="user-revoked-reason" className="text-[var(--text-primary)]">
+                              <dd data-testid="user-revoked-reason">
                                 {selectedUser.revokedReason === "INACTIVITY"
                                   ? t.users.revokedReasonInactivity
                                   : t.users.revokedReasonAdmin}
@@ -1783,22 +1764,22 @@ function Console({
                           )}
                           {selectedUser.lastActiveAt && (
                             <>
-                              <dt className="text-[var(--text-muted)]">{t.users.lastActiveLabel}</dt>
-                              <dd className="tabular-nums text-[var(--text-primary)]">
+                              <dt className="text-muted-foreground">{t.users.lastActiveLabel}</dt>
+                              <dd className="tabular-nums">
                                 <Timestamp value={selectedUser.lastActiveAt} />
                               </dd>
                             </>
                           )}
-                          <dt className="text-[var(--text-muted)]">{t.users.sessionsLabel}</dt>
-                          <dd className="tabular-nums text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.sessionsLabel}</dt>
+                          <dd className="tabular-nums">
                             {countLabel(selectedUser.activeSessions.length, "건", "active", language)}
                           </dd>
-                          <dt className="text-[var(--text-muted)]">{t.users.skillAccessLabel}</dt>
-                          <dd data-testid="skill-access-state" className="text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.skillAccessLabel}</dt>
+                          <dd data-testid="skill-access-state">
                             {selectedUser.skillAccess ? (
                               t.users.skillAccessAllowed
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--status-danger)]">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                                 <OctagonAlert className="h-3.5 w-3.5" strokeWidth={2.1} aria-hidden="true" />
                                 {t.users.skillAccessBlocked}
                               </span>
@@ -1806,8 +1787,8 @@ function Console({
                           </dd>
                           {!selectedUser.skillAccess && selectedUser.skillAccessReason && (
                             <>
-                              <dt className="text-[var(--text-muted)]">{t.users.skillAccessReason}</dt>
-                              <dd className="whitespace-pre-wrap text-[var(--text-secondary)]">
+                              <dt className="text-muted-foreground">{t.users.skillAccessReason}</dt>
+                              <dd className="whitespace-pre-wrap">
                                 {selectedUser.skillAccessReason}
                               </dd>
                             </>
@@ -1823,17 +1804,19 @@ function Console({
                           onError={setFailure}
                         />
 
-                        <div className="border-t border-[var(--border-default)] pt-3">
-                          <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                        <div className="border-t pt-3">
+                          <h3 className="text-sm font-medium">
                             {t.users.adminRolesHeading}
                           </h3>
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {ALL_ROLES.map((role) => {
                               const checked = selectedUser.roles.includes(role);
                               return (
-                                <button
+                                <Button
                                   key={role}
-                                  type="button"
+                                  variant={checked ? "secondary" : "outline"}
+                                  size="xs"
+                                  aria-pressed={checked}
                                   onClick={() => {
                                     const nextRoles = checked
                                       ? selectedUser.roles.filter((r) => r !== role)
@@ -1841,14 +1824,10 @@ function Console({
                                     setModalError(null);
                                     setModalAction({ kind: "roles", user: selectedUser, nextRoles });
                                   }}
-                                  className={
-                                    checked
-                                      ? "rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-ink)]"
-                                      : "rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-                                  }
                                 >
+                                  {checked && <CheckIcon data-icon="inline-start" aria-hidden="true" />}
                                   {roleLabel(role, language)}
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>

@@ -146,6 +146,25 @@ describe("Badges", () => {
   });
 });
 
+describe("Status words and icons", () => {
+  it("use no green, orange or blue on the screens already moved: only red has a meaning", () => {
+    for (const file of [
+      "StatusIndicator",
+      "SummaryHeaderStrip",
+      "ListScreen",
+      "GroupsPanel",
+      "SkillsPanel",
+      "DecisionFlow",
+      "DecisionTimeline",
+      "FailureBanner",
+      "UserSearchInput",
+      "CandidateSearchInput",
+    ]) {
+      expect(sources[`./components/${file}.tsx`], file).not.toMatch(/--status-|\bbtn-/);
+    }
+  });
+});
+
 describe("Button colour classes", () => {
   it("defines hover and pressed faces that skip disabled buttons", () => {
     for (const cls of ["btn-outline", "btn-primary", "btn-confirm", "btn-danger", "btn-danger-solid"]) {
@@ -176,10 +195,10 @@ describe("Button colour classes", () => {
       ["SkillVersionReview", "{t.reviews.approve}"],
     ] as const) {
       const text = sources[`./components/${file}.tsx`]!;
-      expect(text.slice(0, text.indexOf(label)).split("className=").at(-1), label).toContain("{buttonVariants()}");
+      expect(text.slice(0, text.indexOf(label)).split("<BusyButton").at(-1), label).toContain('variant="default"');
     }
     expect(sources["./components/ActionConfirmModal.tsx"]).toContain(
-      'buttonVariants({ variant: destructive ? "destructive" : "default" })'
+      'variant={destructive ? "destructive" : "default"}'
     );
   });
 

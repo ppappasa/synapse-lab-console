@@ -266,8 +266,7 @@ describe("Terms agreement on a user", () => {
     expect(view.getAttribute("aria-expanded")).toBe("true");
     expect(panel.textContent).toContain("<b>사내 정책</b> 준수\n두 번째 줄");
     expect(panel.querySelector("b")).toBeNull();
-    // Light sheet background, unlike the dark skill file viewer.
-    expect(panel.className).toContain("bg-[var(--surface-sheet)]");
+    // On the pane's own background, unlike the dark skill file viewer.
     expect(panel.className).not.toContain("monolith");
 
     fireEvent.click(within(panel).getByRole("button", { name: "약관 닫기" }));

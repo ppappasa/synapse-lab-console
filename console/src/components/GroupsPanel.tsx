@@ -1,7 +1,18 @@
-import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Crown, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Crown, OctagonAlert, Plus, Trash2, UserPlus } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -17,9 +28,11 @@ import { isImeComposing } from "../lib/ime";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { CandidateSearchInput } from "./CandidateSearchInput";
+import { ConsoleDialog } from "./ConsoleDialog";
 import { DecisionFlow } from "./DecisionFlow";
 import { FilterMenu } from "./FilterMenu";
 import { InspectorPane } from "./InspectorPane";
+import { LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./ListScreen";
 import { Pager, useCursorPager } from "./Pager";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./ResizableSplit";
 import { ConditionalStatusBanner, HeaderSummaryPill } from "./SummaryHeaderStrip";
@@ -74,9 +87,6 @@ type ConfirmAction =
   | { kind: "delete"; group: GroupSummaryDto }
   | { kind: "request-delete"; group: GroupSummaryDto }
   | { kind: "disable" | "enable"; group: GroupSummaryDto };
-
-const INPUT_CLASS =
-  "mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none";
 
 /**
  * 운영 > 그룹 (Proposal A: standard ledger + inline `InspectorPane`).
@@ -136,6 +146,7 @@ export function GroupsPanel({
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
+  const formNameInput = useRef<HTMLInputElement>(null);
   const listSeq = useRef(0);
   const detailSeq = useRef(0);
   const summarySeq = useRef(0);
@@ -554,55 +565,43 @@ export function GroupsPanel({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-default)] px-6 py-4">
-        <div>
-          <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-            {g.title}
-          </h1>
-          <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-            {g.subtitle}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <HeaderSummaryPill
-            testId="group-summary"
-            items={[
-              {
-                label: lang === "ko" ? "총" : "Total",
-                value: summary ? g.summaryTotal(summary.total) : "-",
-              },
-              {
-                label: g.summaryActive,
-                value: summary ? summary.active : "-",
-                tone: "ok",
-              },
-              {
-                label: g.summaryInactive,
-                value: summary ? summary.inactive : "-",
-                tone: "muted",
-              },
-              ...(isGroupAdmin
-                ? [
-                    {
-                      label: g.summaryDeleted,
-                      value: summary ? (summary.deleted ?? 0) : "-",
-                      tone: "muted" as const,
-                    },
-                  ]
-                : []),
-            ]}
-          />
+      <ScreenHeader title={g.title} description={g.subtitle}>
+        <HeaderSummaryPill
+          testId="group-summary"
+          items={[
+            {
+              label: lang === "ko" ? "총" : "Total",
+              value: summary ? g.summaryTotal(summary.total) : "-",
+            },
+            {
+              label: g.summaryActive,
+              value: summary ? summary.active : "-",
+            },
+            {
+              label: g.summaryInactive,
+              value: summary ? summary.inactive : "-",
+              tone: "muted",
+            },
+            ...(isGroupAdmin
+              ? [
+                  {
+                    label: g.summaryDeleted,
+                    value: summary ? (summary.deleted ?? 0) : "-",
+                    tone: "muted" as const,
+                  },
+                ]
+              : []),
+          ]}
+        />
 
-          <button
-            type="button"
-            onClick={() => openFormModal({ kind: isGroupAdmin ? "create" : "request" })}
-            className="btn-outline inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-            <span>{isGroupAdmin ? g.createButton : g.requestCreateButton}</span>
-          </button>
-        </div>
-      </div>
+        <Button
+          variant="outline"
+          onClick={() => openFormModal({ kind: isGroupAdmin ? "create" : "request" })}
+        >
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          <span>{isGroupAdmin ? g.createButton : g.requestCreateButton}</span>
+        </Button>
+      </ScreenHeader>
 
       {isGroupAdmin && summary && summary.leaderUnassigned > 0 && (
         <ConditionalStatusBanner
@@ -667,68 +666,47 @@ export function GroupsPanel({
       {view === "requests" ? (
         <div className="ledger-pane min-h-0 flex-1">
           <div className="ledger-scroll">
-            <table className="w-full border-collapse text-left text-[12.5px]">
-              <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                <tr className="h-[38px]">
-                  <th className="px-4 py-2">{g.colReqKind}</th>
-                  <th className="px-4 py-2">{g.colReqTarget}</th>
-                  <th className="px-4 py-2">{g.colReqStatus}</th>
-                  <th className="px-4 py-2">{g.colReqDate}</th>
-                  <th className="px-4 py-2">{g.colReqAction}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                    >
-                      {g.emptyRequests}
-                    </td>
-                  </tr>
-                ) : (
-                  requests.map((req) => (
-                    <tr
-                      key={req.id}
-                      className="h-[44px] border-b border-[var(--border-soft)]"
-                    >
-                      <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                        <Badge variant={req.kind === "DELETE" ? "destructive" : "secondary"}>
-                          {req.kind === "DELETE" ? g.reqKindDelete : g.reqKindCreate}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                        {req.requestedName}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5">
-                        {reqStatusBadge(req.status)}
-                      </td>
-                      <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                        <Timestamp value={req.createdAt} />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5">
-                        {req.status === "PENDING" ? (
-                          <BusyButton
-                            busy={busyKey === `withdraw:${req.id}`}
-                            busyText={t.common.processing}
-                            disabled={busyKey !== null}
-                            onClick={() => void withdrawRequest(req)}
-                            className="btn-outline rounded-[var(--radius-sm)] px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-40"
-                          >
-                            {g.withdrawRequest}
-                          </BusyButton>
-                        ) : (
-                          <span className="text-[12px] text-[var(--text-muted)]">
-                            {req.decisionReason || "-"}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <LedgerTable
+              columns={[
+                { label: g.colReqKind },
+                { label: g.colReqTarget },
+                { label: g.colReqStatus },
+                { label: g.colReqDate },
+                { label: g.colReqAction },
+              ]}
+              empty={requests.length === 0 && g.emptyRequests}
+            >
+              {requests.map((req) => (
+                <LedgerRow key={req.id}>
+                  <LedgerCell className="ledger-keep">
+                    <Badge variant={req.kind === "DELETE" ? "destructive" : "secondary"}>
+                      {req.kind === "DELETE" ? g.reqKindDelete : g.reqKindCreate}
+                    </Badge>
+                  </LedgerCell>
+                  <LedgerCell>{req.requestedName}</LedgerCell>
+                  <LedgerCell>{reqStatusBadge(req.status)}</LedgerCell>
+                  <LedgerCell className="tabular-nums text-muted-foreground"><Timestamp value={req.createdAt} /></LedgerCell>
+                  <LedgerCell>
+                    {req.status === "PENDING" ? (
+                      <BusyButton
+                        busy={busyKey === `withdraw:${req.id}`}
+                        busyText={t.common.processing}
+                        disabled={busyKey !== null}
+                        onClick={() => void withdrawRequest(req)}
+                        variant="outline"
+                        size="sm"
+                      >
+                        {g.withdrawRequest}
+                      </BusyButton>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        {req.decisionReason || "-"}
+                      </span>
+                    )}
+                  </LedgerCell>
+                </LedgerRow>
+              ))}
+            </LedgerTable>
           </div>
           <Pager
             pager={pager}
@@ -749,82 +727,64 @@ export function GroupsPanel({
           left={
             <div className="ledger-pane min-h-0 min-w-0">
               <div className="ledger-scroll">
-                <table className="w-full border-collapse text-left text-[12.5px]">
-                  <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                    <tr className="h-[38px]">
-                      <th className="px-4 py-2">{g.colName}</th>
-                      <th className="px-4 py-2">{g.colLeader}</th>
-                      <th className="px-4 py-2">{g.colMembers}</th>
-                      <th className="px-4 py-2">{g.colSkills}</th>
-                      <th className="px-4 py-2">{g.colCreatedAt}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {groups.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                        >
-                          {g.empty}
-                        </td>
-                      </tr>
-                    ) : (
-                      groups.map((item) => {
-                        const selected = selectedId === item.id;
-                        return (
-                          <tr
-                            key={item.id}
-                            onClick={() => selectGroup(item)}
-                            aria-selected={selected}
-                            className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                              selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                            }`}
-                          >
-                            <td className="px-4 py-2.5">
-                              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                                <span>{item.name}</span>
-                                {item.status === "DISABLED" && (
-                                  <Badge variant="outline">{g.statusDisabled}</Badge>
-                                )}
-                                {item.status === "DELETED" && (
-                                  <Badge variant="outline">{g.statusDeleted}</Badge>
-                                )}
-                                {item.isLeader && (
-                                  <Badge variant="outline">{g.leaderBadge}</Badge>
-                                )}
-                                {item.hasPendingDeletionRequest && (
-                                  <Badge variant="destructive">{g.deletionPendingBadge}</Badge>
-                                )}
+                <LedgerTable
+                  columns={[
+                    { label: g.colName, className: "w-[30%]" },
+                    { label: g.colLeader, className: "w-[26%]" },
+                    { label: g.colMembers },
+                    { label: g.colSkills },
+                    { label: g.colCreatedAt },
+                  ]}
+                  empty={groups.length === 0 && g.empty}
+                >
+                  {groups.map((item) => {
+                    const selected = selectedId === item.id;
+                    return (
+                      <LedgerRow
+                        key={item.id}
+                        selected={selected}
+                        onSelect={() => selectGroup(item)}
+                      >
+                        <LedgerCell>
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <span>{item.name}</span>
+                            {item.status === "DISABLED" && (
+                              <Badge variant="outline">{g.statusDisabled}</Badge>
+                            )}
+                            {item.status === "DELETED" && (
+                              <Badge variant="outline">{g.statusDeleted}</Badge>
+                            )}
+                            {item.isLeader && (
+                              <Badge variant="outline">{g.leaderBadge}</Badge>
+                            )}
+                            {item.hasPendingDeletionRequest && (
+                              <Badge variant="destructive">{g.deletionPendingBadge}</Badge>
+                            )}
+                          </span>
+                        </LedgerCell>
+                        <LedgerCell>
+                          {item.leader ? (
+                            <span>
+                              {item.leader.name}{" "}
+                              <span className="font-mono text-muted-foreground">
+                                ({item.leader.loginId})
                               </span>
-                            </td>
-                            <td className="px-4 py-2.5 text-[12px]">
-                              {item.leader ? (
-                                <span className="text-[var(--text-primary)]">
-                                  {item.leader.name}{" "}
-                                  <span className="font-mono text-[var(--text-muted)]">
-                                    ({item.leader.loginId})
-                                  </span>
-                                </span>
-                              ) : (
-                                <Badge variant="outline">{g.leaderUnassignedText}</Badge>
-                              )}
-                            </td>
-                            <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
-                              {countLabel(item.memberCount, "명", "members", lang)}
-                            </td>
-                            <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
-                              {countLabel(item.skillCount, "개", "skills", lang)}
-                            </td>
-                            <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                              <Timestamp value={item.createdAt} />
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
+                            </span>
+                          ) : (
+                            <Badge variant="outline">{g.leaderUnassignedText}</Badge>
+                          )}
+                        </LedgerCell>
+                        <LedgerCell className="tabular-nums">
+                          {countLabel(item.memberCount, "명", "members", lang)}
+                        </LedgerCell>
+                        <LedgerCell className="tabular-nums">
+                          {countLabel(item.skillCount, "개", "skills", lang)}
+                        </LedgerCell>
+                        <LedgerCell className="tabular-nums text-muted-foreground"><Timestamp value={item.createdAt} /></LedgerCell>
+                      </LedgerRow>
+                    );
+                  })}
+                </LedgerTable>
               </div>
               <Pager
                 pager={pager}
@@ -842,7 +802,7 @@ export function GroupsPanel({
           right={
             !detail ? (
               <InspectorPane>
-                <p className="text-[12.5px] text-[var(--text-muted)]">{t.common.processing}</p>
+                <p className="text-sm text-muted-foreground">{t.common.processing}</p>
               </InspectorPane>
             ) : (
               <InspectorPane
@@ -862,10 +822,10 @@ export function GroupsPanel({
                         <Badge variant="destructive">{g.deletionPendingBadge}</Badge>
                       )}
                     </div>
-                    <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                    <h2 className="mt-1.5 break-words text-lg font-semibold tracking-tight">
                       {detail.group.name}
                     </h2>
-                    <p className="mt-0.5 whitespace-pre-wrap break-words text-[12px] text-[var(--text-secondary)]">
+                    <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">
                       {detail.group.description || g.descriptionEmpty}
                     </p>
                   </div>
@@ -873,17 +833,18 @@ export function GroupsPanel({
                 footer={
                   canManageSelected ? (
                     <div className="flex gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        className="flex-1"
                         disabled={busyKey !== null}
                         onClick={() => openFormModal({ kind: "edit", group: detail.group })}
-                        className="btn-outline flex-1 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
                       >
                         {g.editGroup}
-                      </button>
+                      </Button>
                       {isGroupAdmin && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="outline"
+                          className="flex-1"
                           disabled={busyKey !== null}
                           onClick={() => {
                             setConfirmError(null);
@@ -892,35 +853,34 @@ export function GroupsPanel({
                               group: detail.group,
                             });
                           }}
-                          className="btn-outline flex-1 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
                         >
                           {detail.group.status === "DISABLED" ? g.enableGroup : g.disableGroup}
-                        </button>
+                        </Button>
                       )}
                       {isGroupAdmin ? (
-                        <button
-                          type="button"
+                        <Button
+                          variant="destructive"
+                          className="flex-1"
                           disabled={busyKey !== null}
                           onClick={() => {
                             setConfirmError(null);
                             setConfirmAction({ kind: "delete", group: detail.group });
                           }}
-                          className="btn-danger flex-1 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
                         >
                           {g.deleteGroup}
-                        </button>
+                        </Button>
                       ) : (
-                        <button
-                          type="button"
+                        <Button
+                          variant="destructive"
+                          className="flex-1"
                           disabled={busyKey !== null || Boolean(detail.pendingDeletionRequest)}
                           onClick={() => {
                             setConfirmError(null);
                             setConfirmAction({ kind: "request-delete", group: detail.group });
                           }}
-                          className="btn-danger flex-1 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
                         >
                           {g.requestDeleteGroup}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ) : undefined
@@ -928,52 +888,49 @@ export function GroupsPanel({
               >
                 <div className="space-y-4">
                   {detail.group.status !== "ACTIVE" && (
-                    <p
-                      role="note"
-                      className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-                    >
-                      {removed ? g.deletedNotice : g.disabledNotice}
-                    </p>
+                    <Alert role="note">
+                      <AlertDescription>{removed ? g.deletedNotice : g.disabledNotice}</AlertDescription>
+                    </Alert>
                   )}
                   {/* Leader card */}
-                  <section className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-3.5">
+                  <section className="rounded-lg border p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--text-muted)]">
-                        <Crown className="h-3.5 w-3.5" strokeWidth={2.1} aria-hidden="true" />
+                      <h3 className="flex items-center gap-1.5 text-sm font-medium">
+                        <Crown className="size-4 text-muted-foreground" strokeWidth={2.1} aria-hidden="true" />
                         <span>{g.leaderSectionTitle}</span>
                       </h3>
                       {canManageSelected && !editingLeader && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setLeaderCandidate(null);
                             setEditingLeader(true);
                           }}
-                          className="btn-outline rounded-[var(--radius-sm)] px-2.5 py-1 text-[11.5px] font-medium"
                         >
                           {detail.group.leader ? g.changeLeader : g.assignLeader}
-                        </button>
+                        </Button>
                       )}
                     </div>
-                    <div className="mt-2 text-[12.5px] text-[var(--text-primary)]">
+                    <div className="mt-2 text-sm">
                       {detail.group.leader ? (
                         <>
                           <span className="font-semibold">{detail.group.leader.name}</span>{" "}
-                          <span className="font-mono text-[var(--text-muted)]">
+                          <span className="font-mono text-muted-foreground">
                             ({detail.group.leader.loginId})
                           </span>
                         </>
                       ) : (
-                        <span className="text-[var(--text-muted)]">{g.leaderUnassignedText}</span>
+                        <span className="text-muted-foreground">{g.leaderUnassignedText}</span>
                       )}
                     </div>
                     {!detail.group.leader && !editingLeader && (
-                      <p className="mt-1.5 text-[11.5px] text-[var(--text-muted)]">
+                      <p className="mt-1.5 text-sm text-muted-foreground">
                         {g.leaderUnassignedHelp}
                       </p>
                     )}
                     {editingLeader && (
-                      <div className="mt-2.5 space-y-2 border-t border-[var(--border-soft)] pt-2.5">
+                      <div className="mt-2.5 space-y-2 border-t pt-2.5">
                         <CandidateSearchInput
                           api={api}
                           lang={lang}
@@ -985,24 +942,25 @@ export function GroupsPanel({
                           }
                           onSelect={setLeaderCandidate}
                         />
-                        <p className="text-[11px] text-[var(--text-muted)]">{g.assignLeaderHelp}</p>
+                        <p className="text-xs text-muted-foreground">{g.assignLeaderHelp}</p>
                         <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => {
                               setEditingLeader(false);
                               setLeaderCandidate(null);
                             }}
-                            className="rounded-[var(--radius-sm)] px-2.5 py-1 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
                           >
                             {t.common.cancel}
-                          </button>
+                          </Button>
                           <BusyButton
                             disabled={!leaderCandidate || busyKey !== null}
                             busy={busyKey?.startsWith("leader:") ?? false}
                             busyText={t.common.processing}
                             onClick={() => leaderCandidate && void saveLeader(leaderCandidate.id)}
-                            className="btn-outline rounded-[var(--radius-sm)] px-3 py-1 text-[11.5px] font-semibold disabled:opacity-40"
+                            variant="default"
+                            size="sm"
                           >
                             {g.save}
                           </BusyButton>
@@ -1013,7 +971,7 @@ export function GroupsPanel({
 
                   {/* Members section */}
                   <section className="space-y-2.5">
-                    <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                    <h3 className="text-sm font-medium">
                       {g.membersSectionTitle(detail.members.length)}
                     </h3>
                     {canManageSelected && (
@@ -1036,43 +994,44 @@ export function GroupsPanel({
                           busy={busyKey === "add-member"}
                           busyText={t.common.processing}
                           onClick={() => void addMember()}
-                          className="btn-outline inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+                          variant="outline"
+                          className="shrink-0"
                         >
-                          <UserPlus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          <UserPlus data-icon="inline-start" aria-hidden="true" />
                           <span>{g.addMemberButton}</span>
                         </BusyButton>
                       </div>
                     )}
 
                     {detail.members.length === 0 ? (
-                      <p className="text-[12px] text-[var(--text-muted)]">{g.emptyMembers}</p>
+                      <p className="text-sm text-muted-foreground">{g.emptyMembers}</p>
                     ) : (
-                      <ul className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+                      <ul className="divide-y rounded-lg border">
                         {detail.members.map((m) => (
                           <li
                             key={m.userId}
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
                           >
                             <div className="min-w-0">
                               {onOpenUser ? (
                                 <button
                                   type="button"
                                   onClick={() => onOpenUser(m.userId)}
-                                  className="cursor-pointer truncate text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+                                  className="cursor-pointer truncate text-left hover:underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                                 >
-                                  <span className="font-medium text-[var(--text-primary)]">
+                                  <span className="font-medium">
                                     {m.name}
                                   </span>{" "}
-                                  <span className="font-mono text-[var(--text-muted)]">
+                                  <span className="font-mono text-muted-foreground">
                                     ({m.loginId})
                                   </span>
                                 </button>
                               ) : (
                                 <>
-                                  <span className="font-medium text-[var(--text-primary)]">
+                                  <span className="font-medium">
                                     {m.name}
                                   </span>{" "}
-                                  <span className="font-mono text-[var(--text-muted)]">
+                                  <span className="font-mono text-muted-foreground">
                                     ({m.loginId})
                                   </span>
                                 </>
@@ -1083,16 +1042,17 @@ export function GroupsPanel({
                                 <Badge variant="secondary">{g.leaderBadge}</Badge>
                               ) : (
                                 canManageSelected && (
-                                  <button
-                                    type="button"
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
                                     disabled={busyKey !== null}
                                     aria-label={g.removeMemberAria(m.name, m.loginId)}
                                     title={g.removeMember}
                                     onClick={() => void removeMember(m.userId, m.loginId)}
-                                    className="inline-flex items-center justify-center rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-muted)]"
+                                    className="text-muted-foreground hover:text-destructive"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                                  </button>
+                                    <Trash2 aria-hidden="true" />
+                                  </Button>
                                 )
                               )}
                             </div>
@@ -1103,34 +1063,34 @@ export function GroupsPanel({
                   </section>
 
                   {/* Deployed skills section */}
-                  <section className="space-y-2 border-t border-[var(--border-default)] pt-3">
-                    <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                  <section className="space-y-2 border-t pt-3">
+                    <h3 className="text-sm font-medium">
                       {g.skillsSectionTitle(detail.skills.length)}
                     </h3>
                     {detail.skills.length === 0 ? (
-                      <p className="text-[12px] text-[var(--text-muted)]">{g.emptySkills}</p>
+                      <p className="text-sm text-muted-foreground">{g.emptySkills}</p>
                     ) : (
-                      <ul className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+                      <ul className="divide-y rounded-lg border">
                         {detail.skills.map((skill) => (
                           <li
                             key={skill.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
                           >
                             {canOpenSkills && onOpenSkill ? (
                               <button
                                 type="button"
                                 onClick={() => onOpenSkill(skill.id)}
                                 title={skill.name}
-                                className="min-w-0 flex-1 cursor-pointer truncate text-left font-mono text-[var(--text-primary)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+                                className="min-w-0 flex-1 cursor-pointer truncate text-left font-mono hover:underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                               >
                                 {skill.name}
                               </button>
                             ) : (
-                              <span className="min-w-0 truncate font-mono text-[var(--text-primary)]">
+                              <span className="min-w-0 truncate font-mono">
                                 {skill.name}
                               </span>
                             )}
-                            <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+                            <span className="shrink-0 font-mono text-xs text-muted-foreground">
                               {skill.latestVersionNumber ? `v${skill.latestVersionNumber}` : "-"}
                             </span>
                           </li>
@@ -1156,158 +1116,113 @@ export function GroupsPanel({
         />
       )}
 
-      {formModal &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="group-form-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
-          >
-            <div className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5">
-              <div className="flex items-start justify-between gap-3">
-                <h2
-                  id="group-form-title"
-                  className="text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]"
-                >
-                  {formModal.kind === "create"
-                    ? g.createModalTitle
-                    : formModal.kind === "request"
-                      ? g.requestModalTitle
-                      : g.editModalTitle}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setFormModal(null)}
-                  aria-label={t.common.close}
-                  className="rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
+      {formModal && (
+        <ConsoleDialog
+          title={
+            formModal.kind === "create"
+              ? g.createModalTitle
+              : formModal.kind === "request"
+                ? g.requestModalTitle
+                : g.editModalTitle
+          }
+          busy={formBusy}
+          lang={lang}
+          initialFocus={formNameInput}
+          onClose={() => setFormModal(null)}
+          footer={
+            <>
+              <Button variant="outline" disabled={formBusy} onClick={() => setFormModal(null)}>
+                {t.common.cancel}
+              </Button>
+              <BusyButton
+                busy={formBusy}
+                busyText={t.common.processing}
+                disabled={
+                  formBusy ||
+                  !formName.trim() ||
+                  (formModal.kind === "request" && !formReason.trim())
+                }
+                onClick={() => void submitFormModal()}
+                variant="default"
+              >
+                {formModal.kind === "request" ? g.submitRequest : g.save}
+              </BusyButton>
+            </>
+          }
+        >
+          <FieldGroup className="gap-4">
+            <Field>
+              <FieldLabel htmlFor="group-name-input">{g.nameLabel}</FieldLabel>
+              <Input
+                ref={formNameInput}
+                id="group-name-input"
+                type="text"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !isImeComposing(e)) void submitFormModal();
+                }}
+                placeholder={g.namePlaceholder}
+              />
+            </Field>
 
-              <div className="mt-4 space-y-3.5">
-                <div>
-                  <label
-                    htmlFor="group-name-input"
-                    className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                  >
-                    {g.nameLabel}
-                  </label>
-                  <input
-                    id="group-name-input"
-                    type="text"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !isImeComposing(e)) void submitFormModal();
-                    }}
-                    placeholder={g.namePlaceholder}
-                    className={INPUT_CLASS}
+            <Field>
+              <FieldLabel htmlFor="group-desc-input">{g.descriptionLabel}</FieldLabel>
+              <Textarea
+                id="group-desc-input"
+                rows={2}
+                value={formDesc}
+                onChange={(e) => setFormDesc(e.target.value)}
+                placeholder={g.descriptionPlaceholder}
+              />
+            </Field>
+
+            {formModal.kind === "create" && (
+              <Field>
+                <FieldTitle>{g.initialLeaderLabel}</FieldTitle>
+                <CandidateSearchInput
+                  api={api}
+                  lang={lang}
+                  label={g.initialLeaderLabel}
+                  selected={formInitialLeader}
+                  onSelect={setFormInitialLeader}
+                />
+                <FieldDescription>{g.initialLeaderOptionalHint}</FieldDescription>
+              </Field>
+            )}
+
+            {formModal.kind === "request" && (
+              <>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="group-request-leader"
+                    checked={formRequestLeader}
+                    onCheckedChange={setFormRequestLeader}
                   />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="group-desc-input"
-                    className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                  >
-                    {g.descriptionLabel}
-                  </label>
-                  <textarea
-                    id="group-desc-input"
-                    rows={2}
-                    value={formDesc}
-                    onChange={(e) => setFormDesc(e.target.value)}
-                    placeholder={g.descriptionPlaceholder}
-                    className={INPUT_CLASS}
+                  <FieldLabel htmlFor="group-request-leader">{g.requestLeaderLabel}</FieldLabel>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="group-reason-input">{g.reasonLabel}</FieldLabel>
+                  <Textarea
+                    id="group-reason-input"
+                    rows={3}
+                    value={formReason}
+                    onChange={(e) => setFormReason(e.target.value)}
+                    placeholder={g.reasonPlaceholder}
                   />
-                </div>
+                </Field>
+              </>
+            )}
+          </FieldGroup>
 
-                {formModal.kind === "create" && (
-                  <div>
-                    <div className="mb-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
-                      {g.initialLeaderLabel}
-                    </div>
-                    <CandidateSearchInput
-                      api={api}
-                      lang={lang}
-                      label={g.initialLeaderLabel}
-                      selected={formInitialLeader}
-                      onSelect={setFormInitialLeader}
-                    />
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                      {g.initialLeaderOptionalHint}
-                    </p>
-                  </div>
-                )}
-
-                {formModal.kind === "request" && (
-                  <>
-                    <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-primary)]">
-                      <input
-                        type="checkbox"
-                        checked={formRequestLeader}
-                        onChange={(e) => setFormRequestLeader(e.target.checked)}
-                      />
-                      <span>{g.requestLeaderLabel}</span>
-                    </label>
-                    <div>
-                      <label
-                        htmlFor="group-reason-input"
-                        className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                      >
-                        {g.reasonLabel}
-                      </label>
-                      <textarea
-                        id="group-reason-input"
-                        rows={3}
-                        value={formReason}
-                        onChange={(e) => setFormReason(e.target.value)}
-                        placeholder={g.reasonPlaceholder}
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {formError && (
-                  <p
-                    role="alert"
-                    className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
-                  >
-                    {formError}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] pt-4">
-                <button
-                  type="button"
-                  disabled={formBusy}
-                  onClick={() => setFormModal(null)}
-                  className="rounded-[var(--radius-md)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-                >
-                  {t.common.cancel}
-                </button>
-                <BusyButton
-                  busy={formBusy}
-                  busyText={t.common.processing}
-                  disabled={
-                    formBusy ||
-                    !formName.trim() ||
-                    (formModal.kind === "request" && !formReason.trim())
-                  }
-                  onClick={() => void submitFormModal()}
-                  className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
-                >
-                  {formModal.kind === "request" ? g.submitRequest : g.save}
-                </BusyButton>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+          {formError && (
+            <Alert variant="destructive">
+              <OctagonAlert aria-hidden="true" />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          )}
+        </ConsoleDialog>
+      )}
 
       {confirmAction && (
         <ActionConfirmModal

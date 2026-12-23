@@ -1,5 +1,6 @@
 import { useCallback, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ResizeHandle } from "./ResizeHandle";
 import { useResizableWidth } from "./useResizableWidth";
 
@@ -80,15 +81,16 @@ export function ResizableSplit({
           />
           {right}
           {/* Over the detail's corner rather than in a row of its own, so the detail keeps its layout. */}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-sm"
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className={`absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--surface-subtle)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]`}
+            className="absolute top-3 right-3 z-10"
           >
-            <X className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
-          </button>
+            <XIcon aria-hidden="true" />
+          </Button>
         </div>
       )}
     </div>

@@ -298,6 +298,12 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     const dialog = await screen.findByRole("dialog");
     const initLeaderInput = within(dialog).getByRole("combobox", { name: "그룹 리더 (선택)" });
     fireEvent.focus(initLeaderInput);
+    // Escape closes the suggestions first; the dialog and what was typed stay.
+    expect(initLeaderInput.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(initLeaderInput, { key: "Escape" });
+    expect(initLeaderInput.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    fireEvent.keyDown(initLeaderInput, { key: "ArrowDown" });
     expect(await within(dialog).findByRole("option", { name: /김리더/ })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
 

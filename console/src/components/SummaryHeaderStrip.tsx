@@ -3,14 +3,13 @@ import { Badge } from "@/components/ui/badge";
 export interface SummaryPillMetric {
   label: string;
   value: string | number;
-  tone?: "primary" | "ok" | "muted" | "danger";
+  tone?: "primary" | "muted" | "danger";
 }
 
 const VALUE_TONE_CLASS: Record<NonNullable<SummaryPillMetric["tone"]>, string> = {
-  primary: "text-[var(--text-primary)]",
-  ok: "text-[var(--status-ok)]",
-  muted: "text-[var(--text-muted)]",
-  danger: "text-[var(--status-danger)]",
+  primary: "text-foreground",
+  muted: "text-muted-foreground",
+  danger: "text-destructive",
 };
 
 /**
@@ -26,19 +25,19 @@ export function HeaderSummaryPill({
   return (
     <div
       data-testid={testId}
-      className="tabular-nums inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)]"
+      className="tabular-nums inline-flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1 text-sm text-muted-foreground"
     >
       {items.map((item, idx) => (
         <span key={item.label} className="inline-flex items-center gap-2">
           {idx > 0 && (
-            <span aria-hidden="true" className="text-[var(--border-strong)]">
+            <span aria-hidden="true">
               ·
             </span>
           )}
           <span>
             {item.label}{" "}
             <strong
-              className={`font-bold ${VALUE_TONE_CLASS[item.tone ?? "primary"]}`}
+              className={`font-medium ${VALUE_TONE_CLASS[item.tone ?? "primary"]}`}
             >
               {item.value}
             </strong>
@@ -72,7 +71,7 @@ export function ConditionalStatusBanner({
   return (
     <div
       data-testid={testId}
-      className={`tabular-nums -mt-px flex flex-wrap items-center gap-2 border-y px-6 py-1.5 text-[11.5px] text-foreground ${barClass}`}
+      className={`tabular-nums -mt-px flex flex-wrap items-center gap-2 border-y px-6 py-2 text-sm text-foreground ${barClass}`}
     >
       <Badge variant={isDanger ? "destructive" : "outline"} className={isDanger ? undefined : "bg-background"}>
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />

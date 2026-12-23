@@ -6,7 +6,7 @@ import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { BusyButton } from "./BusyButton";
 import { Pager } from "./Pager";
 import { ReviewSkeleton } from "./ReviewPane";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 import {
@@ -120,7 +120,7 @@ export function ApprovalDesk<R extends QueueEntry>({
               busyText={t.common.processing}
               disabled={checked.size === 0 || bulkBusy}
               onClick={onBulkApprove}
-              className={buttonVariants()}
+              variant="default"
             >
               {bulkLabel(checked.size)}
             </BusyButton>

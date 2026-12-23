@@ -42,4 +42,4 @@ The approved mock-ups already look much like ui.shadcn.com, and the owner wants 
 
 ### Risks
 - An update of a part could write `<style>` again. `tools/console-check/check.mjs` fails on any CSP violation in the real server.
-- Badges are on every screen, but until every screen is moved, status text and icons outside a badge keep the old green, orange and red (`--status-*`).
+- Badges are on every screen, but until every screen is moved, some status text and icons outside a badge keep the old green, orange and red (`--status-*`): the settings, the audit log and the signup pages.

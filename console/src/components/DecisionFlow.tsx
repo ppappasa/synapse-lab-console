@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type {
   AdminApiClient,
   ApiApprovalTargetType,
@@ -75,34 +76,34 @@ export function DecisionFlow({
   const earlier = decisions.length > 0 ? decisions.length > 1 : changes.length > 1;
 
   return (
-    <section aria-label={t.history.timelineTitle} className="border-t border-[var(--border-default)] pt-3">
+    <section aria-label={t.history.timelineTitle} className="border-t pt-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+        <h3 className="text-sm font-medium">
           {t.history.timelineTitle}
         </h3>
         {total > 1 && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
           >
             {expanded ? (
-              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronUp data-icon="inline-start" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronDown data-icon="inline-start" aria-hidden="true" />
             )}
             <span>{expanded ? t.history.flowCollapse : t.history.flowShowAll(total)}</span>
-          </button>
+          </Button>
         )}
       </div>
       <div className="mt-2">
         {failed ? (
-          <p className="text-[12px] text-[var(--text-muted)]">{t.history.detailLoadFailed}</p>
+          <p className="text-sm text-muted-foreground">{t.history.detailLoadFailed}</p>
         ) : entries === null ? (
-          <p className="text-[12px] text-[var(--text-muted)]">{t.common.processing}</p>
+          <p className="text-sm text-muted-foreground">{t.common.processing}</p>
         ) : total === 0 ? (
-          <p className="text-[12px] text-[var(--text-muted)]">{t.history.flowEmpty}</p>
+          <p className="text-sm text-muted-foreground">{t.history.flowEmpty}</p>
         ) : (
           <div
             data-testid="decision-flow-scroll"

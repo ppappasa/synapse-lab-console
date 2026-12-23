@@ -15,7 +15,7 @@ import { UserStatusInline } from "./StatusIndicator";
 import { TermsAgreement } from "./TermsAgreement";
 import { Timestamp } from "./Timestamp";
 import { Badge } from "./ui/badge";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 
 interface SignupReviewDetailProps {
   api: AdminApiClient;
@@ -152,7 +152,7 @@ export function SignupReviewDetail({
               busyText={t.common.processing}
               disabled={busy}
               onClick={() => void approve(detail)}
-              className={buttonVariants()}
+              variant="default"
             >
               {t.pending.approveConfirm}
             </BusyButton>

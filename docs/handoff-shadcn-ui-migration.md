@@ -13,7 +13,7 @@
 
 ## 1. 한 줄 요약
 
-결재 화면 2개와 공용 부품, 모든 화면의 배지와 목록 검색은 옮겼다. **남은 것은 나머지 화면의 버튼, 입력란, 팝업, 상태 색이다.**
+결재 화면 2개, 사용자·그룹·스킬 화면, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. **남은 것은 계정과 설정의 팝업, 설정 화면, 둘러보기 검색, 가입 화면, 감사 로그와 처리 이력이다.**
 
 ## 2. 사용자가 정한 것 (다시 묻지 않는다)
 
@@ -33,15 +33,19 @@
 | CSP 대응 | `main.tsx`와 `signup/main.tsx`의 `CSPProvider disableStyleElements` |
 | 결재 화면 | `ApprovalDesk`, `ReviewPane`, `AccountReviewPanel`, `SkillReviewPanel`과 각 `*Detail` |
 | 공용 부품 | `FilterMenu`, `PeriodFilter`, `ToolbarSearch`, `Pager`, `ActionConfirmModal` |
+| 목록 화면 | `ListScreen.tsx`의 `ScreenHeader`, `LedgerTable`, `LedgerRow`, `LedgerCell`, `DETAIL_FACTS`. 사용자·그룹·스킬이 쓴다 |
+| 팝업의 틀 | `ConsoleDialog`. `ActionConfirmModal`과 그룹 생성·수정 팝업이 쓴다. 남은 팝업도 이것으로 만든다 |
+| 처리 중 버튼 | `BusyButton`에 `variant`와 `size`를 준다. `buttonVariants()`를 `className`에 넣지 않는다(외곽선이 투명해진다) |
+| 상태 글자와 아이콘 | `StatusIndicator`, `SummaryHeaderStrip`, `DecisionTimeline`. 빨강만 남겼다 |
 | 배지의 뜻 | `components/badge-variant.ts` |
 
 ## 4. 남은 일
 
 순서는 제안이다. 화면 묶음마다 사용자에게 캡처를 보이고 확인받는다.
 
-1. **상태 글자와 아이콘**: `StatusIndicator.tsx`의 초록·주황(`--status-ok`, `--status-warn`)을 없앤다. 사용자 목록의 `활성화`, 스킬 상세의 `승인`, 머리말 건수(`SummaryHeaderStrip`)에 보인다.
-2. **사용자, 그룹, 스킬**: `App.tsx`(사용자 화면과 왼쪽 메뉴), `GroupsPanel`, `SkillsPanel`. 테두리 있는 옛 빨강 버튼(`btn-danger`)과 기본 입력란이 남아 있다.
-3. **팝업**: `AvatarPickerDialog`, `ContactVerificationDialog`, `PasswordChangeDialog`, `ProfileEditDialog`, `TempPasswordDialog`와 `GroupsPanel`, `TermsSettings`, `RecoveryRequestDetail` 안의 팝업은 `ui/dialog`를 쓰지 않는다.
+1. ~~상태 글자와 아이콘~~: 끝났다.
+2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)과 감사 로그(7번)다.
+3. **팝업**: `AvatarPickerDialog`, `ContactVerificationDialog`, `PasswordChangeDialog`, `ProfileEditDialog`, `TempPasswordDialog`와 `TermsSettings`, `RecoveryRequestDetail` 안의 팝업은 `ui/dialog`를 쓰지 않는다.
 4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `PasswordSettings`, `AccountSettings`와 공용 `ToggleSwitch`, `InfoTip`.
 5. **둘러보기**: `ContentBrowser`의 큰 검색창. 버튼 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
 6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `LoginAccountParts.tsx`.
@@ -87,7 +91,8 @@ node tools/console-check/check.mjs <캡처 폴더>
 
 - 2026-12-23: 콘솔 테스트 442개, 타입 검사, 빌드, CSP 검사, `console-check` 통과. Rust 소스는 바꾸지 않아 Rust 테스트는 돌리지 않았다.
 - `console-check`는 둘러보기, 결재, 감사 로그만 본다. 사용자, 그룹, 스킬, 처리 이력, 설정은 임시 스크립트로 한 번 캡처했고 저장소에는 없다.
-- 화면으로 보지 못한 것: 그룹 목록의 배지, 목록 위 안내 띠, 감사 결과 `거부`·`실패` 배지, 입력란이 더 있는 확인 창, 가입 화면.
+- 사용자, 그룹, 스킬은 라이트·다크·좁은 창(1100px)에서 임시 스크립트로 캡처해 확인했다(콘솔 오류와 가로 넘침 없음).
+- 화면으로 보지 못한 것: 감사 결과 `거부`·`실패` 배지, 입력란이 더 있는 확인 창, 가입 화면.
 - 콘솔 JavaScript는 약 172 kB에서 253 kB(gzip)로 늘었다(배지와 검색을 바꾸기 전 값).
 
 ## 8. 아직 정하지 않은 것

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
+import { BusyButton } from "./components/BusyButton";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { json } from "./testing/json";
 import { withSession } from "./testing/session";
@@ -153,5 +154,18 @@ describe("Confirmation dialog while submitting", () => {
     expect(confirm.getAttribute("aria-busy")).toBe("true");
     expect(within(confirm).getByTestId("busy-circle")).toBeTruthy();
     expect(confirm.textContent).toBe("삭제 확정, 처리 중...");
+  });
+});
+
+describe("Busy button in shadcn/ui's look", () => {
+  it("draws the outline with its own edge, not the transparent one of the base style", () => {
+    render(
+      <BusyButton variant="outline" size="sm" busy={false} busyText="처리 중...">
+        저장
+      </BusyButton>
+    );
+    const { classList } = screen.getByRole("button", { name: "저장" });
+    expect(classList.contains("border-border")).toBe(true);
+    expect(classList.contains("border-transparent")).toBe(false);
   });
 });

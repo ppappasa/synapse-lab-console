@@ -18,7 +18,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
 ## 1. Tech Stack & Packaging Rules
 
 - **Stack**: React 19 + TypeScript (strict) + Vite + Tailwind CSS 4 + shadcn/ui parts (`console/src/components/ui/`, Base UI edition, ADR-0064).
-- **shadcn/ui wins over the older colour, pill, button and size rules below** (ADR-0064): compose the parts in `components/ui/` and never edit them; use the theme names (`bg-background`, `text-muted-foreground`), `Badge` variants (`secondary` new or positive, `outline` change or information, `destructive` removal, refusal or secret-scan warning) and `Button` variants (`default` approves or confirms, `outline` otherwise, `destructive` for risk). Keep `CSPProvider disableStyleElements` in both entry points. Screens not yet moved keep the older tokens and `.btn-*` classes.
+- **shadcn/ui wins over the older colour, pill, button and size rules below** (ADR-0064): compose the parts in `components/ui/` and never edit them; use the theme names (`bg-background`, `text-muted-foreground`), `Badge` variants (`secondary` new or positive, `outline` change or information, `destructive` removal, refusal or secret-scan warning) and `Button` variants (`default` approves or confirms, `outline` otherwise, `destructive` for risk). Keep `CSPProvider disableStyleElements` in both entry points. A list screen is built from `components/ListScreen.tsx`, a popup from `ConsoleDialog`, and a button with a busy state is `BusyButton` with a `variant` (never `buttonVariants()` as its `className`). Status words and icons are neutral, red only for a negative state. Screens not yet moved keep the older tokens and `.btn-*` classes.
 - **Adding a part**: `npx shadcn@<pinned version> add <name>` in `console/`, then check that it brought no font, no external URL and no unlisted dependency.
 - **Icons**: `lucide-react` exclusively (`14px`, strokeWidth `2`–`2.2` for inline status indicators; `16px` for rail navigation).
 - **Zero external network dependencies**:
@@ -42,14 +42,14 @@ The admin console (`/console`) is an embedded static React SPA served directly b
 - **Light & dark mode**: Every screen, dark monolith code viewer, modal, and inspector must work cleanly in both modes.
 - **Orca inline status icon language**:
   - Always place a `14px` `lucide-react` status icon inline before entity identifiers and status labels:
-    - `PENDING` → `Clock` (`--status-warn`)
-    - `ACTIVE` → `CheckCircle2` (`--status-ok`)
-    - `LOCKED` → `Lock` (`--status-danger`)
-    - `REVOKED` / `REJECTED` → `Ban` (`--status-danger`)
-    - `BLOCKED` → `OctagonAlert` (`--status-danger`)
-    - Encrypted skill bundle → `Lock` (`--status-info`)
-    - Executable script present → `Terminal` (`--status-warn`)
-    - HPKE key issuance audit → `KeyRound` (`--status-info`)
+    - `PENDING` → `Clock` (grey)
+    - `ACTIVE` → `CheckCircle2` (grey)
+    - `LOCKED` → `Lock` (red)
+    - `REVOKED` / `REJECTED` → `Ban` (red)
+    - `BLOCKED` → `OctagonAlert` (red)
+    - Encrypted skill bundle → `Lock` (grey)
+    - Executable script present → `Terminal` (grey)
+    - HPKE key issuance audit → `KeyRound` (grey)
 - **Enterprise governance shell**:
   - Left rail: brand mark, grouped navigation (`결재` / `콘텐츠` / `운영` / `기록`; see `docs/design-console.md` §3), bottom admin session footer with theme toggle & logout.
   - Main sheet: page header (`h1` + one-line description + optional secondary bulk action), unified 4-column telemetry ribbon (no shadowed KPI cards), toolbar (search with IME guard + status filter), and split ledger + right inspector.

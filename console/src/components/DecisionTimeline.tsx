@@ -3,6 +3,7 @@ import type {
   ApprovalProfileChange,
   ContactRevealResponse,
 } from "../lib/api-client";
+import { Badge } from "@/components/ui/badge";
 import type { Failure } from "../lib/admin-errors";
 import { approvalActionLabel, getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActorName } from "./ActorName";
@@ -66,27 +67,27 @@ export function DecisionTimeline({
                 <span
                   data-testid="timeline-continues"
                   aria-hidden="true"
-                  className="absolute -top-2 left-1.5 h-[21px] w-0.5 bg-[var(--border-default)]"
+                  className="absolute -top-2 left-1.5 h-[21px] w-0.5 bg-border"
                 />
               )}
               {index < rows.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-[13px] left-1.5 top-[13px] w-0.5 bg-[var(--border-default)]"
+                  className="absolute -bottom-[13px] left-1.5 top-[13px] w-0.5 bg-border"
                 />
               )}
               <span
                 data-testid="timeline-dot"
                 aria-hidden="true"
-                className="absolute left-[3px] top-[9px] h-2 w-2 rounded-full bg-[var(--border-strong)]"
+                className="absolute left-[3px] top-[9px] h-2 w-2 rounded-full bg-ring"
               />
-              <div className="rounded-[var(--radius-sm)] px-2 py-1">
+              <div className="rounded-md px-2 py-1">
                 <div className="flex items-center gap-1.5 leading-[18px]">
-                  <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  <span className="text-sm font-medium text-foreground">
                     {t.history.profileChangeLabel}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   <div>
                     <Timestamp value={change.createdAt} />
                   </div>
@@ -98,8 +99,8 @@ export function DecisionTimeline({
                     />
                   </div>
                 </div>
-                <p className="mt-1 text-[12px] text-[var(--text-primary)]">
-                  <span className="text-[var(--text-muted)]">{t.history.profileChangeFields} </span>
+                <p className="mt-1 text-sm text-foreground">
+                  <span className="text-muted-foreground">{t.history.profileChangeFields} </span>
                   {change.fields.map((field) => fieldNames[field]).join(", ")}
                 </p>
               </div>
@@ -109,8 +110,8 @@ export function DecisionTimeline({
         const entry = row.entry;
         const current = currentId !== undefined && entry.id === currentId;
         const tone = approvalActionNegative(entry.action)
-          ? "text-[var(--status-danger)]"
-          : "text-[var(--text-primary)]";
+          ? "text-destructive"
+          : "text-foreground";
         return (
           <li
             key={entry.id}
@@ -122,38 +123,38 @@ export function DecisionTimeline({
               <span
                 data-testid="timeline-continues"
                 aria-hidden="true"
-                className="absolute -top-2 left-1.5 h-[21px] w-0.5 bg-[var(--border-default)]"
+                className="absolute -top-2 left-1.5 h-[21px] w-0.5 bg-border"
               />
             )}
             {index < rows.length - 1 && (
               // Runs from this dot's center to the next one's.
               <span
                 aria-hidden="true"
-                className="absolute -bottom-[13px] left-1.5 top-[13px] w-0.5 bg-[var(--border-default)]"
+                className="absolute -bottom-[13px] left-1.5 top-[13px] w-0.5 bg-border"
               />
             )}
             <span
               data-testid="timeline-dot"
               aria-hidden="true"
-              className="absolute left-[3px] top-[9px] h-2 w-2 rounded-full bg-[var(--border-strong)]"
+              className="absolute left-[3px] top-[9px] h-2 w-2 rounded-full bg-ring"
             />
             <div
-              className={`rounded-[var(--radius-sm)] px-2 py-1 ${
-                current ? "bg-[var(--surface-hover)]" : ""
+              className={`rounded-md px-2 py-1 ${
+                current ? "bg-muted" : ""
               }`}
             >
               <div className="flex items-center gap-1.5 leading-[18px]">
-                <span className={`text-[12.5px] font-semibold ${tone}`}>
+                <span className={`text-sm font-medium ${tone}`}>
                   {approvalActionLabel(entry.action, lang, targetType)}
                 </span>
                 {current && (
                   // Neutral on purpose: an accent color here reads like one of the status colors.
-                  <span className="rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-sheet)] px-1 text-[10.5px] font-medium leading-[14px] text-[var(--text-secondary)]">
+                  <Badge variant="outline" className="bg-background">
                     {t.history.selectedMarker}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+              <div className="mt-0.5 text-xs text-muted-foreground">
                 <div>
                   <Timestamp value={entry.createdAt} />
                 </div>
@@ -173,7 +174,7 @@ export function DecisionTimeline({
                 </div>
               </div>
               {entry.reason && (
-                <p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--text-primary)]">
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
                   {entry.reason}
                 </p>
               )}

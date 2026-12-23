@@ -1,22 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
-import { OctagonAlertIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { OctagonAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { BusyButton } from "./BusyButton";
+import { ConsoleDialog } from "./ConsoleDialog";
 
 export interface ActionConfirmModalProps {
   title: string;
@@ -62,7 +54,6 @@ export function ActionConfirmModal({
    */
   const [reauthArmed, setReauthArmed] = useState(false);
   const t = getMessages(lang);
-  const popup = useRef<HTMLDivElement>(null);
   const reasonInput = useRef<HTMLTextAreaElement>(null);
 
   const canSubmit =
@@ -77,106 +68,24 @@ export function ActionConfirmModal({
   }
 
   return (
-    <Dialog
-      open
-      // A press outside must not throw away a reason being written.
-      disablePointerDismissal
-      onOpenChange={(open, details) => {
-        if (open || submitting) return;
-        // Escape while composing Hangul ends the composition, not the dialog.
-        const event = details.event;
-        if (event instanceof KeyboardEvent && (event.isComposing || event.keyCode === 229)) return;
-        onCancel();
-      }}
-    >
-      <DialogContent
-        ref={popup}
-        showCloseButton={false}
-        // Never the password: focusing it is what lets the browser fill it in.
-        initialFocus={requireReason ? reasonInput : popup}
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-md"
-      >
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8 leading-snug">
-            {destructive && (
-              <OctagonAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
-            )}
-            {title}
-          </DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogClose
-          aria-label={t.common.close}
-          disabled={submitting}
-          render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" />}
-        >
-          <XIcon aria-hidden="true" />
-        </DialogClose>
-
-        {warning && (
-          <Alert role="note">
-            <TriangleAlertIcon aria-hidden="true" />
-            <AlertDescription>{warning}</AlertDescription>
-          </Alert>
-        )}
-
-        {children && <div className="[&>:first-child]:mt-0">{children}</div>}
-
-        {(requireReason || requireReauth) && (
-          <FieldGroup className="gap-4">
-            {requireReason && (
-              <Field>
-                <FieldLabel htmlFor="action-reason-input">{t.modal.reasonLabel}</FieldLabel>
-                <Textarea
-                  ref={reasonInput}
-                  id="action-reason-input"
-                  rows={3}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !isImeComposing(e)) {
-                      void handleSubmit();
-                    }
-                  }}
-                  placeholder={t.modal.reasonPlaceholder}
-                />
-              </Field>
-            )}
-            {requireReauth && (
-              <Field>
-                <FieldLabel htmlFor="action-reauth-input">{t.modal.reauthLabel}</FieldLabel>
-                <Input
-                  id="action-reauth-input"
-                  type="password"
-                  autoComplete="off"
-                  readOnly={!reauthArmed}
-                  onFocus={() => setReauthArmed(true)}
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-bwignore
-                  data-form-type="other"
-                  value={reauthPassword}
-                  onChange={(e) => setReauthPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isImeComposing(e)) {
-                      void handleSubmit();
-                    }
-                  }}
-                  placeholder={t.modal.reauthPlaceholder}
-                />
-              </Field>
-            )}
-          </FieldGroup>
-        )}
-
-        {errorMessage && (
-          <Alert variant="destructive">
-            <OctagonAlertIcon aria-hidden="true" />
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
-        )}
-
-        <DialogFooter>
+    <ConsoleDialog
+      title={
+        <>
+          {destructive && (
+            <OctagonAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+          )}
+          {title}
+        </>
+      }
+      description={description}
+      busy={submitting}
+      lang={lang}
+      // Never the password: focusing it is what lets the browser fill it in.
+      initialFocus={requireReason ? reasonInput : undefined}
+      className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+      onClose={onCancel}
+      footer={
+        <>
           <Button variant="outline" onClick={onCancel} disabled={submitting}>
             {t.common.cancel}
           </Button>
@@ -185,12 +94,75 @@ export function ActionConfirmModal({
             disabled={!canSubmit}
             busy={submitting}
             busyText={t.common.processing}
-            className={buttonVariants({ variant: destructive ? "destructive" : "default" })}
+            variant={destructive ? "destructive" : "default"}
           >
             {confirmLabel}
           </BusyButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      {warning && (
+        <Alert role="note">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription>{warning}</AlertDescription>
+        </Alert>
+      )}
+
+      {children && <div className="[&>:first-child]:mt-0">{children}</div>}
+
+      {(requireReason || requireReauth) && (
+        <FieldGroup className="gap-4">
+          {requireReason && (
+            <Field>
+              <FieldLabel htmlFor="action-reason-input">{t.modal.reasonLabel}</FieldLabel>
+              <Textarea
+                ref={reasonInput}
+                id="action-reason-input"
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !isImeComposing(e)) {
+                    void handleSubmit();
+                  }
+                }}
+                placeholder={t.modal.reasonPlaceholder}
+              />
+            </Field>
+          )}
+          {requireReauth && (
+            <Field>
+              <FieldLabel htmlFor="action-reauth-input">{t.modal.reauthLabel}</FieldLabel>
+              <Input
+                id="action-reauth-input"
+                type="password"
+                autoComplete="off"
+                readOnly={!reauthArmed}
+                onFocus={() => setReauthArmed(true)}
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
+                value={reauthPassword}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !isImeComposing(e)) {
+                    void handleSubmit();
+                  }
+                }}
+                placeholder={t.modal.reauthPlaceholder}
+              />
+            </Field>
+          )}
+        </FieldGroup>
+      )}
+
+      {errorMessage && (
+        <Alert variant="destructive">
+          <OctagonAlertIcon aria-hidden="true" />
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      )}
+    </ConsoleDialog>
   );
 }

@@ -75,7 +75,7 @@ const person = (id: string, loginId: string, status: "ACTIVE" | "PENDING") => ({
   createdAt: "2026-12-01T00:00:00Z",
 });
 
-const lines = (alert: HTMLElement) => [...alert.querySelectorAll("p")].map((p) => p.textContent);
+const lines = (alert: HTMLElement) => [...alert.querySelectorAll("[data-slot=alert-title], [data-slot=alert-description] > div")].map((p) => p.textContent);
 
 describe("Failure banner", () => {
   const PENDING = [person("usr_a", "alice.kim", "PENDING"), person("usr_b", "bob.lee", "PENDING")];

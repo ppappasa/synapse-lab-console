@@ -12,7 +12,7 @@ import { Fact, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
 import { Alert, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 
 export interface ReactivationDetailProps {
   api: AdminApiClient;
@@ -107,7 +107,7 @@ export function ReactivationDetail({
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className={buttonVariants()}
+              variant="default"
             >
               {t.pending.reactivationApprove}
             </BusyButton>

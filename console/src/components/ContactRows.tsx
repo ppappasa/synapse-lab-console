@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ContactRevealResponse } from "../lib/api-client";
 import { describeFailure, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
@@ -54,7 +55,7 @@ export function ContactRows({
 
   const email = revealed ? revealed.email : emailMasked;
   const phone = revealed ? revealed.phone : phoneMasked;
-  const valueClass = "break-all text-[var(--text-primary)]";
+  const valueClass = "break-all";
   return (
     <>
       <dt className={labelClassName}>{t.users.emailLabel}</dt>
@@ -68,27 +69,24 @@ export function ContactRows({
       {hasAny && (
         <dd className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {revealed ? (
-            <button
-              type="button"
-              onClick={() => setRevealed(null)}
-              className="btn-outline inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11.5px] font-medium"
-            >
-              <EyeOff className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+            <Button variant="outline" size="xs" onClick={() => setRevealed(null)}>
+              <EyeOff data-icon="inline-start" aria-hidden="true" />
               {t.common.contactHide}
-            </button>
+            </Button>
           ) : (
             <BusyButton
               busy={busy}
               busyText={t.common.processing}
               disabled={busy}
               onClick={() => void show()}
-              className="btn-outline inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11.5px] font-medium disabled:opacity-60"
+              variant="outline"
+              size="xs"
             >
-              {!busy && <Eye className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />}
+              {!busy && <Eye data-icon="inline-start" aria-hidden="true" />}
               {t.common.contactReveal}
             </BusyButton>
           )}
-          <span className="text-[11px] text-[var(--text-muted)]">{t.common.contactRevealNote}</span>
+          <span className="text-xs text-muted-foreground">{t.common.contactRevealNote}</span>
         </dd>
       )}
     </>

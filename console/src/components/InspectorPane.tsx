@@ -17,11 +17,11 @@ interface InspectorPaneProps {
  */
 export function InspectorPane({ header, footer, children }: InspectorPaneProps) {
   return (
-    <aside className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-[var(--border-default)] bg-[var(--surface-subtle)]">
+    <aside className="flex min-h-0 min-w-0 flex-1 flex-col border-l bg-background">
       {header && (
         <div
           data-testid="inspector-header"
-          className="shrink-0 border-b border-[var(--border-default)] py-4 pl-5 pr-12"
+          className="shrink-0 border-b py-4 pl-5 pr-12"
         >
           {header}
         </div>
@@ -32,7 +32,7 @@ export function InspectorPane({ header, footer, children }: InspectorPaneProps) 
       {footer && (
         <div
           data-testid="inspector-footer"
-          className="shrink-0 border-t border-[var(--border-default)] px-5 py-4"
+          className="shrink-0 border-t px-5 py-4"
         >
           {footer}
         </div>

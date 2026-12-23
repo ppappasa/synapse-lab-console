@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Eye, OctagonAlert, Terminal } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type {
   AdminApiClient,
   AdminSkillDetailResponse,
@@ -24,6 +29,7 @@ import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { DecisionFlow } from "./DecisionFlow";
 import { FilterMenu } from "./FilterMenu";
+import { DETAIL_FACTS, LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./ListScreen";
 import { Pager, useCursorPager } from "./Pager";
 import { ListToolbar, ToolbarSearch } from "./ToolbarSearch";
 import { PlaintextViewer } from "./PlaintextViewer";
@@ -53,11 +59,6 @@ type SkillAction =
   | { kind: "owner"; skill: AdminSkillSummaryDto; ownerLoginId: string }
   | { kind: "delete"; skill: AdminSkillSummaryDto }
   | { kind: "disable" | "enable"; skill: AdminSkillSummaryDto };
-
-const OUTLINE_BUTTON =
-  "btn-outline rounded-[var(--radius-sm)] px-2.5 py-1 text-[12px] font-medium disabled:opacity-40";
-const DANGER_BUTTON =
-  "rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--status-danger)] disabled:opacity-40";
 
 function modalCopy(action: SkillAction, t: ConsoleMessages) {
   const name = action.skill.name;
@@ -407,42 +408,31 @@ export function SkillsPanel({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-default)] px-6 py-4">
-        <div>
-          <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-            {t.skills.title}
-          </h1>
-          <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-            {t.skills.subtitle}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <HeaderSummaryPill
-            testId="skill-summary"
-            items={[
-              {
-                label: t.skills.summaryTotalLabel,
-                value: totalSkillCount !== undefined ? t.skills.summaryTotalCount(totalSkillCount) : "-",
-              },
-              {
-                label: t.skills.summaryActive,
-                value: activeSkillCount !== undefined ? activeSkillCount : "-",
-                tone: "ok",
-              },
-              {
-                label: t.skills.summaryInactive,
-                value: counts ? (counts.disabled ?? 0) : "-",
-                tone: "muted",
-              },
-              {
-                label: t.skills.summaryDeleted,
-                value: counts ? (counts.deleted ?? 0) : "-",
-                tone: counts && (counts.deleted ?? 0) > 0 ? "danger" : "muted",
-              },
-            ]}
-          />
-        </div>
-      </div>
+      <ScreenHeader title={t.skills.title} description={t.skills.subtitle}>
+        <HeaderSummaryPill
+          testId="skill-summary"
+          items={[
+            {
+              label: t.skills.summaryTotalLabel,
+              value: totalSkillCount !== undefined ? t.skills.summaryTotalCount(totalSkillCount) : "-",
+            },
+            {
+              label: t.skills.summaryActive,
+              value: activeSkillCount !== undefined ? activeSkillCount : "-",
+            },
+            {
+              label: t.skills.summaryInactive,
+              value: counts ? (counts.disabled ?? 0) : "-",
+              tone: "muted",
+            },
+            {
+              label: t.skills.summaryDeleted,
+              value: counts ? (counts.deleted ?? 0) : "-",
+              tone: counts && (counts.deleted ?? 0) > 0 ? "danger" : "muted",
+            },
+          ]}
+        />
+      </ScreenHeader>
 
       {counts && counts.blockedVersions > 0 && (
         <ConditionalStatusBanner
@@ -493,36 +483,23 @@ export function SkillsPanel({
         left={
           <div className="ledger-pane min-h-0 min-w-0">
             <div className="ledger-scroll">
-              <table className="w-full border-collapse text-left text-[12.5px]">
-                <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                  <tr className="h-[38px]">
-                    <th className="w-[36%] px-4 py-2">{t.skills.colName}</th>
-                    <th className="w-[30%] px-4 py-2">{t.skills.colOwner}</th>
-                    <th className="w-[34%] px-4 py-2">{t.skills.colVersion}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {skills.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={3}
-                        className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                      >
-                        {t.skills.empty}
-                      </td>
-                    </tr>
-                  )}
+              <LedgerTable
+                columns={[
+                  { label: t.skills.colName, className: "w-[36%]" },
+                  { label: t.skills.colOwner, className: "w-[30%]" },
+                  { label: t.skills.colVersion, className: "w-[34%]" },
+                ]}
+                empty={skills.length === 0 && t.skills.empty}
+              >
                   {skills.map((s) => {
                     const selected = selectedId === s.id;
                     return (
-                      <tr
+                      <LedgerRow
                         key={s.id}
-                        onClick={() => selectSkill(s.id)}
-                        className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                          selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                        }`}
+                        selected={selected}
+                        onSelect={() => selectSkill(s.id)}
                       >
-                        <td className="px-4 py-2.5">
+                        <LedgerCell>
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
@@ -531,7 +508,7 @@ export function SkillsPanel({
                                 selectSkill(s.id);
                               }}
                               title={s.name}
-                              className="min-w-0 cursor-pointer truncate text-left font-mono text-[12.5px] font-medium text-[var(--text-primary)]"
+                              className="min-w-0 cursor-pointer truncate text-left font-mono text-sm font-medium"
                             >
                               {s.name}
                             </button>
@@ -552,19 +529,19 @@ export function SkillsPanel({
                               </Badge>
                             )}
                           </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
+                        </LedgerCell>
+                        <LedgerCell>
                           {/* `이름 (아이디)`; the login ID alone when there is no name. */}
                           {s.ownerName ? (
                             <>
-                              <span className="text-[var(--text-primary)]">{s.ownerName}</span>{" "}
-                              <span className="font-mono text-[var(--text-muted)]">({s.ownerLoginId})</span>
+                              <span>{s.ownerName}</span>{" "}
+                              <span className="font-mono text-muted-foreground">({s.ownerLoginId})</span>
                             </>
                           ) : (
                             <span className="font-mono">{s.ownerLoginId}</span>
                           )}
-                        </td>
-                        <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-primary)]">
+                        </LedgerCell>
+                        <LedgerCell className="tabular-nums">
                           <span className="inline-flex items-center gap-2">
                             <span>{s.versionCount}</span>
                             {s.blockedVersionCount > 0 && (
@@ -583,12 +560,11 @@ export function SkillsPanel({
                               </Badge>
                             )}
                           </span>
-                        </td>
-                      </tr>
+                        </LedgerCell>
+                      </LedgerRow>
                     );
                   })}
-                </tbody>
-              </table>
+              </LedgerTable>
             </div>
             <Pager
               pager={pager}
@@ -603,7 +579,7 @@ export function SkillsPanel({
         right={
           !detail ? (
             <InspectorPane>
-              <p className="text-[12.5px] text-[var(--text-muted)]">{t.common.processing}</p>
+              <p className="text-sm text-muted-foreground">{t.common.processing}</p>
             </InspectorPane>
           ) : (
             <InspectorPane
@@ -613,7 +589,7 @@ export function SkillsPanel({
                     status={detail.skill.status}
                     blockedVersionCount={detail.skill.blockedVersionCount}
                   />
-                  <h2 className="break-all font-mono text-[15px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                  <h2 className="break-all font-mono text-lg font-semibold tracking-tight">
                     {detail.skill.name}
                   </h2>
                 </div>
@@ -621,7 +597,7 @@ export function SkillsPanel({
               footer={
                 live && canManageAll && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
+                    <Input
                       type="text"
                       aria-label={t.skills.newOwnerAria}
                       placeholder={t.skills.newOwnerPlaceholder}
@@ -630,58 +606,55 @@ export function SkillsPanel({
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !isImeComposing(e)) requestOwnerChange();
                       }}
-                      className="min-w-[140px] flex-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2.5 py-1 text-[12px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                      className="w-auto min-w-[140px] flex-1"
                     />
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
                       disabled={!ownerInput.trim() || busy}
                       onClick={requestOwnerChange}
-                      className={OUTLINE_BUTTON}
                     >
                       {t.skills.changeOwner}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant={disabled ? "outline" : "destructive"}
                       disabled={busy}
                       onClick={() =>
                         choose({ kind: disabled ? "enable" : "disable", skill: detail.skill })
                       }
-                      className={disabled ? OUTLINE_BUTTON : DANGER_BUTTON}
                     >
                       {disabled ? t.skills.enableSkill : t.skills.disableSkill}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="destructive"
                       disabled={busy}
                       onClick={() => choose({ kind: "delete", skill: detail.skill })}
-                      className={DANGER_BUTTON}
                     >
                       {t.skills.deleteSkill}
-                    </button>
+                    </Button>
                   </div>
                 )
               }
             >
               <div className="space-y-4">
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-4">
-                  <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-                    <dt className="text-[var(--text-muted)]">{t.skills.packageIdLabel}</dt>
-                    <dd className="break-all font-mono text-[var(--text-secondary)]">
+                <div className="rounded-lg border p-4">
+                  <dl className={DETAIL_FACTS}>
+                    <dt className="text-muted-foreground">{t.skills.packageIdLabel}</dt>
+                    <dd className="break-all font-mono">
                       {detail.skill.id}
                     </dd>
-                    <dt className="text-[var(--text-muted)]">{t.skills.ownerLabel}</dt>
-                    <dd className="break-all text-[var(--text-primary)]">
+                    <dt className="text-muted-foreground">{t.skills.ownerLabel}</dt>
+                    <dd className="break-all">
                       {detail.skill.ownerName || "-"}{" "}
-                      <span className="font-mono text-[var(--text-muted)]">
+                      <span className="font-mono text-muted-foreground">
                         ({detail.skill.ownerLoginId})
                       </span>
                     </dd>
-                    <dt className="text-[var(--text-muted)]">{t.skills.policyLabel}</dt>
-                    <dd className="text-[var(--text-primary)]">
+                    <dt className="text-muted-foreground">{t.skills.policyLabel}</dt>
+                    <dd>
                       {t.skills.policyValue(detail.skill.contributionPolicy)}
                     </dd>
-                    <dt className="text-[var(--text-muted)]">{t.skills.statsLabel}</dt>
-                    <dd className="tabular-nums text-[var(--text-primary)]">
+                    <dt className="text-muted-foreground">{t.skills.statsLabel}</dt>
+                    <dd className="tabular-nums">
                       {t.skills.statsValue(
                         detail.skill.stats.downloadCount,
                         detail.skill.stats.installerCount,
@@ -689,8 +662,8 @@ export function SkillsPanel({
                         detail.skill.stats.popularityRank
                       )}
                     </dd>
-                    <dt className="text-[var(--text-muted)]">{t.skills.scopeLabel}</dt>
-                    <dd className="text-[var(--text-primary)]">
+                    <dt className="text-muted-foreground">{t.skills.scopeLabel}</dt>
+                    <dd>
                       {detail.skill.visibility === "groups" ? (
                         detail.skill.allowedGroups && detail.skill.allowedGroups.length > 0 ? (
                           <span className="inline-flex flex-wrap gap-1">
@@ -710,59 +683,46 @@ export function SkillsPanel({
                   </dl>
 
                   {live && canManageAll && !editingScope && (
-                    <div className="mt-3 border-t border-[var(--border-soft)] pt-2.5">
-                      <button
-                        type="button"
+                    <div className="mt-3 border-t pt-2.5">
+                      <Button
+                        variant="outline"
                         disabled={busy || scopeBusy}
                         onClick={() => void startScopeEdit()}
-                        className={OUTLINE_BUTTON}
                       >
                         {t.skills.scopeEdit}
-                      </button>
+                      </Button>
                     </div>
                   )}
 
                   {live && canManageAll && editingScope && (
-                    <div className="mt-3 space-y-2.5 border-t border-[var(--border-soft)] pt-3 text-[12px]">
-                      <div className="flex items-center gap-4">
-                        <label className="flex items-center gap-1.5 text-[var(--text-primary)]">
-                          <input
-                            type="radio"
-                            name="skill-scope-visibility"
-                            checked={scopeVisibility === "org"}
-                            onChange={() => {
-                              setScopeVisibility("org");
-                              setScopeError(null);
-                            }}
-                          />
+                    <div className="mt-3 space-y-2.5 border-t pt-3 text-sm">
+                      <RadioGroup
+                        aria-label={t.skills.scopeLabel}
+                        value={scopeVisibility}
+                        onValueChange={(next) => {
+                          setScopeVisibility(next as ApiSkillScope);
+                          setScopeError(null);
+                        }}
+                        className="flex gap-4"
+                      >
+                        <label className="flex items-center gap-2">
+                          <RadioGroupItem value="org" />
                           <span>{t.skills.scopeOrg}</span>
                         </label>
-                        <label className="flex items-center gap-1.5 text-[var(--text-primary)]">
-                          <input
-                            type="radio"
-                            name="skill-scope-visibility"
-                            checked={scopeVisibility === "groups"}
-                            onChange={() => {
-                              setScopeVisibility("groups");
-                              setScopeError(null);
-                            }}
-                          />
+                        <label className="flex items-center gap-2">
+                          <RadioGroupItem value="groups" />
                           <span>{t.skills.scopeGroups}</span>
                         </label>
-                      </div>
+                      </RadioGroup>
                       {scopeVisibility === "groups" && (
-                        <div className="max-h-40 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-2">
+                        <div className="flex max-h-40 flex-col gap-2 overflow-y-auto rounded-lg border p-2.5">
                           {availableGroups.map((grp) => (
-                            <label
-                              key={grp.id}
-                              className="flex items-center gap-2 text-[12px] text-[var(--text-primary)]"
-                            >
-                              <input
-                                type="checkbox"
+                            <label key={grp.id} className="flex items-center gap-2">
+                              <Checkbox
                                 checked={scopeGroupIds.has(grp.id)}
-                                onChange={(e) => {
+                                onCheckedChange={(on) => {
                                   const next = new Set(scopeGroupIds);
-                                  if (e.target.checked) next.add(grp.id);
+                                  if (on) next.add(grp.id);
                                   else next.delete(grp.id);
                                   setScopeGroupIds(next);
                                   setScopeError(null);
@@ -774,25 +734,26 @@ export function SkillsPanel({
                         </div>
                       )}
                       {scopeError && (
-                        <p role="alert" className="text-[11.5px] text-[var(--status-danger)]">
+                        <p role="alert" className="text-sm text-destructive">
                           {scopeError}
                         </p>
                       )}
                       <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           disabled={scopeBusy}
                           onClick={() => setEditingScope(false)}
-                          className="rounded-[var(--radius-sm)] px-2.5 py-1 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
                         >
                           {t.skills.scopeCancel}
-                        </button>
+                        </Button>
                         <BusyButton
                           busy={scopeBusy}
                           busyText={t.common.processing}
                           disabled={scopeBusy}
                           onClick={() => void saveGlobalScope()}
-                          className="btn-outline rounded-[var(--radius-sm)] px-3 py-1 text-[11.5px] font-semibold disabled:opacity-40"
+                          variant="default"
+                          size="sm"
                         >
                           {t.skills.scopeSave}
                         </BusyButton>
@@ -801,7 +762,7 @@ export function SkillsPanel({
                   )}
 
                   {live && !canManageAll && detail.skill.visibility === "groups" && leaderGroups.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[var(--border-soft)] pt-2.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-2.5">
                       {leaderGroups.map((lg) => {
                         const included = (detail.skill.allowedGroups ?? []).some(
                           (ag) => ag.id === lg.id
@@ -813,7 +774,8 @@ export function SkillsPanel({
                             busyText={t.common.processing}
                             disabled={scopeBusy}
                             onClick={() => void toggleLeaderGroupScope(lg.id, !included)}
-                            className={included ? DANGER_BUTTON : OUTLINE_BUTTON}
+                            variant={included ? "destructive" : "outline"}
+                            size="sm"
                           >
                             {included
                               ? t.skills.scopeLeaderExclude(lg.name)
@@ -825,24 +787,24 @@ export function SkillsPanel({
                   )}
 
                   {detail.skill.ownerStatus !== "ACTIVE" && (
-                    <p className="mt-3 rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-2 text-[12px] text-[var(--status-danger)]">
+                    <Alert variant="destructive" role="note" className="mt-3">
+                      <OctagonAlert aria-hidden="true" />
+                      <AlertDescription>
                       {t.skills.ownerInactiveWarning(
                         userStatusLabel(detail.skill.ownerStatus, false, lang)
                       )}
-                    </p>
+                      </AlertDescription>
+                    </Alert>
                   )}
 
                   {disabled && (
-                    <p
-                      role="note"
-                      className="mt-3 rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-2.5 py-2 text-[12px] text-[var(--text-primary)]"
-                    >
-                      {t.skills.disabledNotice}
-                    </p>
+                    <Alert role="note" className="mt-3">
+                      <AlertDescription>{t.skills.disabledNotice}</AlertDescription>
+                    </Alert>
                   )}
 
                   {!live && (
-                    <p className="mt-3 text-[12px] text-[var(--text-muted)]">
+                    <p className="mt-3 text-sm text-muted-foreground">
                       {t.skills.deletedSkillNotice(formatDateTime(detail.skill.deletedAt, ""))}
                     </p>
                   )}
@@ -852,23 +814,21 @@ export function SkillsPanel({
                   <article
                     key={v.id}
                     aria-label={t.skills.versionAria(v.id)}
-                    className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-4"
+                    className="rounded-lg border p-4"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="break-all font-mono text-[12.5px] font-semibold text-[var(--text-primary)]">
+                          <h3 className="break-all font-mono text-sm font-semibold">
                             {v.versionNumber ? `${t.skills.versionNumber(v.versionNumber)} · ` : ""}
                             {v.id}
                           </h3>
-                          <span className="text-[11.5px]">
-                            <SkillVersionStatusInline status={v.status} lang={lang} />
-                          </span>
+                          <SkillVersionStatusInline status={v.status} lang={lang} badge />
                           {v.isContribution && (
                             <Badge variant="outline">{t.skills.contributionBadge}</Badge>
                           )}
                         </div>
-                        <p className="tabular-nums mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                        <p className="tabular-nums mt-0.5 text-sm text-muted-foreground">
                           <Timestamp value={v.createdAt} />
                           {v.publishedByLoginId && (
                             <span> · {t.skills.versionPublisher(v.publishedByLoginId)}</span>
@@ -876,8 +836,9 @@ export function SkillsPanel({
                         </p>
                       </div>
                       {live && canManageAll && (v.status === "ACTIVE" || v.status === "BLOCKED") && (
-                        <button
-                          type="button"
+                        <Button
+                          variant={v.status === "BLOCKED" ? "outline" : "destructive"}
+                          size="sm"
                           disabled={busy}
                           onClick={() =>
                             choose({
@@ -886,29 +847,29 @@ export function SkillsPanel({
                               target: v,
                             })
                           }
-                          className={v.status === "BLOCKED" ? OUTLINE_BUTTON : DANGER_BUTTON}
                         >
                           {v.status === "BLOCKED"
                             ? t.skills.unblockVersion
                             : t.skills.blockVersion}
-                        </button>
+                        </Button>
                       )}
                     </div>
 
                     {live && v.status === "PENDING" && (
-                      <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+                      <p className="mt-2 text-sm text-muted-foreground">
                         {t.skills.pendingNotice}
                       </p>
                     )}
 
                     {v.autoRejection && (
-                      <div className="mt-2.5 rounded-[var(--radius-sm)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] text-[var(--status-danger)]">
-                        <p>
+                      <Alert variant="destructive" role="note" className="mt-2.5">
+                        <AlertTitle>
                           {t.skills.autoRejectionTitle(
                             v.autoRejection.rulesVersion,
                             v.autoRejection.totalFindings
                           )}
-                        </p>
+                        </AlertTitle>
+                        <AlertDescription>
                         <ul className="mt-1 space-y-0.5">
                           {v.autoRejection.findings.map((f) => (
                             <li key={`${f.path}:${f.line}:${f.ruleId}`} className="break-all">
@@ -923,26 +884,31 @@ export function SkillsPanel({
                             )}
                           </p>
                         )}
-                      </div>
+                        </AlertDescription>
+                      </Alert>
                     )}
 
                     {v.rejectionReason && !v.autoRejection && (
-                      <p className="mt-2.5 whitespace-pre-wrap break-words rounded-[var(--radius-sm)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] text-[var(--status-danger)]">
-                        {t.skills.rejectionReasonPrefix(v.rejectionReason)}
-                      </p>
+                      <Alert variant="destructive" role="note" className="mt-2.5">
+                        <AlertDescription className="whitespace-pre-wrap break-words">
+                          {t.skills.rejectionReasonPrefix(v.rejectionReason)}
+                        </AlertDescription>
+                      </Alert>
                     )}
 
                     {v.blockReason && (
-                      <p className="mt-2.5 rounded-[var(--radius-sm)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 whitespace-pre-wrap text-[12px] text-[var(--status-danger)]">
-                        {t.skills.blockReasonPrefix(v.blockReason)}
-                      </p>
+                      <Alert variant="destructive" role="note" className="mt-2.5">
+                        <AlertDescription className="whitespace-pre-wrap break-words">
+                          {t.skills.blockReasonPrefix(v.blockReason)}
+                        </AlertDescription>
+                      </Alert>
                     )}
 
-                    <p className="mt-2 whitespace-pre-wrap text-[12.5px] text-[var(--text-primary)]">
+                    <p className="mt-2 whitespace-pre-wrap text-sm">
                       {v.description}
                     </p>
                     {v.releaseNotes && (
-                      <p className="mt-1 whitespace-pre-wrap text-[12px] text-[var(--text-secondary)]">
+                      <p className="mt-1 whitespace-pre-wrap text-sm">
                         {v.releaseNotes}
                       </p>
                     )}
@@ -950,18 +916,18 @@ export function SkillsPanel({
                     {v.skills.map((bundled) => (
                       <div
                         key={bundled.name}
-                        className="mt-3 border-t border-[var(--border-soft)] pt-2.5"
+                        className="mt-3 border-t pt-2.5"
                       >
-                        <h4 className="font-mono text-[12px] font-semibold text-[var(--text-primary)]">
+                        <h4 className="font-mono text-sm font-semibold">
                           {bundled.name}
                         </h4>
-                        <p className="mt-0.5 whitespace-pre-wrap text-[11.5px] text-[var(--text-muted)]">
+                        <p className="mt-0.5 whitespace-pre-wrap text-sm text-muted-foreground">
                           {bundled.description}
                         </p>
-                        <ul className="mt-2 divide-y divide-[var(--border-soft)] rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--surface-subtle)] px-2.5">
+                        <ul className="mt-2 divide-y rounded-md border px-2.5">
                           {bundled.files.map((f) => (
-                            <li key={f.path} className="flex items-center gap-2 py-1.5 text-[12px]">
-                              <span className="min-w-0 flex-1 break-all font-mono text-[var(--text-primary)]">
+                            <li key={f.path} className="flex items-center gap-2 py-1.5 text-sm">
+                              <span className="min-w-0 flex-1 break-all font-mono">
                                 {f.path}
                               </span>
                               {f.executable && (
@@ -973,19 +939,19 @@ export function SkillsPanel({
                               {f.classification === "binary" && (
                                 <Badge variant="outline">{t.skills.binaryBadge}</Badge>
                               )}
-                              <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                              <span className="tabular-nums text-xs text-muted-foreground">
                                 {f.size} B
                               </span>
                               {live && (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="outline"
+                                  size="xs"
                                   onClick={() => void openFile(v.id, bundled.name, f.path)}
                                   aria-label={t.skills.viewFileAria(bundled.name, f.path)}
-                                  className="btn-outline inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium"
                                 >
-                                  <Eye className="h-3 w-3" aria-hidden="true" />
+                                  <Eye data-icon="inline-start" aria-hidden="true" />
                                   <span>{t.skills.viewFile}</span>
-                                </button>
+                                </Button>
                               )}
                             </li>
                           ))}

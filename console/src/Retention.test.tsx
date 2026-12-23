@@ -322,7 +322,7 @@ describe("Server policy settings apply without a save button", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: "신규 스킬 접수" }));
     const alert = await screen.findByRole("alert");
-    expect(alert.querySelector("p")?.textContent).toBe("신규 스킬 접수 설정을 바꾸지 못했습니다.");
+    expect(alert.querySelector("[data-slot=alert-title]")?.textContent).toBe("신규 스킬 접수 설정을 바꾸지 못했습니다.");
   });
 
   it("sends quick changes one after another, each on the version just returned", async () => {
@@ -355,7 +355,7 @@ describe("Server policy settings apply without a save button", () => {
     fireEvent.click(signup);
     fireEvent.click(signup);
     const alert = await screen.findByRole("alert");
-    expect([...alert.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+    expect([...alert.querySelectorAll("[data-slot=alert-title], [data-slot=alert-description] > div")].map((p) => p.textContent)).toEqual([
       "신규 사용자 접수 설정을 바꾸지 못했습니다.",
       "다른 곳에서 먼저 변경되어 처리하지 않았습니다.",
       "다시 불러온 내용을 확인해 주세요.",
