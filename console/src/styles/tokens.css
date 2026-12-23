@@ -321,86 +321,93 @@
   --avatar-c-brown-warm: #573222;
 }
 
+/*
+ * Dark theme (issue #72): VS Code Dark+ colours. The five UI colours below come from the
+ * adehone client's Dark+ theme file (an unofficial port of the VS Code default theme, MIT):
+ *   background / editor surface #1e1e1e, popover #252526, border #303031,
+ *   foreground #d4d4d4, popover foreground #cccccc.
+ * Every other token is derived from these, neutral grey with no blue cast. The orange accent stays.
+ */
 .dark {
-  --surface-canvas: #121418;
-  --surface-rail: #171a20;
-  --surface-sheet: #1c2027;
-  --surface-subtle: #222730;
-  --surface-hover: #262c36;
+  --surface-canvas: #181818;
+  --surface-rail: #252526;
+  --surface-sheet: #1e1e1e;
+  --surface-subtle: #252526;
+  --surface-hover: #2a2d2e;
 
-  --border-default: #2e3542;
-  --border-strong: #414b5c;
-  --border-soft: #252b36;
-  --border-faint: #20262f;
+  --border-default: #303031;
+  --border-strong: #4a4a4c;
+  --border-soft: #2a2a2b;
+  --border-faint: #262627;
 
-  --text-primary: #eceff4;
-  --text-secondary: #c2c9d4;
-  --text-muted: #8b95a5;
-  --text-soft: #aab3c0;
+  --text-primary: #d4d4d4;
+  --text-secondary: #cccccc;
+  --text-muted: #9a9a9a;
+  --text-soft: #a8a8a8;
 
   --accent-primary: #f07b32;
   --accent-primary-hover: #e06a22;
   --accent-primary-active: #cf5c17;
   --accent-primary-fg: #14100c;
-  --accent-soft: #312319;
+  --accent-soft: #33261c;
   --accent-ink: #f7a56e;
 
-  --btn-hover: #262c36;
-  --btn-active: #2e3542;
+  --btn-hover: #2a2d2e;
+  --btn-active: #37373d;
   --danger-border: #6b3a3c;
-  --danger-hover: #2a1819;
-  --danger-active: #3a1f20;
+  --danger-hover: #2b1a1b;
+  --danger-active: #3a2021;
   --status-danger-hover: #e66a60;
   --status-danger-active: #d95a50;
 
-  --nav-selected: #1c2027;
-  --nav-selected-border: #2e3542;
+  --nav-selected: #37373d;
+  --nav-selected-border: #454547;
   --row-bar: #f07b32;
 
-  --count-bg: #eceff4;
-  --count-fg: #171717;
+  --count-bg: #d4d4d4;
+  --count-fg: #1e1e1e;
 
-  --pill-ok-bg: #172b20;
+  --pill-ok-bg: #1a2b21;
   --pill-ok-border: #2f6b47;
   --pill-ok-fg: #5bd18b;
-  --pill-warn-bg: #2d2415;
+  --pill-warn-bg: #2d2515;
   --pill-warn-border: #6b5320;
   --pill-warn-fg: #f0b45a;
-  --pill-danger-bg: #321a1b;
+  --pill-danger-bg: #331c1d;
   --pill-danger-border: #6b3a3c;
   --pill-danger-fg: #f27b72;
-  --pill-neutral-bg: #262c36;
-  --pill-neutral-fg: #eceff4;
-  --pill-muted-bg: #222730;
-  --pill-muted-border: #2e3542;
-  --pill-muted-fg: #aab3c0;
-  --pill-outline-bg: #1c2027;
-  --pill-outline-border: #2e3542;
-  --pill-outline-fg: #aab3c0;
+  --pill-neutral-bg: #2d2d30;
+  --pill-neutral-fg: #d4d4d4;
+  --pill-muted-bg: #252526;
+  --pill-muted-border: #303031;
+  --pill-muted-fg: #a8a8a8;
+  --pill-outline-bg: #1e1e1e;
+  --pill-outline-border: #303031;
+  --pill-outline-fg: #a8a8a8;
 
-  --monolith-bg: #11141a;
-  --monolith-border: #2a3140;
-  --monolith-text: #eceff4;
-  --monolith-muted: #8b95a5;
-  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --monolith-bg: #141414;
+  --monolith-border: #303031;
+  --monolith-text: #d4d4d4;
+  --monolith-muted: #9a9a9a;
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
 
   --status-ok: #5bd18b;
-  --status-ok-soft: #172b20;
+  --status-ok-soft: #1a2b21;
   --status-warn: #f0b45a;
-  --status-warn-soft: #2d2415;
+  --status-warn-soft: #2d2515;
   --status-danger: #f27b72;
-  --status-danger-soft: #321a1b;
+  --status-danger-soft: #331c1d;
   --status-danger-fg: #14100c;
   --status-info: #6da3f8;
   --text-link: #6da3f8;
-  --status-info-soft: #182538;
+  --status-info-soft: #1c2636;
 
-  --overlay-backdrop: rgba(7, 9, 13, 0.72);
+  --overlay-backdrop: rgba(0, 0, 0, 0.62);
   /* The bubble turns light on the dark theme so it still stands out from the sheet */
-  --tooltip-bg: #e7ebf1;
-  --tooltip-fg: #14171d;
-  --switch-track-off: #3a4252;
-  --switch-track-on: #64748b;
+  --tooltip-bg: #d4d4d4;
+  --tooltip-fg: #1e1e1e;
+  --switch-track-off: #4a4a4c;
+  --switch-track-on: #858585;
   --switch-thumb: #ffffff;
 }
 
