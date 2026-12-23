@@ -103,13 +103,10 @@ describe("Phone verification on the account page", () => {
   });
 
   it("TEST-PHONE-008 says why a text cannot be asked for", async () => {
-    const onError = renderAccount(
-      fakeServer({ verified: false, available: true }, [409, "unsupported_number"]),
-    );
+    renderAccount(fakeServer({ verified: false, available: true }, [409, "unsupported_number"]));
     fireEvent.click(await screen.findByRole("button", { name: "인증하기" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "코드 보내기" }));
-    await waitFor(() => expect(onError).toHaveBeenCalled());
-    expect(JSON.stringify(onError.mock.calls[0])).toContain("보낼 수 없는 번호");
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("보낼 수 없는 번호");
   });
 });

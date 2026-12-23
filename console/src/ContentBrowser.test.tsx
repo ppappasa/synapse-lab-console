@@ -172,6 +172,24 @@ describe("Reading a skill", () => {
     expect(text).toHaveBeenCalledTimes(1);
   });
 
+  it("holds the page's place until the skill and then its text arrive", async () => {
+    const c = client();
+    let skillArrives!: () => void;
+    let textArrives!: () => void;
+    c.get.mockReturnValue(new Promise((r) => (skillArrives = () => r(detail() as never))));
+    c.text.mockReturnValue(new Promise((r) => (textArrives = () => r("# 시작"))));
+    await open(c);
+    expect(await screen.findByRole("status", { name: "불러오는 중..." })).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
+    await act(async () => skillArrives());
+    const panel = await screen.findByRole("tabpanel");
+    expect(within(panel).getByRole("status", { name: "불러오는 중..." })).toBeTruthy();
+    await waitFor(() => expect(c.text).toHaveBeenCalledTimes(1));
+    await act(async () => textArrives());
+    expect(await screen.findByRole("heading", { level: 2, name: "시작" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("opens a file only when chosen, and never a binary one", async () => {
     const { text } = await open();
     await screen.findByRole("heading", { level: 2, name: "시작" });

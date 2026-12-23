@@ -56,7 +56,7 @@ function fillNew() {
   type("이메일 (선택)", "jane.doe@corp.example.com");
   type("전화번호 (선택)", "010-1234-5678");
   type("사용 목적", "프로젝트 개발에 사용합니다");
-  fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+  fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
 }
 
 describe("Signup web page (issue #78, ADR-0035)", () => {
@@ -69,7 +69,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     const submit = screen.getByRole("button", { name: "가입 신청" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     // The terms alone do not switch the button on: the required boxes must be filled as well.
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     expect(submit.disabled).toBe(true);
   });
 
@@ -77,7 +77,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     page({ [GET_SETTINGS]: () => json(SETTINGS) });
     await screen.findByTestId("terms-text");
     const submit = screen.getByRole("button", { name: "가입 신청" }) as HTMLButtonElement;
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     type("아이디", "jane.doe");
     type("비밀번호", "StrongPass!2026");
     type("이름", "제인");
@@ -91,7 +91,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     type("이름", "   ");
     expect(submit.disabled).toBe(true);
     type("이름", "제인");
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     expect(submit.disabled).toBe(true);
   });
 
@@ -106,7 +106,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     type("비밀번호 확인", "StrongPass!2026");
     type("이름", "제인");
     type("사용 목적", "프로젝트 개발에 사용합니다");
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
     expect(await screen.findByText("신청이 접수되었습니다")).toBeTruthy();
     const post = calls.find((c) => c.url === "/v1/synapse-lab/signups")!;
@@ -158,7 +158,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     type("사용 목적", "짧음");
     fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
     expect(await screen.findByText("비밀번호가 서로 다릅니다.")).toBeTruthy();
-    expect(screen.getByText("10~500자로 적어 주세요.", { selector: "p[role=alert]" })).toBeTruthy();
+    expect(screen.getByText("10~500자로 적어 주세요.", { selector: "[role=alert]" })).toBeTruthy();
     expect(calls.filter((c) => c.url === "/v1/synapse-lab/signups")).toHaveLength(0);
   });
 
@@ -248,7 +248,9 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
     expect(await screen.findByText("개인정보·이용 약관 (2026-12-v2)")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("약관이 바뀌었습니다");
-    expect((screen.getByLabelText("위 약관을 읽었으며 동의합니다.") as HTMLInputElement).checked).toBe(false);
+    expect(
+      screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }).getAttribute("aria-checked")
+    ).toBe("false");
     expect((screen.getByLabelText("이름") as HTMLInputElement).value).toBe("제인");
   });
 
@@ -301,7 +303,7 @@ describe("Signup web page (issue #78, ADR-0035)", () => {
     type("이메일 (선택)", "jane.doe@corp.example.com");
     type("전화번호 (선택)", "+82 10-1234-5678");
     type("사용 목적", "프로젝트 개발에 사용합니다");
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     fireEvent.click(screen.getByRole("button", { name: "다시 신청" }));
     expect(await screen.findByText("신청이 접수되었습니다")).toBeTruthy();
     const post = calls.find((c) => c.url === "/v1/synapse-lab/signups/resubmit")!;
@@ -475,7 +477,7 @@ describe("Recovery pages (ADR-0044, ADR-0049)", () => {
     const { api, calls } = recoveryApi({}, []);
     render(<RecoveryPage kind="password" language="ko" client={api} />);
     expect(screen.getByText("Synapse Lab 비밀번호 찾기")).toBeTruthy();
-    expect(screen.getByText("지금은 관리자에게 요청해 주세요")).toBeTruthy();
+    expect(await screen.findByText("지금은 관리자에게 요청해 주세요")).toBeTruthy();
     expect(screen.getAllByText(/임시 비밀번호를 따로 전달/).length).toBeGreaterThan(0);
     await waitFor(() => expect(calls.length).toBe(1));
     // The administrator request is there without any other method (ADR-0053).
@@ -486,7 +488,7 @@ describe("Recovery pages (ADR-0044, ADR-0049)", () => {
     cleanup();
     render(<RecoveryPage kind="loginId" language="en" client={api} />);
     expect(screen.getByText("Synapse Lab ID help")).toBeTruthy();
-    expect(screen.getByText(/name and department/)).toBeTruthy();
+    expect(await screen.findByText(/name and department/)).toBeTruthy();
   });
 
   it("asks an administrator without any other method and says only that it was received", async () => {

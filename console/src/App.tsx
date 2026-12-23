@@ -4,21 +4,25 @@ import {
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
-  FileClock,
   History,
+  Inbox,
   LogOut,
   OctagonAlert,
   Package,
-  PackageCheck,
   Settings,
   ShieldCheck,
-  UserCheck,
-  UserRound,
   UsersRound,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { SidebarFooter, SidebarHeader } from "@/components/ui/sidebar";
 import {
   AdminApiClient,
   ApiClientError,
@@ -51,7 +55,9 @@ import { useIdleSignOut } from "./lib/idle-sign-out";
 import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
+import { BrandHeading } from "./components/BrandHeading";
 import { BusyButton } from "./components/BusyButton";
+import { FormAlert } from "./components/FormAlert";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -71,6 +77,7 @@ import { TermsSettings } from "./components/TermsSettings";
 import { ServerInfoSettings } from "./components/ServerInfoSettings";
 import { orderSettingsSections, SettingsNav, type SettingsSection } from "./components/SettingsNav";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
+import { SettingsCard, SettingsRow } from "./components/SettingsList";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
 import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
@@ -81,6 +88,7 @@ import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/Summary
 import { ResizeHandle } from "./components/ResizeHandle";
 import { useResizableWidth } from "./components/useResizableWidth";
 import { useRailFold } from "./components/useRailFold";
+import { RailMenu, RailSidebar } from "./components/RailSidebar";
 import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
@@ -169,13 +177,13 @@ const SUMMARY_POLL_MS = 60_000;
 
 // Menu visibility only (docs/group-management-design.md §2, §6); the server enforces every permission.
 const NAV_ITEMS = [
-  { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
-  { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
-  { id: "skills", group: "content", Icon: Package, roles: [], allowAll: true },
-  { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
-  { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
-  { id: "history", group: "records", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
-  { id: "audit", group: "records", Icon: FileClock, roles: AUDIT_ROLES },
+  { id: "pending", group: "inbox", roles: USER_ROLES, deputies: ["user"], allowLeader: true },
+  { id: "reviews", group: "inbox", roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
+  { id: "skills", group: "content", roles: [], allowAll: true },
+  { id: "users", group: "operations", roles: USER_ROLES },
+  { id: "groups", group: "operations", roles: [], allowAll: true },
+  { id: "history", group: "records", roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
+  { id: "audit", group: "records", roles: AUDIT_ROLES },
 ] as const satisfies readonly {
   id: NavTab;
   group: NavGroupKey;
@@ -189,7 +197,12 @@ const NAV_ITEMS = [
   [key: string]: unknown;
 }[];
 
-const NAV_GROUPS: readonly NavGroupKey[] = ["inbox", "content", "operations", "records"];
+const NAV_GROUPS: readonly { id: NavGroupKey; Icon: LucideIcon }[] = [
+  { id: "inbox", Icon: Inbox },
+  { id: "content", Icon: Package },
+  { id: "operations", Icon: UsersRound },
+  { id: "records", Icon: History },
+];
 
 export interface AppProps {
   client?: AdminApiClient;
@@ -927,7 +940,7 @@ function Console({
 
   if (checkingSession) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)] text-[13px] text-[var(--text-muted)]">
+      <main className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         {t.common.checkingSession}
       </main>
     );
@@ -935,9 +948,9 @@ function Console({
 
   if (!admin) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)] px-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-3 flex justify-end">
+      <main className="flex min-h-screen items-center justify-center bg-background px-6 text-sm text-foreground">
+        <div className="flex w-full max-w-sm flex-col gap-3">
+          <div className="flex justify-end">
             <LanguageSwitch
               value={language}
               onChange={setLanguage}
@@ -945,122 +958,92 @@ function Console({
               options={LANGUAGE_OPTIONS}
             />
           </div>
-          <div className="w-full rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-6">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]">
-                <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-              </span>
-              <div>
-                <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                  {t.login.title}
-                </h1>
-                <p className="text-[12px] text-[var(--text-muted)]">{t.login.subtitle}</p>
-              </div>
-            </div>
+          <Card className="[--card-spacing:--spacing(6)]">
+            <CardContent className="flex flex-col gap-5">
+              <BrandHeading title={t.login.title} subtitle={t.login.subtitle} />
+              <FieldGroup className="gap-4">
+                {idleSignOut && (
+                  <Alert role="status">
+                    <AlertDescription>{t.login.idleSignedOut}</AlertDescription>
+                  </Alert>
+                )}
+                <Field>
+                  <FieldLabel htmlFor="admin-login-id">{t.login.loginId}</FieldLabel>
+                  <Input
+                    id="admin-login-id"
+                    type="text"
+                    autoComplete="username"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
+                    }}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-login-password">{t.login.password}</FieldLabel>
+                  <Input
+                    id="admin-login-password"
+                    type="password"
+                    autoComplete="off"
+                    readOnly={!loginPasswordArmed}
+                    onFocus={() => setLoginPasswordArmed(true)}
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
+                    data-form-type="other"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
+                    }}
+                  />
+                </Field>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="admin-remember-id"
+                    checked={rememberId}
+                    onCheckedChange={(checked) => {
+                      setRememberId(checked);
+                      // Clearing the box forgets the ID at once, even if nobody signs in.
+                      if (!checked) writeRememberedLoginId(null);
+                    }}
+                  />
+                  <FieldLabel htmlFor="admin-remember-id" className="font-normal">
+                    {t.login.rememberId}
+                  </FieldLabel>
+                </Field>
 
-            <div className="mt-5 space-y-3.5">
-              {idleSignOut && (
-                <p
-                  role="status"
-                  className="rounded-[var(--radius-sm)] border border-[var(--status-info)] bg-[var(--status-info-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-                >
-                  {t.login.idleSignedOut}
-                </p>
-              )}
-              <div>
-                <label
-                  htmlFor="admin-login-id"
-                  className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                >
-                  {t.login.loginId}
-                </label>
-                <input
-                  id="admin-login-id"
-                  type="text"
-                  autoComplete="username"
-                  value={loginId}
-                  onChange={(e) => setLoginId(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
-                  }}
-                  className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="admin-login-password"
-                  className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                >
-                  {t.login.password}
-                </label>
-                <input
-                  id="admin-login-password"
-                  type="password"
-                  autoComplete="off"
-                  readOnly={!loginPasswordArmed}
-                  onFocus={() => setLoginPasswordArmed(true)}
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-bwignore
-                  data-form-type="other"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
-                  }}
-                  className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-[13px] text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={rememberId}
-                  onChange={(e) => {
-                    setRememberId(e.target.checked);
-                    // Clearing the box forgets the ID at once, even if nobody signs in.
-                    if (!e.target.checked) writeRememberedLoginId(null);
-                  }}
-                />
-                {t.login.rememberId}
-              </label>
+                {loginNotice?.kind === "dormant" ? (
+                  <DormantNoticeCard
+                    notice={loginNotice}
+                    t={t.login}
+                    submitting={requestingActivation}
+                    error={activationError}
+                    onRequest={(reason) => void handleActivationRequest(reason)}
+                  />
+                ) : (
+                  loginNotice && <LoginNoticeCard notice={loginNotice} t={t.login} />
+                )}
+                {loginError && <FormAlert>{loginError}</FormAlert>}
 
-              {loginNotice?.kind === "dormant" ? (
-                <DormantNoticeCard
-                  notice={loginNotice}
-                  t={t.login}
-                  submitting={requestingActivation}
-                  error={activationError}
-                  onRequest={(reason) => void handleActivationRequest(reason)}
-                />
-              ) : (
-                loginNotice && <LoginNoticeCard notice={loginNotice} t={t.login} />
-              )}
-              {loginError && (
-                <p
-                  role="alert"
-                  className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
+                <BusyButton
+                  variant="default"
+                  onClick={() => void handleLoginSubmit()}
+                  disabled={loggingIn || !loginId.trim() || !loginPassword}
+                  busy={loggingIn}
+                  busyText={t.login.submitting}
                 >
-                  {loginError}
-                </p>
-              )}
-
-              <BusyButton
-                onClick={() => void handleLoginSubmit()}
-                disabled={loggingIn || !loginId.trim() || !loginPassword}
-                busy={loggingIn}
-                busyText={t.login.submitting}
-                className="btn-primary w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-              >
-                {t.login.submit}
-              </BusyButton>
-            </div>
-            <LoginLinks t={t.login} />
-          </div>
+                  {t.login.submit}
+                </BusyButton>
+              </FieldGroup>
+              <LoginLinks t={t.login} />
+            </CardContent>
+          </Card>
         </div>
       </main>
     );
   }
-
 
   function openSettings(section?: SettingsSection) {
     setScrolledSettings(null);
@@ -1081,6 +1064,34 @@ function Console({
   function closeSettings() {
     navigate(returnTab);
   }
+
+  // `Ctrl+B` folds the rail where it may be folded for good; a narrow window keeps it folded.
+  function toggleRail(open: boolean) {
+    if (!isNarrowDesktop) railFold.setFolded(!open);
+  }
+
+  const waitingByTab: Partial<Record<NavTab, number>> = {
+    pending:
+      (pendingCount ?? 0) +
+      (pendingUserDeletionCount ?? 0) +
+      (pendingGroupCount ?? 0) +
+      (pendingReactivationCount ?? 0) +
+      (pendingDeviceResetCount ?? 0) +
+      (pendingRecoveryCount ?? 0),
+    reviews: pendingSkillCount ?? 0,
+  };
+  const railGroups = NAV_GROUPS.map(({ id, Icon }) => ({
+    id,
+    label: t.rail.groups[id],
+    Icon,
+    items: navItems
+      .filter((item) => item.group === id)
+      .map((item) => ({
+        id: item.id as NavTab,
+        label: t.rail.tabs[item.id],
+        waiting: waitingByTab[item.id],
+      })),
+  }));
 
   const shellStyle = {
     "--active-rail-width": railStrip
@@ -1109,7 +1120,7 @@ function Console({
         className={`flex h-full min-h-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground ${
           railStrip
             ? `rail-float absolute inset-y-0 left-0 z-30 ${
-                railFold.floating ? "shadow-[var(--shadow-popover)]" : ""
+                railFold.floating ? "shadow-lg" : ""
               }`
             : "relative"
         }`}
@@ -1143,6 +1154,7 @@ function Console({
         ) : !railOpen ? (
           // The folded strip: nothing but the way to open the rail. On a narrow window opening it
           // for good would crowd the ledger, so there it only floats the rail open.
+          <RailSidebar open={false} onOpenChange={toggleRail}>
           <div className="flex shrink-0 justify-center py-3">
             <Button
               variant="ghost"
@@ -1156,16 +1168,15 @@ function Console({
               <ChevronsRight strokeWidth={2} aria-hidden="true" />
             </Button>
           </div>
+          </RailSidebar>
         ) : (
-        <>
-        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+        <RailSidebar open={!railStrip} onOpenChange={toggleRail}>
+        <SidebarHeader className="flex-row items-center justify-between">
+          <div className="flex min-w-0 items-center gap-2 pl-1">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <ShieldCheck className="size-4" aria-hidden="true" />
             </span>
-            <span className="truncate text-sm font-semibold tracking-tight">
-              {t.common.brandName}
-            </span>
+            <span className="truncate text-sm font-medium">{t.common.brandName}</span>
           </div>
           {/* A narrow window keeps the rail folded, so it has nothing to fold or unfold. */}
           {!isNarrowDesktop && (
@@ -1185,84 +1196,21 @@ function Console({
               )}
             </Button>
           )}
-        </div>
+        </SidebarHeader>
 
-        <nav
-          aria-label={t.common.navAriaLabel}
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-4"
-        >
-          {NAV_GROUPS.map((groupKey) => {
-            const groupItems = navItems.filter((item) => item.group === groupKey);
-            if (groupItems.length === 0) return null;
-            return (
-              <div key={groupKey}>
-                <div className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
-                  {t.rail.groups[groupKey]}
-                </div>
-                <div className="space-y-0.5">
-                  {groupItems.map(({ id, Icon }) => {
-                    const active = tab === id;
-                    const label = t.rail.tabs[id];
-                    const waiting =
-                      id === "pending"
-                        ? (pendingCount ?? 0) +
-                          (pendingUserDeletionCount ?? 0) +
-                          (pendingGroupCount ?? 0) +
-                          (pendingReactivationCount ?? 0) +
-                          (pendingDeviceResetCount ?? 0) +
-                          (pendingRecoveryCount ?? 0)
-                        : id === "reviews"
-                          ? (pendingSkillCount ?? 0)
-                          : 0;
-                    const description =
-                      waiting > 0 ? `${label}, ${t.rail.pendingBadge(waiting)}` : label;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setLinkedSkill(undefined);
-                          setLinkedGroupId(undefined);
-                          navigate(id);
-                        }}
-                        title={description}
-                        aria-label={waiting > 0 ? description : undefined}
-                        aria-current={active ? "page" : undefined}
-                        className={`relative flex w-full items-center justify-between rounded-lg h-8 px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                          active
-                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                            : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Icon
-                            className={`h-4 w-4 shrink-0 ${
-                              active ? "" : "text-muted-foreground"
-                            }`}
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{label}</span>
-                        </span>
-                        {waiting > 0 && (
-                          <Badge
-                            data-testid="pending-badge"
-                            aria-hidden="true"
-                            className="min-w-5 tabular-nums"
-                          >
-                            {waiting}
-                          </Badge>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
+        <RailMenu
+          ariaLabel={t.common.navAriaLabel}
+          groups={railGroups}
+          active={tab}
+          waitingLabel={t.rail.pendingBadge}
+          onSelect={(id) => {
+            setLinkedSkill(undefined);
+            setLinkedGroupId(undefined);
+            navigate(id);
+          }}
+        />
 
-        <div className="shrink-0 p-2.5" data-testid="rail-footer">
+        <SidebarFooter data-testid="rail-footer" className="shrink-0">
           {(() => {
             const avatar = admin.avatar ?? "initial";
             const permissions = permissionLabels(admin, language);
@@ -1280,13 +1228,13 @@ function Console({
               </Button>
             );
             return (
-              <div className="flex items-center justify-between gap-1 rounded-lg p-1.5">
+              <div className="flex items-center justify-between gap-1">
                 <button
                   type="button"
                   onClick={() => openSettings("account")}
                   title={accountTitle}
                   data-testid="rail-profile"
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 text-left outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   <Avatar avatar={avatar} loginId={admin.loginId} size={32} />
                   <span className="min-w-0">
@@ -1310,7 +1258,7 @@ function Console({
             );
           })()}
           <div
-            className="mt-2 flex justify-between gap-1 border-t pt-2"
+            className="flex justify-between gap-1 border-t pt-2"
           >
             <Button
               variant="ghost"
@@ -1334,17 +1282,17 @@ function Console({
               <CircleHelp strokeWidth={2} aria-hidden="true" />
             </Button>
           </div>
-        </div>
-        </>
+        </SidebarFooter>
+        </RailSidebar>
         )}
         </div>
       </aside>
       </div>
 
       <div className="flex h-full min-h-0 min-w-0 flex-col p-3">
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
           {failure && (
-            <div className="shrink-0 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] px-6 py-3">
+            <div className="shrink-0 border-b bg-sidebar px-6 py-3">
               <FailureBanner failure={failure} lang={language} onClose={() => setFailure(null)} />
             </div>
           )}
@@ -1980,21 +1928,21 @@ function Console({
               <div
                 data-testid="settings-header"
                 className={`flex shrink-0 items-center justify-between gap-4 border-b px-6 py-4 ${
-                  settingsScrolled ? "border-[var(--border-default)]" : "border-transparent"
+                  settingsScrolled ? "border-border" : "border-transparent"
                 }`}
               >
-                <h1 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
+                <h1 className="min-w-0 text-lg font-semibold tracking-tight">
                   {t.settings.sections[activeSettings].title}
                 </h1>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={closeSettings}
                   aria-label={t.settings.close}
                   title={t.settings.close}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                 >
-                  <X className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
-                </button>
+                  <X aria-hidden="true" />
+                </Button>
               </div>
 
               <div
@@ -2012,16 +1960,8 @@ function Console({
                   }`}
                 >
                   {activeSettings === "display" && (
-                    <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-                        <div>
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {t.settings.languageLabel}
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                            {t.settings.languageHelp}
-                          </p>
-                        </div>
+                    <SettingsCard>
+                      <SettingsRow label={t.settings.languageLabel} help={t.settings.languageHelp}>
                         <FilterMenu
                           menuLabel={t.settings.languageAria}
                           value={language}
@@ -2033,16 +1973,8 @@ function Console({
                           emphasizeChange={false}
                           align="right"
                         />
-                      </div>
-                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-                        <div>
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {t.settings.themeLabel}
-                          </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                            {t.settings.themeHelp}
-                          </p>
-                        </div>
+                      </SettingsRow>
+                      <SettingsRow label={t.settings.themeLabel} help={t.settings.themeHelp}>
                         <FilterMenu
                           menuLabel={t.settings.themeAria}
                           value={theme}
@@ -2054,8 +1986,8 @@ function Console({
                           emphasizeChange={false}
                           align="right"
                         />
-                      </div>
-                    </div>
+                      </SettingsRow>
+                    </SettingsCard>
                   )}
 
                   {activeSettings === "inactivity" && (

@@ -32,8 +32,8 @@ export function ResizeHandle({
       <span
         className={`w-[2px] transition-colors ${
           isDragging
-            ? "bg-[var(--border-strong)]"
-            : "bg-transparent group-hover:bg-[var(--border-strong)] group-focus-visible:bg-[var(--border-strong)]"
+            ? "bg-ring"
+            : "bg-transparent group-hover:bg-ring group-focus-visible:bg-ring"
         }`}
       />
     </div>

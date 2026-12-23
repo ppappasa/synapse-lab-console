@@ -209,14 +209,15 @@ variant="outline"
           onConfirm={confirmApprove}
         >
           {ownsContent(approving) && (
-            <div className="mt-4 space-y-2">
-              <div className="text-[12px] font-semibold text-[var(--text-primary)]">
+            <div className="mt-4 flex flex-col gap-2">
+              <div className="text-sm font-medium">
                 {p.dispositionLabel}
               </div>
-              <p className="text-[12px] text-[var(--text-secondary)]">
+              <p className="text-sm text-muted-foreground">
                 {p.deletionOwned(approving.ownedSkillCount, approving.ownedArtifactCount)}
               </p>
               <FilterMenu<Disposition>
+                fullWidth
                 menuLabel={p.dispositionLabel}
                 value={disposition}
                 options={[

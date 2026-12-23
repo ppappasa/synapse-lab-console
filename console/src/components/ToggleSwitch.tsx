@@ -1,3 +1,5 @@
+import { Switch } from "@/components/ui/switch";
+
 export interface ToggleSwitchProps {
   checked: boolean;
   disabled?: boolean;
@@ -6,9 +8,7 @@ export interface ToggleSwitchProps {
   onChange: (next: boolean) => void;
 }
 
-/**
- * Accessible two-state pill switch modeled after desktop/iOS settings toggles.
- */
+/** Turns a setting on or off. What it shows is the caller's; pressing it only reports the wish. */
 export function ToggleSwitch({
   checked,
   disabled = false,
@@ -17,24 +17,14 @@ export function ToggleSwitch({
   onChange,
 }: ToggleSwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <Switch
+      nativeButton
+      render={<button type="button" />}
+      checked={checked}
+      disabled={disabled}
       aria-labelledby={labelledBy}
       aria-label={ariaLabel}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-[20px] w-[36px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40 ${
-        checked ? "bg-[var(--switch-track-on)]" : "bg-[var(--switch-track-off)]"
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none inline-block h-[16px] w-[16px] rounded-full bg-[var(--switch-thumb)] shadow-xs transition-transform duration-150 ${
-          checked ? "translate-x-[16px]" : "translate-x-0"
-        }`}
-      />
-    </button>
+      onCheckedChange={(next) => onChange(next)}
+    />
   );
 }

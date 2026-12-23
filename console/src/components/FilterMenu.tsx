@@ -38,6 +38,13 @@ interface FilterMenuProps<T extends string> {
   align?: "left" | "right";
   /** Shows the value without letting it change, for a read-only view. */
   disabled?: boolean;
+  /** The button's id, for the label of a form field. */
+  id?: string;
+  /** What explains the field, by id. */
+  describedBy?: string;
+  invalid?: boolean;
+  /** As wide as its field, like the inputs around it. */
+  fullWidth?: boolean;
 }
 
 /** A toolbar button showing one filter's current value; it opens a menu of the values to pick one. */
@@ -50,6 +57,10 @@ export function FilterMenu<T extends string>({
   emphasizeChange = true,
   align = "left",
   disabled = false,
+  id,
+  describedBy,
+  invalid = false,
+  fullWidth = false,
 }: FilterMenuProps<T>) {
   const chosen = options.find((o) => o.value === value) ?? options[0];
   const active = emphasizeChange && value !== options[0]?.value;
@@ -57,9 +68,17 @@ export function FilterMenu<T extends string>({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
+        id={id}
         disabled={disabled}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         aria-label={label ? undefined : `${menuLabel}: ${chosen?.label ?? ""}`}
-        render={<Button variant="outline" className={cn("font-normal", active && "bg-muted")} />}
+        render={
+          <Button
+            variant="outline"
+            className={cn("font-normal", active && "bg-muted", fullWidth && "w-full justify-between")}
+          />
+        }
       >
         {label && <span className="text-muted-foreground">{label}:</span>}
         <span className="font-medium">{chosen?.label}</span>
@@ -74,7 +93,7 @@ export function FilterMenu<T extends string>({
         // The trigger would name the menu otherwise.
         aria-labelledby={undefined}
         align={align === "right" ? "end" : "start"}
-        className="w-auto min-w-48"
+        className={cn("w-auto min-w-48", fullWidth && "min-w-(--anchor-width)")}
       >
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
           {options.map((option) => (

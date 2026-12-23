@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { ApiClientError, type AdminApiClient, type AdminTwoFactorSettingsDto } from "../lib/api-client";
 import { describeFailure, errorMessage, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { SegmentedControl } from "./SegmentedControl";
+import { SettingsCard, SettingsRow, SettingsSection } from "./SettingsList";
 import { ToggleSwitch } from "./ToggleSwitch";
 
 export interface TwoFactorSettingsProps {
@@ -86,13 +90,9 @@ export function TwoFactorSettings({
     return method === chosen ? words.broken : words.missing;
   };
   const integrationsLink = (
-    <button
-      type="button"
-      onClick={onOpenIntegrations}
-      className="text-[12px] underline underline-offset-2 hover:text-[var(--text-primary)]"
-    >
+    <Button variant="link" className="h-auto p-0 underline" onClick={onOpenIntegrations}>
       {s.methodOpenIntegrations}
-    </button>
+    </Button>
   );
 
   function ask(next: Asking) {
@@ -167,69 +167,50 @@ export function TwoFactorSettings({
   const modal = asking ? modalOf(asking) : null;
 
   return (
-    <div data-testid="two-factor-settings" className="space-y-5">
+    <div data-testid="two-factor-settings" className="flex flex-col gap-6">
       {!device.required && (
-        <p
-          role="note"
-          data-testid="device-required-off-note"
-          className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
-        >
-          {s.deviceRequiredOffNote}
-        </p>
+        <Alert role="note" data-testid="device-required-off-note">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription>{s.deviceRequiredOffNote}</AlertDescription>
+        </Alert>
       )}
       {chosen !== applied && (
-        <p
-          role="note"
-          data-testid="method-fallback-note"
-          className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
-        >
-          {s.methodFallbackNote(s.methodNames[chosen], s.methodNames[applied])}
-        </p>
+        <Alert role="note" data-testid="method-fallback-note">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription>
+            {s.methodFallbackNote(s.methodNames[chosen], s.methodNames[applied])}
+          </AlertDescription>
+        </Alert>
       )}
 
-      <section aria-labelledby="two-factor-device-section" className="space-y-2">
-        <h3
-          id="two-factor-device-section"
-          className="text-[12px] font-semibold text-[var(--text-muted)]"
-        >
-          {s.twoFactorDeviceSection}
-        </h3>
-        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-          <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[13px]">
-            <div className="min-w-0">
-              <p id="two-factor-device-required" className="font-semibold text-[var(--text-primary)]">
-                {s.deviceRequiredLabel}
-              </p>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                {s.deviceRequiredHelp(device.registeredAccounts, device.unregisteredAccounts)}
-              </p>
-            </div>
+      <SettingsSection id="two-factor-device-section" title={s.twoFactorDeviceSection}>
+        <SettingsCard>
+          <SettingsRow
+            labelId="two-factor-device-required"
+            label={s.deviceRequiredLabel}
+            help={s.deviceRequiredHelp(device.registeredAccounts, device.unregisteredAccounts)}
+          >
             <ToggleSwitch
               checked={device.required}
               labelledBy="two-factor-device-required"
               disabled={saving}
               onChange={(next) => ask({ target: "device", enabled: next })}
             />
-          </div>
-        </div>
-      </section>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
 
-      <section aria-labelledby="two-factor-method-section" className="space-y-2">
-        <h3
-          id="two-factor-method-section"
-          className="text-[12px] font-semibold text-[var(--text-muted)]"
-        >
-          {s.twoFactorMethodSection}
-        </h3>
-        <p className="text-[12px] text-[var(--text-muted)]">{s.methodSectionHelp}</p>
-        <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] text-[13px]">
-          {/* Name on the left, control on the right, as in the other settings rows. */}
-          <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-            <p className="min-w-0 font-semibold text-[var(--text-primary)]">{s.methodPickerLabel}</p>
+      <SettingsSection
+        id="two-factor-method-section"
+        title={s.twoFactorMethodSection}
+        description={s.methodSectionHelp}
+      >
+        <SettingsCard>
+          <SettingsRow label={s.methodPickerLabel}>
             <SegmentedControl
               value={chosen}
               label={s.twoFactorMethodSection}
-              segmentWidth="w-[128px]"
+              segmentWidth="w-32"
               disabled={saving}
               options={methods.map((item) => ({
                 value: item.method,
@@ -242,16 +223,14 @@ export function TwoFactorSettings({
                 if (method !== chosen) ask({ target: "method", method });
               }}
             />
-          </div>
-          <div data-testid="method-current" className="px-4 py-3.5">
-            <p className="text-[12px] text-[var(--text-muted)]">{s.methodHelp[chosen]}</p>
-            <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-              {stateOf(chosen, current?.available ?? false)}
-            </p>
-            {chosen !== "app" && <div className="mt-1">{integrationsLink}</div>}
+          </SettingsRow>
+          <div data-testid="method-current" className="flex flex-col items-start gap-1 px-4 py-3.5">
+            <p className="text-muted-foreground">{s.methodHelp[chosen]}</p>
+            <p>{stateOf(chosen, current?.available ?? false)}</p>
+            {chosen !== "app" && integrationsLink}
           </div>
           {blocked.length > 0 && (
-            <ul className="space-y-1 px-4 py-3.5 text-[12px] text-[var(--text-muted)]">
+            <ul className="flex flex-col gap-1 px-4 py-3.5 text-muted-foreground">
               {blocked.map((item) => (
                 <li key={item.method} className="flex flex-wrap items-baseline gap-x-2">
                   <span id={noteId(item.method)}>
@@ -262,8 +241,8 @@ export function TwoFactorSettings({
               ))}
             </ul>
           )}
-        </div>
-      </section>
+        </SettingsCard>
+      </SettingsSection>
 
       {asking && modal && (
         <ActionConfirmModal

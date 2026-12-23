@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { UserCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -10,6 +13,7 @@ import { describeFailure, errorMessage, type Failure } from "../lib/admin-errors
 import { localDayBoundary, localToday } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
+import { SettingsCard } from "./SettingsList";
 import { Timestamp } from "./Timestamp";
 import { UserSearchInput } from "./UserSearchInput";
 
@@ -36,11 +40,6 @@ const EMPTY: Draft = { user: null, until: "" };
 type Pending =
   | { type: "appoint"; kind: DelegateKind; draft: Draft }
   | { type: "release"; delegate: DelegateDto };
-
-const INPUT =
-  "rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2.5 py-1.5 text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none";
-const BUTTON =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
 
 /** Appointing deputy approvers. Each change is applied at once, apart from the policy form. */
 export function DelegateSettings({
@@ -148,31 +147,30 @@ export function DelegateSettings({
 
   return (
     <div>
-      <div className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
+      <SettingsCard>
         {KINDS.map((kind) => {
           const appointed = items.filter((d) => d.kind === kind);
           const draft = drafts[kind];
           return (
             <section key={kind} aria-label={kindTitle(kind)} className="px-4 py-3.5">
-              <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
+              <h3 className="font-medium">
                 {kindTitle(kind)}
               </h3>
               {appointed.length === 0 ? (
-                <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">{t.delegates.empty}</p>
+                <p className="mt-1.5 text-muted-foreground">{t.delegates.empty}</p>
               ) : (
-                <ul className="mt-1.5 divide-y divide-[var(--border-soft)]">
+                <ul className="mt-1.5 divide-y">
                   {appointed.map((d) => (
-                    <li key={d.id} className="flex items-center gap-3 py-2 text-[12.5px]">
+                    <li key={d.id} className="flex items-center gap-3 py-2">
                       <UserCheck
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]"
-                        strokeWidth={2.1}
+                        className="size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
-                      <span className="min-w-0 flex-1 break-all text-[var(--text-primary)]">
+                      <span className="min-w-0 flex-1 break-all">
                         {d.name}{" "}
-                        <span className="font-mono text-[var(--text-muted)]">({d.loginId})</span>
+                        <span className="font-mono text-muted-foreground">({d.loginId})</span>
                       </span>
-                      <span className="tabular-nums whitespace-nowrap text-[12px] text-[var(--text-secondary)]">
+                      <span className="tabular-nums whitespace-nowrap text-muted-foreground">
                         {d.expiresAt ? (
                           <>
                             {t.delegates.untilPrefix}
@@ -183,15 +181,15 @@ export function DelegateSettings({
                           t.delegates.untilReleased
                         )}
                       </span>
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={busy}
                         aria-label={t.delegates.releaseAria(d.loginId, kindTitle(kind))}
                         onClick={() => choose({ type: "release", delegate: d })}
-                        className={BUTTON}
                       >
                         {t.delegates.release}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -208,34 +206,33 @@ export function DelegateSettings({
                     if (user) setChosen(kind);
                   }}
                 />
-                <label className="flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
+                <Label className="font-normal text-muted-foreground">
                   <span>{t.delegates.untilLabel}</span>
-                  <input
+                  <Input
                     type="date"
                     aria-label={t.delegates.untilAria(kindTitle(kind))}
                     min={today}
                     value={draft.until}
                     onChange={(e) => setDraft(kind, { until: e.target.value })}
-                    className={INPUT}
+                    className="w-auto text-foreground"
                   />
-                </label>
-                <button
+                </Label>
+                <Button
+                  variant="outline"
                   ref={(node) => {
                     appointButtons.current[kind] = node;
                   }}
-                  type="button"
                   disabled={busy || !ready(draft)}
                   aria-label={t.delegates.appointAria(kindTitle(kind))}
                   onClick={() => requestAppointment(kind)}
-                  className={BUTTON}
                 >
                   {t.delegates.appoint}
-                </button>
+                </Button>
               </div>
             </section>
           );
         })}
-      </div>
+      </SettingsCard>
 
       {pending && (
         <ActionConfirmModal

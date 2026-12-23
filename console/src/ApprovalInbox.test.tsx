@@ -6,6 +6,7 @@ import { localDayBoundary, periodRange } from "./lib/datetime";
 import { chooseSeveral } from "./testing/approval";
 import { json, skillQueue, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 beforeEach(() => {
   vi.stubEnv("TZ", "Asia/Seoul");
@@ -250,9 +251,9 @@ function pickFilter(filter: string, value: string) {
 /** The rail's groups as shown: each subtitle with the menus under it. */
 function menuGroups() {
   const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-  return Array.from(nav.children).map((group) => [
-    group.firstElementChild?.textContent,
-    within(group as HTMLElement)
+  return within(nav).getAllByRole("group").map((group) => [
+    document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent,
+    within(group)
       .getAllByRole("button")
       .map((b) => b.getAttribute("title")?.split(",")[0]),
   ]);
@@ -260,9 +261,7 @@ function menuGroups() {
 
 function menuLabels() {
   const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-  return within(nav)
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("title")?.split(",")[0]);
+  return pageButtons(nav).map((b) => b.getAttribute("title")?.split(",")[0]);
 }
 
 describe("Approval inbox navigation", () => {
@@ -324,13 +323,27 @@ describe("Approval inbox navigation", () => {
     expect(menuGroups().map(([name]) => name)).toEqual(["결재", "콘텐츠", "운영", "기록"]);
   });
 
-  it("draws users as one person and groups as several", () => {
-    const { client } = fakeApi();
+  it("opens with every group open, and a closed group keeps its count and says where the reader is", async () => {
+    const { client } = fakeApi({ pending: 5 });
     render(<App client={client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
+    const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
+    const group = (name: RegExp) => within(nav).getByRole("button", { name });
+    for (const name of [/^결재$/, /^콘텐츠$/, /^운영$/, /^기록$/]) {
+      expect(group(name).getAttribute("aria-expanded")).toBe("true");
+    }
+    await screen.findByTestId("pending-badge");
 
-    const icon = (name: string) => screen.getByRole("button", { name }).querySelector("svg");
-    expect(icon("사용자")?.classList.contains("lucide-user-round")).toBe(true);
-    expect(icon("그룹")?.classList.contains("lucide-users-round")).toBe(true);
+    fireEvent.click(group(/^결재$/));
+    expect(within(nav).queryByRole("button", { name: /계정·그룹 결재/ })).toBeNull();
+    const closed = group(/^결재, 대기 5건$/);
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+    // The page on screen is in it.
+    expect(closed.hasAttribute("data-active")).toBe(true);
+    expect(within(closed).getByTestId("pending-badge").textContent).toBe("5");
+
+    fireEvent.click(closed);
+    expect(within(nav).getByRole("button", { name: "계정·그룹 결재, 대기 5건" })).toBeTruthy();
+    expect(group(/^결재$/).hasAttribute("data-active")).toBe(false);
   });
 
   it("shows the server's exact pending count, also on a rail that floats open from the strip", async () => {
@@ -379,7 +392,7 @@ describe("Approval inbox navigation", () => {
     fireEvent.click(await screen.findByText("(alice.kim)"));
     // Without access to the user screen, the flow stays here.
     expect(await screen.findByText("처리 흐름")).toBeTruthy();
-    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
+    const steps = within(within(screen.getByRole("main")).getByRole("list")).getAllByRole("listitem");
     expect(steps.map((s) => s.getAttribute("aria-current"))).toEqual([null, "true"]);
     expect(steps[0]?.textContent).toContain("가입 신청");
     // The chosen step is labelled in words on a neutral background, not in a status-like color.
@@ -747,7 +760,7 @@ describe("Decision history screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "다음" }));
     fireEvent.click(await screen.findByText("삭제된 사용자", { selector: "td span" }));
     expect(await screen.findByText("처리 흐름")).toBeTruthy();
-    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
+    const steps = within(within(screen.getByRole("main")).getByRole("list")).getAllByRole("listitem");
     expect(steps).toHaveLength(3);
     expect(steps[2]?.getAttribute("aria-current")).toBe("true");
     expect(screen.queryByRole("button", { name: "사용자 상세로 이동" })).toBeNull();
@@ -812,7 +825,7 @@ describe("Decision history screen", () => {
     fireEvent.click(await screen.findByText("(bob.lee)"));
 
     expect(await screen.findByRole("heading", { name: "Bob Lee" })).toBeTruthy();
-    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
+    const steps = within(within(screen.getByRole("main")).getByRole("list")).getAllByRole("listitem");
     expect(steps).toHaveLength(4);
     expect(steps[2]?.textContent).toContain("스킬 사용 차단");
     expect(steps[2]?.textContent).toContain(HOSTILE_REASON);

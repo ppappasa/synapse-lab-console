@@ -11,7 +11,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
+import type { Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
+import { FailureBanner } from "./FailureBanner";
 
 interface ConsoleDialogProps {
   title: ReactNode;
@@ -19,8 +21,19 @@ interface ConsoleDialogProps {
   /** The buttons at the bottom right. */
   footer: ReactNode;
   children?: ReactNode;
+  /**
+   * What the dialog's own request failed on. It is told in the dialog, since the page behind is
+   * blurred and hidden from screen readers while the dialog is open.
+   */
+  failure?: Failure | null;
+  onDismissFailure?: () => void;
   /** Holds the dialog open while its request is on its way. */
   busy?: boolean;
+  /**
+   * Keeps Escape from closing it, for a dialog whose contents cannot be had again. The X and its
+   * buttons still do.
+   */
+  keepOnEscape?: boolean;
   lang?: ConsoleLanguage;
   /** What has the focus on opening; the dialog itself when left out. */
   initialFocus?: RefObject<HTMLElement | null>;
@@ -34,7 +47,10 @@ export function ConsoleDialog({
   description,
   footer,
   children,
+  failure,
+  onDismissFailure,
   busy = false,
+  keepOnEscape = false,
   lang = "ko",
   initialFocus,
   className,
@@ -51,6 +67,7 @@ export function ConsoleDialog({
         // Escape while composing Hangul ends the composition, not the dialog.
         const event = details.event;
         if (event instanceof KeyboardEvent && (event.isComposing || event.keyCode === 229)) return;
+        if (keepOnEscape && details.reason === "escape-key") return;
         onClose();
       }}
     >
@@ -58,7 +75,7 @@ export function ConsoleDialog({
         ref={popup}
         showCloseButton={false}
         initialFocus={initialFocus ?? popup}
-        className={cn("sm:max-w-md", className)}
+        className={cn("max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-md", className)}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 pr-8 leading-snug">{title}</DialogTitle>
@@ -72,6 +89,13 @@ export function ConsoleDialog({
           <XIcon aria-hidden="true" />
         </DialogClose>
         {children}
+        {failure && (
+          <FailureBanner
+            failure={failure}
+            lang={lang}
+            onClose={() => onDismissFailure?.()}
+          />
+        )}
         <DialogFooter>{footer}</DialogFooter>
       </DialogContent>
     </Dialog>

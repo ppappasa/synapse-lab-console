@@ -308,8 +308,7 @@ describe("Account page", () => {
     for (const li of list()) {
       expect(li.className).toContain("border-b");
       // The faintest rule; the stronger one under each day's heading frames the days instead.
-      expect(li.className).toContain("border-[var(--border-faint)]");
-      expect(li.className).not.toContain("border-[var(--border-default)]");
+      expect(li.className).toContain("border-border/60");
     }
     expect(list()[0].textContent).toContain("스킬 버전 승인");
 
@@ -430,24 +429,15 @@ describe("Account page", () => {
       0,
     );
 
-    // Title lighter and smaller than before; labels and times lighter still.
-    const title = items[0].querySelector("div.font-medium")!;
-    expect(title.className).toContain("text-[12.5px]");
-    expect(title.className).toContain("text-[var(--text-soft)]");
-    expect(title.className).not.toContain("font-semibold");
-    expect(title.className).not.toContain("text-[var(--text-primary)]");
-    expect(items[0].querySelector("dt")!.className).toContain(
-      "text-[var(--text-muted)]",
-    );
-    expect(items[0].querySelector("dd")!.className).toContain(
-      "text-[var(--text-soft)]",
-    );
+    // The title is plain text; labels and times are muted and smaller.
+    const title = items[0].querySelector("time")!.parentElement!;
+    expect(title.className).not.toMatch(/font-(medium|semibold|bold)/);
+    expect(items[0].querySelector("dt")!.className).toContain("text-muted-foreground");
     // The time sits beside the title, lighter and smaller than it.
     const time = items[0].querySelector("time")!;
     expect(title.contains(time)).toBe(true);
-    expect(time.className).toContain("text-[var(--text-muted)]");
-    expect(time.className).toContain("text-[11.5px]");
-    expect(time.className).toContain("font-normal");
+    expect(time.className).toContain("text-muted-foreground");
+    expect(time.className).toContain("text-xs");
   });
 
   it("words the details in English when the console is", async () => {
@@ -598,7 +588,9 @@ describe("Account page", () => {
     fireEvent.click(screen.getByRole("button", { name: "아바타 변경" }));
     fireEvent.click(screen.getByRole("radio", { name: "얼굴 1" }));
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(await screen.findByText("아바타를 바꾸지 못했습니다.")).toBeTruthy();
+    expect(
+      await within(screen.getByRole("dialog")).findByText("아바타를 바꾸지 못했습니다."),
+    ).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getAllByTestId("avatar")[0].getAttribute("data-avatar")).toBe(
       "initial",
@@ -715,7 +707,7 @@ describe("Account page", () => {
     expect(message.textContent).toBe(
       "현재 비밀번호를 여러 번 잘못 입력해 잠겼습니다 (5/5). 15분 뒤에 다시 시도해 주세요. 로그인은 유지되며 다른 화면은 그대로 쓸 수 있습니다.",
     );
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     expect(screen.queryByText("계정 정보를 바꾸지 못했습니다.")).toBeNull();
     // Nothing is lost: the dialog stays open with what was typed, and the session is not ended.
     expect((screen.getByLabelText("전화번호") as HTMLInputElement).value).toBe(
@@ -733,7 +725,7 @@ describe("Account page", () => {
       // Not `disabled`, so the pointer and the keyboard still reach it for the tip.
       expect(button.getAttribute("aria-disabled")).toBe("true");
       expect((button as HTMLButtonElement).disabled).toBe(false);
-      expect(button.className).toContain("opacity-40");
+      expect(button.className).toContain("opacity-50");
     }
     expect(pencil.getAttribute("title")).toBeNull();
 
@@ -751,8 +743,8 @@ describe("Account page", () => {
     // A speech bubble in its own tip colors (turned light on the dark theme by the tokens), with
     // a tail that points at the control.
     const bubble = screen.getByRole("tooltip");
-    expect(bubble.className).toContain("bg-[var(--tooltip-bg)]");
-    expect(bubble.className).toContain("text-[var(--tooltip-fg)]");
+    expect(bubble.className).toContain("bg-foreground");
+    expect(bubble.className).toContain("text-background");
     expect(within(bubble).getByTestId("hover-tip-tail").className).toContain("rotate-45");
     fireEvent.mouseLeave(password.parentElement!);
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -768,14 +760,14 @@ describe("Account page", () => {
     const api = fakeServer({});
     await openAccount(signedIn(["SYSTEM_ADMIN"]), api);
     fireEvent.click(await screen.findByRole("button", { name: "프로필 편집" }));
-    // A direct child of the body: not inside the settings page, whose entry animation would make
-    // it the frame of a fixed overlay and leave the menu beside it undimmed and clickable.
+    // Outside the settings page, whose entry animation would make it the frame of a fixed overlay
+    // and leave the menu beside it undimmed and clickable.
     const profile = screen.getByRole("dialog", { name: "프로필 편집" });
-    expect(profile.parentElement).toBe(document.body);
-    expect(profile.className).toContain("fixed inset-0");
+    expect(screen.getByTestId("account-page").contains(profile)).toBe(false);
+    expect(document.querySelector('[data-slot="dialog-overlay"]')!.className).toContain("fixed inset-0");
     fireEvent.click(within(profile).getByRole("button", { name: "취소" }));
     fireEvent.click(screen.getByRole("button", { name: "비밀번호 변경" }));
-    expect(screen.getByRole("dialog").parentElement).toBe(document.body);
+    expect(screen.getByTestId("account-page").contains(screen.getByRole("dialog"))).toBe(false);
   });
 
   it("has the buttons on and no tip when nothing is locked", async () => {
@@ -867,7 +859,7 @@ describe("Account page", () => {
     // In red under the fields of the dialog, with which try it was, not in the top notice.
     const message = await within(screen.getByRole("dialog")).findByRole("alert");
     expect(message.textContent).toBe("현재 비밀번호가 올바르지 않습니다. 다시 입력해 주세요. (2/5)");
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     expect(screen.queryByText("계정 정보를 바꾸지 못했습니다.")).toBeNull();
     expect((screen.getByLabelText("전화번호") as HTMLInputElement).value).toBe(
       "+82 10-0000-0000",
@@ -894,7 +886,7 @@ describe("Account page", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "프로필 편집" }));
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(api.patches()).toHaveLength(1);
   });
@@ -941,7 +933,7 @@ describe("Account page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(
-      await screen.findByText("계정 정보를 바꾸지 못했습니다."),
+      await within(screen.getByRole("dialog")).findByText("계정 정보를 바꾸지 못했습니다."),
     ).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(api.patches()[0].body).toEqual({
@@ -988,7 +980,7 @@ describe("Account page", () => {
       const profile = screen.getByRole("region", { name: "프로필" });
       const button = within(profile).getByRole("button", { name: "로그아웃" });
       expect(profile.lastElementChild).toBe(button);
-      expect(button.previousElementSibling!.tagName).toBe("HR");
+      expect(button.previousElementSibling!.getAttribute("role")).toBe("separator");
       expect(
         screen
           .getByText("속한 그룹이 없습니다.")

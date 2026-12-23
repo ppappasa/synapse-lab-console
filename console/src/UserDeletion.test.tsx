@@ -221,7 +221,7 @@ describe("Account deletion requests in the user approval screen", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(within(row).getByText("폐기")).toBeTruthy();
     // Newest first: the deletion request (12/02) before the signups (12/01).
-    const order = screen.getAllByRole("listitem").map((r) => r.textContent);
+    const order = within(screen.getByRole("main")).getAllByRole("listitem").map((r) => r.textContent);
     expect(order[0]).toContain("alice.dev");
     expect(order.slice(1).join()).toContain("carol.new");
     // Deletion requests can be ticked for bulk approval too (ADR-0028).

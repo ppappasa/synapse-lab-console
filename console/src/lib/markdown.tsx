@@ -1,5 +1,10 @@
-import { Fragment, type ReactNode } from "react";
+import { createContext, Fragment, useContext, type ReactNode } from "react";
 import { lexer, type Token, type Tokens } from "marked";
+import { CodeBlock, CodeBlockActions } from "@/components/ui/code-block";
+import { CodeCopyButton } from "../components/CodeCopyButton";
+import { CodeText } from "../components/CodeText";
+import { fenceLanguage } from "./code-language";
+import type { ConsoleLanguage } from "./i18n";
 
 /**
  * Markdown written by users, drawn as React elements (ADR-0062). `marked` only splits the text into
@@ -118,6 +123,21 @@ function inlineToken(token: Token): ReactNode {
   }
 }
 
+/** The console's language, for the copy button of a code block however deep it sits. */
+const PageLanguage = createContext<ConsoleLanguage>("ko");
+
+function Fence({ code }: { code: Tokens.Code }) {
+  const lang = useContext(PageLanguage);
+  return (
+    <CodeBlock>
+      <CodeBlockActions>
+        <CodeCopyButton value={code.text} lang={lang} />
+      </CodeBlockActions>
+      <CodeText text={code.text} language={fenceLanguage(code.lang)} />
+    </CodeBlock>
+  );
+}
+
 function listItem(item: Tokens.ListItem, index: number): ReactNode {
   // The box is drawn below from `checked`; newer parsers also hand it over as a token.
   const body = item.tokens.filter((token) => token.type !== "checkbox");
@@ -150,9 +170,7 @@ function blocks(tokens: readonly Token[], headings: readonly MarkdownHeading[]):
         return <p key={index}>{inline(token.tokens)}</p>;
       case "code":
         return (
-          <pre key={index} tabIndex={0}>
-            <code>{(token as Tokens.Code).text}</code>
-          </pre>
+          <Fence key={index} code={token as Tokens.Code} />
         );
       case "blockquote":
         return <blockquote key={index}>{blocks(token.tokens ?? [], [])}</blockquote>;
@@ -209,6 +227,16 @@ function blocks(tokens: readonly Token[], headings: readonly MarkdownHeading[]):
 }
 
 /** Draws a parsed document. Styles: `.md` in `tokens.css`. */
-export function MarkdownBody({ document }: { document: MarkdownDocument }) {
-  return <div className="md">{blocks(document.tokens, document.headings)}</div>;
+export function MarkdownBody({
+  document,
+  lang = "ko",
+}: {
+  document: MarkdownDocument;
+  lang?: ConsoleLanguage;
+}) {
+  return (
+    <PageLanguage value={lang}>
+      <div className="md">{blocks(document.tokens, document.headings)}</div>
+    </PageLanguage>
+  );
 }

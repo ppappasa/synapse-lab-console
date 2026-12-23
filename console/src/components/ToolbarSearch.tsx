@@ -54,7 +54,7 @@ export function ToolbarSearch({
 /** The bar under a page's header: filter buttons first, then the search. */
 export function ListToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="border-b border-[var(--border-default)] px-6 py-3">
+    <div className="border-b px-6 py-3">
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );

@@ -111,6 +111,21 @@ describe("Console rail fold", () => {
     expect(window.localStorage.getItem("console:rail-folded")).toBe("1");
   });
 
+  it("folds and unfolds with Ctrl+B, but not on a narrow window, whose rail stays folded", () => {
+    const view = mount();
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(rail().getAttribute("data-rail")).toBe("strip");
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(rail().getAttribute("data-rail")).toBe("full");
+
+    view.unmount();
+    stubNarrow();
+    mount();
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(rail().getAttribute("data-rail")).toBe("strip");
+    expect(window.localStorage.getItem("console:rail-folded")).toBeNull();
+  });
+
   it("ignores a pointer that only passes over the strip", async () => {
     window.localStorage.setItem("console:rail-folded", "1");
     mount();

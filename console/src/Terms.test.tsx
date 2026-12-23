@@ -248,18 +248,18 @@ describe("Console terms management", () => {
     expect(chevron).toBe(children.length - 1);
     expect(trash).toBeGreaterThanOrEqual(0);
     expect(chevron).toBeGreaterThan(trash);
-    expect(header("t4").className).toContain("hover:bg-[var(--surface-hover)]");
+    expect(header("t4").className).toContain("hover:bg-muted/50");
 
     expect(within(row("t4")).queryByTestId("terms-text")).toBeNull();
     // Closed: only the hover tints the row; the chevron carries no background of its own.
     const mark = () => within(row("t4")).getByTestId("terms-chevron");
-    expect(mark().className).not.toContain("bg-[var(--accent-soft)]");
+    expect(mark().className).not.toContain("bg-muted");
     expect(header("t4").className).not.toMatch(/(^| )bg-/);
     fireEvent.click(header("t4").lastElementChild!);
     expect(within(row("t4")).getByTestId("terms-text")).toBeTruthy();
-    // Open: the chevron takes the active colour, which the hover colour is not.
-    expect(mark().className).toContain("bg-[var(--accent-soft)]");
-    expect(mark().className).toContain("text-[var(--accent-primary)]");
+    // Open: the chevron takes a grey face.
+    expect(mark().className).toContain("bg-muted");
+    expect(mark().className).toContain("text-foreground");
     expect(header("t4").className).not.toMatch(/(^| )bg-/);
     // Clicking the header's own text closes it again, the button toggling once and not twice.
     fireEvent.click(within(row("t4")).getAllByRole("button")[0]!);
@@ -285,7 +285,6 @@ describe("Console terms management", () => {
     // The text is ruled above and below for legibility, with no side borders, corners or fill, and
     // starts where the subtitle does.
     expect(live.className).toContain("border-y");
-    expect(live.className).toContain("border-[var(--border-soft)]");
     expect(live.className).not.toMatch(/(^| )(border|border-x|border-l|border-r|rounded\S*|bg-\S+|px-\S+)( |$)/);
     expect(within(opened).getByRole("heading", { name: "약관 내용" })).toBeTruthy();
     expect(opened.firstElementChild?.tagName).toBe("H4");

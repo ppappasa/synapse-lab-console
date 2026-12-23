@@ -5,6 +5,7 @@ import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { json, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -534,15 +535,15 @@ describe("Console security and Stage 1 UX invariants", () => {
     function signIn(id: string, password: string, remember: boolean) {
       fireEvent.change(screen.getByLabelText("아이디"), { target: { value: id } });
       fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: password } });
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      if (box.checked !== remember) fireEvent.click(box);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      if ((box.getAttribute("aria-checked") === "true") !== remember) fireEvent.click(box);
       fireEvent.click(screen.getByRole("button", { name: "로그인" }));
     }
 
     it("is off by default, sits under the password and keeps nothing until someone signs in", () => {
       app(200);
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      expect(box.checked).toBe(false);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      expect(box.getAttribute("aria-checked")).toBe("false");
       const password = screen.getByLabelText("비밀번호");
       expect(
         password.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -561,8 +562,8 @@ describe("Console security and Stage 1 UX invariants", () => {
       window.localStorage.setItem(KEY, "sysadmin");
       app(200);
       expect((screen.getByLabelText("아이디") as HTMLInputElement).value).toBe("sysadmin");
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      expect(box.checked).toBe(true);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      expect(box.getAttribute("aria-checked")).toBe("true");
       fireEvent.click(box);
       expect(window.localStorage.getItem(KEY)).toBeNull();
     });
@@ -622,7 +623,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     expect(await screen.findByRole("heading", { name: "콘솔 표시", level: 1 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "관리 메뉴" })).toBeNull();
     const settingsMenu = screen.getByRole("navigation", { name: "설정 메뉴" });
-    expect(within(settingsMenu).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(pageButtons(settingsMenu).map((b) => b.textContent)).toEqual([
       "계정",
       "콘솔 표시",
       "로그인 세션",
@@ -700,7 +701,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     const menu = screen.getByRole("navigation", { name: "설정 메뉴" });
     // Server settings and deputies are the system administrator's; the account, the own session
     // and the display are everyone's.
-    expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(pageButtons(menu).map((b) => b.textContent)).toEqual([
       "계정",
       "콘솔 표시",
       "로그인 세션",
@@ -743,7 +744,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     body.scrollTop = 40;
     fireEvent.scroll(body);
     expect(header.className).not.toContain("border-transparent");
-    expect(header.className).toContain("border-[var(--border-default)]");
+    expect(header.className).toContain("border-border");
     body.scrollTop = 0;
     fireEvent.scroll(body);
     expect(header.className).toContain("border-transparent");
@@ -789,7 +790,7 @@ describe("Console security and Stage 1 UX invariants", () => {
     expect(rail.className).toContain("min-h-0");
     expect(nav.className).toContain("min-h-0");
     expect(nav.className).toContain("flex-1");
-    expect(nav.className).toContain("overflow-y-auto");
+    expect(nav.querySelector("[data-slot=sidebar-content]")!.className).toContain("overflow-auto");
     expect(footer.className).toContain("shrink-0");
   });
 });

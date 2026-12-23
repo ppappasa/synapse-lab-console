@@ -176,7 +176,6 @@ describe("Activity list by day", () => {
     ]);
     for (const h of headings()) {
       expect(h.className).toContain("border-b");
-      expect(h.className).toContain("border-[var(--border-default)]");
     }
 
     // The time is the entry's time of day, beside the title and not in a column of its own.
@@ -287,9 +286,7 @@ describe("Activity list by day", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(8);
     expect(yesterday.textContent).not.toMatch(/\d+\s*건|\(\d+\)/);
     // The heading and its rule stay, so the folded day can be opened again.
-    expect(yesterday.closest("h3")!.className).toContain(
-      "border-[var(--border-default)]",
-    );
+    expect(yesterday.closest("h3")!.className).toContain("border-b");
     expect(today.getAttribute("aria-expanded")).toBe("true");
 
     // A folded day stays folded when Show more adds a page, and a new day arrives open.

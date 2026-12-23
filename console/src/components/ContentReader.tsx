@@ -1,6 +1,15 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronLeft, FileText, Package, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   AdminApiClient,
   SkillDetailResponse,
@@ -12,6 +21,9 @@ import { describeFailure, type Failure } from "../lib/admin-errors";
 import { formatDate } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { MarkdownBody, parseMarkdown, stripFrontMatter } from "../lib/markdown";
+import { fileLanguage } from "../lib/code-language";
+import { CodeCopyButton } from "./CodeCopyButton";
+import { CodeText } from "./CodeText";
 import { EmptyNote } from "./ContentBrowser";
 import { FilterMenu } from "./FilterMenu";
 import { SegmentedControl } from "./SegmentedControl";
@@ -89,7 +101,6 @@ export function ContentReader({
   const [bundled, setBundled] = useState(0);
   const [filePath, setFilePath] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const failRef = useRef<(e: unknown) => void>(() => undefined);
   failRef.current = (e) => {
@@ -161,25 +172,6 @@ export function ContentReader({
     { id: "versions", label: t.browse.tabVersions },
   ];
 
-  function onTabKey(e: KeyboardEvent) {
-    const at = tabs.findIndex((x) => x.id === tab);
-    const to =
-      e.key === "ArrowRight"
-        ? (at + 1) % tabs.length
-        : e.key === "ArrowLeft"
-          ? (at + tabs.length - 1) % tabs.length
-          : e.key === "Home"
-            ? 0
-            : e.key === "End"
-              ? tabs.length - 1
-              : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    const next = tabs[to]!.id;
-    setTab(next);
-    tabRefs.current[next]?.focus();
-  }
-
   const description = (version?.manifest as { description?: unknown } | null)?.description;
   const groups = detail?.visibility === "groups" ? (detail.allowedGroups ?? []) : [];
   const scope =
@@ -188,14 +180,15 @@ export function ContentReader({
   return (
     <div className="min-h-0 flex-1 overflow-auto [scroll-padding-top:20px]">
       <div className="mx-auto max-w-[1080px] px-10 pb-24 pt-6">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] py-1 pr-2 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline hover:underline-offset-[3px]"
+          className="-ml-2.5 text-muted-foreground"
         >
-          <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          <ChevronLeft data-icon="inline-start" aria-hidden="true" />
           {backLabel ?? t.browse.title}
-        </button>
+        </Button>
 
         {gone ? (
           <EmptyNote
@@ -216,78 +209,54 @@ export function ContentReader({
             action={{ label: backLabel ?? t.browse.backToList, run: onBack }}
           />
         ) : !detail || !version ? (
-          <p role="status" className="py-16 text-center text-[14px] text-[var(--text-secondary)]">
-            {t.browse.loading}
-          </p>
+          <PageSkeleton label={t.browse.loading} />
         ) : (
           <>
-            <header className="mb-6 mt-5 flex items-start gap-[18px]">
-              <span className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-[15px] bg-[var(--nav-selected)] text-[var(--text-primary)]">
-                <Package className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
+            <header className="mb-6 mt-5 flex items-start gap-4">
+              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-muted">
+                <Package className="size-7" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <h1
                   ref={titleRef}
                   tabIndex={-1}
-                  className="text-[28px] font-bold leading-[1.25] tracking-[-0.02em] text-[var(--text-primary)] [overflow-wrap:anywhere] focus:outline-none"
+                  className="text-3xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] focus:outline-none"
                 >
                   {detail.name}
                 </h1>
                 {typeof description === "string" && description && (
-                  <p className="mt-1.5 max-w-[680px] text-[15.5px] leading-[1.6] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
+                  <p className="mt-1.5 max-w-[680px] text-base text-muted-foreground [overflow-wrap:anywhere]">
                     {description}
                   </p>
                 )}
                 {scripts > 0 && (
                   <Badge variant="outline" className="mt-3">
-                    <Terminal className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                    <Terminal aria-hidden="true" />
                     {t.browse.scripts(scripts)}
                   </Badge>
                 )}
               </div>
             </header>
 
-            <div
-              role="tablist"
-              aria-label={t.browse.tabsLabel}
-              onKeyDown={onTabKey}
-              className="flex gap-6 border-b border-[var(--border-default)]"
-            >
-              {tabs.map((x) => (
-                <button
-                  key={x.id}
-                  ref={(el) => {
-                    tabRefs.current[x.id] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`${id}-tab-${x.id}`}
-                  aria-selected={tab === x.id}
-                  aria-controls={`${id}-panel`}
-                  tabIndex={tab === x.id ? 0 : -1}
-                  onClick={() => setTab(x.id)}
-                  className={`-mb-px border-b-2 py-2.5 text-[14px] ${
-                    tab === x.id
-                      ? "border-[var(--text-primary)] font-semibold text-[var(--text-primary)]"
-                      : "border-transparent font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {x.label}
-                </button>
-              ))}
-            </div>
+            <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="gap-6">
+              <TabsList
+                variant="line"
+                activateOnFocus
+                aria-label={t.browse.tabsLabel}
+                className="w-full justify-start gap-4 border-b px-0 group-data-horizontal/tabs:h-10"
+              >
+                {tabs.map((x) => (
+                  <TabsTrigger key={x.id} value={x.id} className="flex-none">
+                    {x.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
 
-            <div
-              role="tabpanel"
-              id={`${id}-panel`}
-              aria-labelledby={`${id}-tab-${tab}`}
-              className="mt-6"
-            >
-              {tab === "body" && (
+              <TabsContent value="body">
                 <div className="content-reader-grid">
                   <div className="min-w-0">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-[13px] text-[var(--text-muted)]">{t.browse.viewRecorded}</p>
+                      <p className="text-sm text-muted-foreground">{t.browse.viewRecorded}</p>
                       <div className="flex items-center gap-2">
                         {skills.length > 1 && (
                           <FilterMenu
@@ -312,27 +281,25 @@ export function ContentReader({
                       </div>
                     </div>
                     {files && !bodyFile ? (
-                      <p className="text-[14px] text-[var(--text-secondary)]">{t.browse.noBody}</p>
+                      <p className="text-muted-foreground">{t.browse.noBody}</p>
                     ) : body.failed ? (
-                      <p className="text-[14px] text-[var(--text-secondary)]">
+                      <p className="text-muted-foreground">
                         {t.browse.fileFailed}
                       </p>
                     ) : body.text === null || !document ? (
-                      <p role="status" className="text-[14px] text-[var(--text-secondary)]">
-                        {t.browse.loading}
-                      </p>
+                      <TextSkeleton label={t.browse.loading} />
                     ) : raw ? (
-                      <CodeText text={body.text} label={bodyFile!.path} />
+                      <FileBlock text={body.text} label={bodyFile!.path} lang={lang} />
                     ) : (
-                      <MarkdownBody document={document} />
+                      <MarkdownBody document={document} lang={lang} />
                     )}
                   </div>
                   <aside className="min-w-0">
                     <section>
-                      <h2 className="mb-2.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                      <h2 className="mb-2.5 font-medium">
                         {t.browse.info}
                       </h2>
-                      <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-2 text-[13px] [&_dt]:text-[var(--text-muted)]">
+                      <dl className="grid grid-cols-[72px_minmax(0,1fr)] gap-2 [&_dt]:text-muted-foreground">
                         <dt>{t.browse.owner}</dt>
                         <dd>{detail.owner.name || detail.owner.loginId}</dd>
                         <dt>{t.browse.versionLabel}</dt>
@@ -349,10 +316,10 @@ export function ContentReader({
                     </section>
                     {!raw && document && document.headings.length > 1 && (
                       <nav aria-label={t.browse.toc} className="sticky top-6 mt-8">
-                        <h2 className="mb-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                        <h2 className="mb-1.5 font-medium">
                           {t.browse.toc}
                         </h2>
-                        <ul className="text-[13.5px]">
+                        <ul>
                           {document.headings
                             .filter((h) => h.depth <= 3)
                             .map((h) => (
@@ -364,7 +331,7 @@ export function ContentReader({
                                     target?.scrollIntoView?.({ block: "start" });
                                     target?.focus({ preventScroll: true });
                                   }}
-                                  className="block w-full py-1 text-left text-[var(--text-secondary)] [overflow-wrap:anywhere] hover:text-[var(--text-primary)] hover:underline hover:underline-offset-[3px]"
+                                  className="block w-full py-1 text-left text-muted-foreground transition-colors [overflow-wrap:anywhere] hover:text-foreground"
                                 >
                                   {h.text}
                                 </button>
@@ -375,11 +342,11 @@ export function ContentReader({
                     )}
                   </aside>
                 </div>
-              )}
+              </TabsContent>
 
-              {tab === "files" && (
+              <TabsContent value="files">
                 <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-6">
-                  <ul className="space-y-0.5">
+                  <ul className="flex flex-col gap-0.5">
                     {allFiles.map((entry) => (
                       <FileRow
                         key={entry.path}
@@ -392,25 +359,23 @@ export function ContentReader({
                   </ul>
                   <div className="min-w-0">
                     {!shownFile ? (
-                      <p className="text-[14px] text-[var(--text-secondary)]">
+                      <p className="text-muted-foreground">
                         {t.browse.chooseFile}
                       </p>
                     ) : file.failed ? (
-                      <p className="text-[14px] text-[var(--text-secondary)]">
+                      <p className="text-muted-foreground">
                         {t.browse.fileFailed}
                       </p>
                     ) : file.text === null ? (
-                      <p role="status" className="text-[14px] text-[var(--text-secondary)]">
-                        {t.browse.loading}
-                      </p>
+                      <TextSkeleton label={t.browse.loading} />
                     ) : (
-                      <CodeText text={file.text} label={shownFile.path} />
+                      <FileBlock text={file.text} label={shownFile.path} lang={lang} />
                     )}
                   </div>
                 </div>
-              )}
+              </TabsContent>
 
-              {tab === "versions" && (
+              <TabsContent value="versions">
                 <ol className="max-w-[680px]">
                   {[...detail.versions]
                     .filter((v) => v.status === "ACTIVE" || v.status === "BLOCKED")
@@ -418,16 +383,16 @@ export function ContentReader({
                     .map((v) => (
                       <li
                         key={v.id}
-                        className="grid grid-cols-[84px_minmax(0,1fr)_auto] gap-4 border-b border-[var(--border-soft)] py-4 text-[14px]"
+                        className="grid grid-cols-[84px_minmax(0,1fr)_auto] gap-4 border-b py-4"
                       >
-                        <span className="font-semibold tabular-nums">
+                        <span className="font-medium tabular-nums">
                           {t.browse.version(v.versionNumber ?? 0)}
                         </span>
                         <span className="min-w-0">
                           <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">
                             {v.releaseNotes || t.browse.noNotes}
                           </span>
-                          <span className="mt-1 block text-[13px] tabular-nums text-[var(--text-muted)]">
+                          <span className="mt-1 block text-muted-foreground tabular-nums">
                             {[v.publisher?.name || v.publisher?.loginId, formatDate(v.createdAt)]
                               .filter(Boolean)
                               .join(", ")}
@@ -443,8 +408,8 @@ export function ContentReader({
                       </li>
                     ))}
                 </ol>
-              )}
-            </div>
+              </TabsContent>
+            </Tabs>
           </>
         )}
       </div>
@@ -470,40 +435,84 @@ function FileRow({
   const Icon = file.executable ? Terminal : FileText;
   return (
     <li>
-      <button
-        type="button"
+      <Button
+        variant={selected ? "secondary" : "ghost"}
         disabled={binary}
         aria-pressed={selected}
         onClick={onSelect}
-        title={binary ? t.browse.binaryFile : name}
-        className={`flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[13px] disabled:cursor-not-allowed disabled:text-[var(--text-muted)] ${
-          selected
-            ? "bg-[var(--nav-selected)] font-semibold"
-            : "enabled:hover:bg-[var(--surface-hover)]"
-        }`}
+        title={name}
+        className="w-full justify-start"
       >
-        <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span className="min-w-0 truncate font-mono">{name}</span>
-        {file.executable && (
-          <Badge variant="outline" className="ml-auto">{t.browse.executable}</Badge>
+        <Icon data-icon="inline-start" aria-hidden="true" />
+        <span className="min-w-0 truncate font-mono font-normal">{name}</span>
+        {(binary || file.executable) && (
+          <Badge variant="outline" className="ml-auto">
+            {binary ? t.browse.binaryFile : t.browse.executable}
+          </Badge>
         )}
-        {binary && (
-          <Badge variant="outline" className="ml-auto">{t.browse.binaryFile}</Badge>
-        )}
-      </button>
+      </Button>
     </li>
   );
 }
 
-/** Text exactly as stored, on the dark code face. */
-function CodeText({ text, label }: { text: string; label: string }) {
+/** Lines of text on their way. Without a label it is part of a larger placeholder. */
+function TextSkeleton({ label }: { label?: string }) {
   return (
-    <pre
-      tabIndex={0}
-      aria-label={label}
-      className="overflow-auto whitespace-pre rounded-[10px] border border-[var(--monolith-border)] bg-[var(--monolith-bg)] px-[18px] py-4 font-mono text-[13px] leading-[1.7] text-[var(--monolith-text)]"
-    >
-      {text}
-    </pre>
+    <div role={label && "status"} aria-label={label} className="flex flex-col gap-3">
+      <Skeleton className="mb-2 h-6 w-2/5" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-11/12" />
+      <Skeleton className="h-4 w-3/5" />
+    </div>
+  );
+}
+
+/** The page before the skill is known: its heading, its tabs, its text and the facts beside it. */
+function PageSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label}>
+      <div className="mt-5 mb-6 flex items-start gap-4">
+        <Skeleton className="size-14 shrink-0 rounded-xl" />
+        <div className="flex flex-1 flex-col gap-3 pt-1">
+          <Skeleton className="h-7 w-72" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+      </div>
+      <div className="mb-6 flex h-10 items-center gap-8 border-b px-1.5">
+        <Skeleton className="h-4 w-8" />
+        <Skeleton className="h-4 w-10" />
+        <Skeleton className="h-4 w-14" />
+      </div>
+      <div className="content-reader-grid">
+        {/* The text starts below the row with the reading note and the view switch. */}
+        <div className="pt-[52px]">
+          <TextSkeleton />
+        </div>
+        <div className="flex flex-col gap-3">
+          <Skeleton className="mb-1 h-4 w-10" />
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-4 w-3/4" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Text exactly as stored, under the path it came from. */
+function FileBlock({ text, label, lang }: { text: string; label: string; lang: ConsoleLanguage }) {
+  return (
+    <CodeBlock>
+      <CodeBlockHeader>
+        <CodeBlockTitle title={label}>
+          <FileText aria-hidden="true" />
+          {label}
+        </CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeCopyButton value={text} lang={lang} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeText text={text} language={fileLanguage(label, text)} aria-label={label} />
+    </CodeBlock>
   );
 }

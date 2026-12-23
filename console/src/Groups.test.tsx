@@ -5,6 +5,7 @@ import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { SignupApi } from "./signup/api";
 import { SignupPage } from "./signup/SignupPage";
 import { withSession } from "./testing/session";
+import { pageButtons } from "./testing/menu";
 
 afterEach(() => {
   cleanup();
@@ -34,9 +35,7 @@ function userOf(overrides: Partial<AdminMeResponse> = {}): AdminMeResponse {
 
 function menuLabels() {
   const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-  return within(nav)
-    .getAllByRole("button")
-    .map((b) => b.getAttribute("title")?.split(",")[0]);
+  return pageButtons(nav).map((b) => b.getAttribute("title")?.split(",")[0]);
 }
 
 describe("Groups & Scoped Approvals UI (#96)", () => {
@@ -771,23 +770,24 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     window.history.replaceState(null, "", "/signup");
     render(<SignupPage api={new SignupApi(fetchImpl)} />);
 
-    const groupSelect = (await screen.findByLabelText("소속 그룹 (선택)")) as HTMLSelectElement;
-    expect(groupSelect.value).toBe("");
-    expect([...groupSelect.options].map((o) => o.textContent)).toEqual([
+    const groupMenu = await screen.findByRole("button", { name: "소속 그룹 (선택): 미지정" });
+    fireEvent.click(groupMenu);
+    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual([
       "미지정",
       "프론트엔드팀",
       "백엔드팀",
     ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "프론트엔드팀" }));
+    expect(groupMenu.textContent).toBe("프론트엔드팀");
 
     fireEvent.change(screen.getByLabelText("아이디"), { target: { value: "new.member" } });
     fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "StrongPass!2026" } });
     fireEvent.change(screen.getByLabelText("비밀번호 확인"), { target: { value: "StrongPass!2026" } });
     fireEvent.change(screen.getByLabelText("이름"), { target: { value: "신규회원" } });
-    fireEvent.change(groupSelect, { target: { value: "grp_fe" } });
     fireEvent.change(screen.getByLabelText("사용 목적"), {
       target: { value: "프론트엔드팀 스킬 활용 및 협업" },
     });
-    fireEvent.click(screen.getByLabelText("위 약관을 읽었으며 동의합니다."));
+    fireEvent.click(screen.getByRole("checkbox", { name: "위 약관을 읽었으며 동의합니다." }));
     fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
 
     await screen.findByText("신청이 접수되었습니다");

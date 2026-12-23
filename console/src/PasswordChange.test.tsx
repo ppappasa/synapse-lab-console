@@ -224,7 +224,7 @@ describe("Password change dialog", () => {
     const dialog = screen.getByRole("dialog");
     const message = await within(dialog).findByRole("alert");
     expect(message.textContent).toBe("현재 비밀번호가 올바르지 않습니다. 다시 입력해 주세요. (2/5)");
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     // Under the fields and above the buttons, not in the notice at the top of the page.
     expect(
       field("새 비밀번호 확인").compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -280,7 +280,7 @@ describe("Password change dialog", () => {
     expect(message.textContent).toBe(
       "현재 비밀번호를 여러 번 잘못 입력해 잠겼습니다 (5/5). 5분 뒤에 다시 시도해 주세요. 로그인은 유지되며 다른 화면은 그대로 쓸 수 있습니다.",
     );
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     expect(screen.queryByText("비밀번호를 바꾸지 못했습니다.")).toBeNull();
     expect(field("새 비밀번호").value).toBe("Fresh-Harbor-Lantern-9");
     expect(screen.queryByRole("button", { name: "로그인" })).toBeNull();
@@ -297,7 +297,7 @@ describe("Password change dialog", () => {
     ).toBe("true");
   });
 
-  it("still sends any other refusal to the notice at the top", async () => {
+  it("tells any other refusal in the dialog, since the page behind it is hidden", async () => {
     const api = fakeServer({
       refuse: [400, "validation_error", "Invalid password: password is too common"],
     });
@@ -306,8 +306,11 @@ describe("Password change dialog", () => {
     fill("Old-Harbor-Lantern-1", "password1234", "password1234");
     fireEvent.click(submitButton());
 
-    expect(await screen.findByText("비밀번호를 바꾸지 못했습니다.")).toBeTruthy();
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("비밀번호를 바꾸지 못했습니다.")).toBeTruthy();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "알림 닫기" }));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
   });
 
   it("explains a password the policy refuses", async () => {
@@ -327,9 +330,11 @@ describe("Password change dialog", () => {
     const api = fakeServer();
     render(<App client={api.client} initialAdmin={signedIn(["SYSTEM_ADMIN"])} />);
     await openPasswordSettings();
+    // The dialog hides the page behind it, so the menu is looked up as hidden.
     expect(
-      within(screen.getByRole("navigation", { name: "설정 메뉴" })).queryByRole("button", {
+      within(screen.getByRole("navigation", { name: "설정 메뉴", hidden: true })).queryByRole("button", {
         name: "비밀번호 변경",
+        hidden: true,
       })
     ).toBeNull();
 
@@ -342,7 +347,7 @@ describe("Password change dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "비밀번호 변경" }));
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     // Closing sends nothing, and what was typed is gone with the dialog.
     expect(api.posts()).toEqual([]);

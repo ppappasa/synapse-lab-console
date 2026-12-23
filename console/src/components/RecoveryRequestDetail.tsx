@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { ClipboardCopy, Info, TriangleAlert, UserRound } from "lucide-react";
+import { Info, TriangleAlert, UserRound } from "lucide-react";
 import {
   type AdminApiClient,
   type AdminPasswordResetResponse,
@@ -9,6 +8,7 @@ import {
 import { describeFailure, errorMessage, isStaleRequest, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
+import { OneTimeValueDialog } from "./OneTimeValueDialog";
 import { Fact, ReviewPane } from "./ReviewPane";
 import { TempPasswordDialog } from "./TempPasswordDialog";
 import { Timestamp } from "./Timestamp";
@@ -223,6 +223,7 @@ export function HandedRecoveryDialog({
   lang: ConsoleLanguage;
   onClose: () => void;
 }) {
+  const t = getMessages(lang);
   return handed.kind === "PASSWORD" ? (
     <TempPasswordDialog
       loginId={handed.account}
@@ -231,92 +232,15 @@ export function HandedRecoveryDialog({
       onClose={onClose}
     />
   ) : (
-    <LoginIdDialog
-      accountLabel={handed.account}
-      loginId={handed.loginId}
+    <OneTimeValueDialog
+      icon={<UserRound className="size-4 shrink-0" aria-hidden="true" />}
+      title={t.pending.recoveryLoginIdTitle}
+      description={t.pending.recoveryLoginIdDesc(handed.account)}
+      value={handed.loginId}
+      note={t.pending.recoveryLoginIdOnce}
+      closeLabel={t.pending.recoveryLoginIdClose}
       lang={lang}
       onClose={onClose}
     />
-  );
-}
-
-/** The one-time reveal of a login ID, closed by hand. */
-function LoginIdDialog({
-  accountLabel,
-  loginId,
-  lang,
-  onClose,
-}: {
-  accountLabel: string;
-  loginId: string;
-  lang: ConsoleLanguage;
-  onClose: () => void;
-}) {
-  const t = getMessages(lang);
-  const [copied, setCopied] = useState<boolean | null>(null);
-
-  async function copy() {
-    try {
-      // `clipboard` is missing outside a secure context, such as plain HTTP on an intranet.
-      if (!navigator.clipboard) throw new Error("clipboard unavailable");
-      await navigator.clipboard.writeText(loginId);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="recovery-login-id-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
-    >
-      <div className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5">
-        <div className="flex items-center gap-2">
-          <UserRound
-            className="h-4 w-4 shrink-0 text-[var(--status-info)]"
-            strokeWidth={2.1}
-            aria-hidden="true"
-          />
-          <h2
-            id="recovery-login-id-title"
-            className="text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]"
-          >
-            {t.pending.recoveryLoginIdTitle}
-          </h2>
-        </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-          {t.pending.recoveryLoginIdDesc(accountLabel)}
-        </p>
-        <code className="mt-3 block select-all break-all rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 py-2 font-mono text-[13px] text-[var(--text-primary)]">
-          {loginId}
-        </code>
-        <p className="mt-2 text-[12px] text-muted-foreground">{t.pending.recoveryLoginIdOnce}</p>
-        <p aria-live="polite" className="mt-1 min-h-[1.5em] text-[12px] text-[var(--text-secondary)]">
-          {copied === null ? "" : copied ? t.tempPassword.copied : t.tempPassword.copyFailed}
-        </p>
-        <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-medium text-muted-foreground hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            {t.pending.recoveryLoginIdClose}
-          </button>
-          <button
-            type="button"
-            autoFocus
-            onClick={() => void copy()}
-            className="btn-outline inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold"
-          >
-            <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.common.copy}</span>
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
   );
 }

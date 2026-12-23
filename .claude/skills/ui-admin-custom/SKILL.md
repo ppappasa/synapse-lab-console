@@ -18,7 +18,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
 ## 1. Tech Stack & Packaging Rules
 
 - **Stack**: React 19 + TypeScript (strict) + Vite + Tailwind CSS 4 + shadcn/ui parts (`console/src/components/ui/`, Base UI edition, ADR-0064).
-- **shadcn/ui wins over the older colour, pill, button and size rules below** (ADR-0064): compose the parts in `components/ui/` and never edit them; use the theme names (`bg-background`, `text-muted-foreground`), `Badge` variants (`secondary` new or positive, `outline` change or information, `destructive` removal, refusal or secret-scan warning) and `Button` variants (`default` approves or confirms, `outline` otherwise, `destructive` for risk). Keep `CSPProvider disableStyleElements` in both entry points. A list screen is built from `components/ListScreen.tsx`, a popup from `ConsoleDialog`, and a button with a busy state is `BusyButton` with a `variant` (never `buttonVariants()` as its `className`). Status words and icons are neutral, red only for a negative state. Screens not yet moved keep the older tokens and `.btn-*` classes.
+- **shadcn/ui wins over any older rule below** (ADR-0064): compose the parts in `components/ui/` and never edit them; use the theme names (`bg-background`, `text-muted-foreground`), `Badge` variants (`secondary` new or positive, `outline` change or information, `destructive` removal, refusal or secret-scan warning) and `Button` variants (`default` approves or confirms, `outline` otherwise, `destructive` for risk). Keep `CSPProvider disableStyleElements` in both entry points. A list screen is built from `components/ListScreen.tsx`, a popup from `ConsoleDialog`, and a button with a busy state is `BusyButton` with a `variant` (never `buttonVariants()` as its `className`). Status words and icons are neutral, red only for a negative state. Every screen is moved: the older tokens (`--surface-*`, `--text-*`, `--status-*`) and `.btn-*` classes are deleted, never bring them back. While a card list or a reading page loads, show `Skeleton`s in the frame and layout of what is coming.
 - **Adding a part**: `npx shadcn@<pinned version> add <name>` in `console/`, then check that it brought no font, no external URL and no unlisted dependency.
 - **Icons**: `lucide-react` exclusively (`14px`, strokeWidth `2`–`2.2` for inline status indicators; `16px` for rail navigation).
 - **Zero external network dependencies**:
@@ -35,11 +35,11 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - The two approval screens are a queue (`340px`, `300px` below `1200px`) beside a review instead of a ledger and an inspector: build on `ApprovalDesk`, `ReviewPane`, `useReviewQueue` and the parts in `components/ui/` (`docs/design-console.md` §3.1).
   - Row-oriented forms (`settings`): hide inspector and constrain sheet body to `max-w-[720px]`.
 - **Tokens only (`console/src/styles/tokens.css`)**:
-  - Never hardcode hex/rgb values in TSX components; use the semantic CSS custom properties (`--surface-canvas`, `--surface-rail`, `--surface-sheet`, `--surface-subtle`, `--surface-hover`, `--border-default`, `--border-soft`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent-primary`, `--accent-soft`, `--accent-ink`, `--monolith-bg`, `--monolith-border`, `--status-ok/-warn/-danger/-info` and their `-soft` pairs).
-  - Restrict `--accent-primary` (light ink `#171717` / dark `#F07B32`, ADR-0037) strictly to the brand mark and the single primary confirming action per flow (a selected row or menu item is the grey face `--nav-selected` alone, with no bar, ADR-0063); the pending count badge is a white pill with an edge.
+  - Never hardcode hex/rgb values in TSX components; use the theme's Tailwind names (`bg-background`, `bg-muted`, `text-muted-foreground`, `border`, `text-destructive`).
+  - A selected row or menu item is the grey face `--sidebar-accent` alone, with no bar (ADR-0063).
   - The kind of a request, the state or detail of a row and the waiting count are `Badge`s from `components/ui/badge` (ADR-0064; meanings in `components/badge-variant.ts`): `secondary` new or positive, `outline` a change, a wait or plain information, `destructive` a removal, a refusal or a security warning, `default` the waiting count only. Never hand-write a pill.
-  - Buttons take their colours from `.btn-outline` (the default), `.btn-primary` (black, important; used only by sign-in and by the sign-out button of 설정 > 계정), `.btn-confirm` (filled, neutral in both themes: approve, approve chosen, the confirming button of a dialog, ADR-0063), `.btn-danger` and `.btn-danger-solid` in `tokens.css`; size and padding stay on the button. Never write per-button hover or pressed colours.
-- **Light & dark mode**: Every screen, dark monolith code viewer, modal, and inspector must work cleanly in both modes.
+  - Button colours, hover and pressed faces come from the `Button` variant. `default` (filled) is for sign-in, approving and confirming, and the sign-out button of 설정 > 계정; everything else, saving included, is `outline`. Never write per-button colours.
+- **Light & dark mode**: Every screen, code viewer, modal, and inspector must work cleanly in both modes.
 - **Orca inline status icon language**:
   - Always place a `14px` `lucide-react` status icon inline before entity identifiers and status labels:
     - `PENDING` → `Clock` (grey)
@@ -58,7 +58,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - Plain active Korean verbs consistent across button, dialog, and failure notice.
   - Notices appear only for failures (`FailureBanner` at the top of the sheet, closed by its X): a title saying what was not done, then one to three lines with the reason and what to do (`describeFailure`). Success is never announced; the reloaded screen shows it.
   - No page-load reveal animations or card hover lift; only minimal interactive transitions (`160ms` rail width change at the breakpoint, row selection) respecting `prefers-reduced-motion: reduce`.
-- **Destructive actions** (reject, revoke, delete, block version, revoke link): visually distinct (`--status-danger` / `--status-danger-soft`), mandatory reason before confirm is enabled, dismissal is the quietest control.
+- **Destructive actions** (reject, revoke, delete, block version, revoke link): visually distinct (the `destructive` variant), mandatory reason before confirm is enabled, dismissal is the quietest control.
 - **No premature optimistic copy**: Never display "승인했습니다", "삭제했습니다", "철회했습니다", "차단했습니다" before the server confirms the result. Lock buttons while pending and show `BusyButton` (a turning circle in front of the unchanged label, still under reduced motion), then render confirmed server state or explicit error.
 - **Exclude desktop-app-only rules**: Do not replicate Electron titlebars, shortcut badges, SSH latency indicators, or worktree sidebars.
 
@@ -81,7 +81,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
   - Verify no external `http://` or `https://` URLs exist in built HTML or CSS.
 - **Plaintext rendering (XSS defense)**:
   - Render all user-submitted fields (`name`, `department`, `purpose`, `reason`, skill descriptions, script contents) strictly as **plain text**. Never use `dangerouslySetInnerHTML` for untrusted content. The one exception to plain text is the content reading page, which draws Markdown through `lib/markdown.tsx` (React elements, no HTML, images or unsafe links, ADR-0062).
-  - Skill file/script inspection must render in a `--monolith-bg` plain-text `<pre>` block with explicit notice that the view is audit-logged.
+  - Skill file/script inspection must render as plain text in a `CodeBlock` through `CodeText`, which colours only the languages and sizes of `lib/code-language.ts`, with explicit notice that the view is audit-logged.
 - **Cookie + CSRF API client**:
   - Use generated TypeScript types from `contract/openapi.json` (never hand-duplicate API DTOs).
   - Send `credentials: "same-origin"` and attach `X-CSRF-Token` (obtained from `GET /admin/api/auth/me`) on all non-GET requests.

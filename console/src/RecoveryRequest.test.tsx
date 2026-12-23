@@ -122,7 +122,7 @@ describe("찾기 요청 in 사용자 결재", () => {
     window.dispatchEvent(new Event("focus"));
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before + 1));
     expect(screen.getByText("Tmp-Pass-1234")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
     await waitFor(() => expect(screen.queryByText("Tmp-Pass-1234")).toBeNull());
   });
 
