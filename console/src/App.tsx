@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AdminApiClient,
   ApiClientError,
@@ -51,7 +56,9 @@ import { useIdleSignOut } from "./lib/idle-sign-out";
 import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
+import { BrandHeading } from "./components/BrandHeading";
 import { BusyButton } from "./components/BusyButton";
+import { FormAlert } from "./components/FormAlert";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -928,7 +935,7 @@ function Console({
 
   if (checkingSession) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)] text-[13px] text-[var(--text-muted)]">
+      <main className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         {t.common.checkingSession}
       </main>
     );
@@ -936,9 +943,9 @@ function Console({
 
   if (!admin) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)] px-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-3 flex justify-end">
+      <main className="flex min-h-screen items-center justify-center bg-background px-6 text-sm text-foreground">
+        <div className="flex w-full max-w-sm flex-col gap-3">
+          <div className="flex justify-end">
             <LanguageSwitch
               value={language}
               onChange={setLanguage}
@@ -946,122 +953,92 @@ function Console({
               options={LANGUAGE_OPTIONS}
             />
           </div>
-          <div className="w-full rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-6">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]">
-                <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-              </span>
-              <div>
-                <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                  {t.login.title}
-                </h1>
-                <p className="text-[12px] text-[var(--text-muted)]">{t.login.subtitle}</p>
-              </div>
-            </div>
+          <Card className="[--card-spacing:--spacing(6)]">
+            <CardContent className="flex flex-col gap-5">
+              <BrandHeading title={t.login.title} subtitle={t.login.subtitle} />
+              <FieldGroup className="gap-4">
+                {idleSignOut && (
+                  <Alert role="status">
+                    <AlertDescription>{t.login.idleSignedOut}</AlertDescription>
+                  </Alert>
+                )}
+                <Field>
+                  <FieldLabel htmlFor="admin-login-id">{t.login.loginId}</FieldLabel>
+                  <Input
+                    id="admin-login-id"
+                    type="text"
+                    autoComplete="username"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
+                    }}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-login-password">{t.login.password}</FieldLabel>
+                  <Input
+                    id="admin-login-password"
+                    type="password"
+                    autoComplete="off"
+                    readOnly={!loginPasswordArmed}
+                    onFocus={() => setLoginPasswordArmed(true)}
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore
+                    data-form-type="other"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
+                    }}
+                  />
+                </Field>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="admin-remember-id"
+                    checked={rememberId}
+                    onCheckedChange={(checked) => {
+                      setRememberId(checked);
+                      // Clearing the box forgets the ID at once, even if nobody signs in.
+                      if (!checked) writeRememberedLoginId(null);
+                    }}
+                  />
+                  <FieldLabel htmlFor="admin-remember-id" className="font-normal">
+                    {t.login.rememberId}
+                  </FieldLabel>
+                </Field>
 
-            <div className="mt-5 space-y-3.5">
-              {idleSignOut && (
-                <p
-                  role="status"
-                  className="rounded-[var(--radius-sm)] border border-[var(--status-info)] bg-[var(--status-info-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-                >
-                  {t.login.idleSignedOut}
-                </p>
-              )}
-              <div>
-                <label
-                  htmlFor="admin-login-id"
-                  className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                >
-                  {t.login.loginId}
-                </label>
-                <input
-                  id="admin-login-id"
-                  type="text"
-                  autoComplete="username"
-                  value={loginId}
-                  onChange={(e) => setLoginId(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
-                  }}
-                  className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="admin-login-password"
-                  className="block text-[12px] font-semibold text-[var(--text-primary)]"
-                >
-                  {t.login.password}
-                </label>
-                <input
-                  id="admin-login-password"
-                  type="password"
-                  autoComplete="off"
-                  readOnly={!loginPasswordArmed}
-                  onFocus={() => setLoginPasswordArmed(true)}
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-bwignore
-                  data-form-type="other"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isImeComposing(e)) void handleLoginSubmit();
-                  }}
-                  className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-[13px] text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={rememberId}
-                  onChange={(e) => {
-                    setRememberId(e.target.checked);
-                    // Clearing the box forgets the ID at once, even if nobody signs in.
-                    if (!e.target.checked) writeRememberedLoginId(null);
-                  }}
-                />
-                {t.login.rememberId}
-              </label>
+                {loginNotice?.kind === "dormant" ? (
+                  <DormantNoticeCard
+                    notice={loginNotice}
+                    t={t.login}
+                    submitting={requestingActivation}
+                    error={activationError}
+                    onRequest={(reason) => void handleActivationRequest(reason)}
+                  />
+                ) : (
+                  loginNotice && <LoginNoticeCard notice={loginNotice} t={t.login} />
+                )}
+                {loginError && <FormAlert>{loginError}</FormAlert>}
 
-              {loginNotice?.kind === "dormant" ? (
-                <DormantNoticeCard
-                  notice={loginNotice}
-                  t={t.login}
-                  submitting={requestingActivation}
-                  error={activationError}
-                  onRequest={(reason) => void handleActivationRequest(reason)}
-                />
-              ) : (
-                loginNotice && <LoginNoticeCard notice={loginNotice} t={t.login} />
-              )}
-              {loginError && (
-                <p
-                  role="alert"
-                  className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
+                <BusyButton
+                  variant="default"
+                  onClick={() => void handleLoginSubmit()}
+                  disabled={loggingIn || !loginId.trim() || !loginPassword}
+                  busy={loggingIn}
+                  busyText={t.login.submitting}
                 >
-                  {loginError}
-                </p>
-              )}
-
-              <BusyButton
-                onClick={() => void handleLoginSubmit()}
-                disabled={loggingIn || !loginId.trim() || !loginPassword}
-                busy={loggingIn}
-                busyText={t.login.submitting}
-                className="btn-primary w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-              >
-                {t.login.submit}
-              </BusyButton>
-            </div>
-            <LoginLinks t={t.login} />
-          </div>
+                  {t.login.submit}
+                </BusyButton>
+              </FieldGroup>
+              <LoginLinks t={t.login} />
+            </CardContent>
+          </Card>
         </div>
       </main>
     );
   }
-
 
   function openSettings(section?: SettingsSection) {
     setScrolledSettings(null);

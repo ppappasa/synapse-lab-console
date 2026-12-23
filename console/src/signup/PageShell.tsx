@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { BrandHeading } from "../components/BrandHeading";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "../components/LanguageSwitch";
 import type { SignupLanguage } from "./messages";
 
@@ -22,20 +23,10 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-[var(--surface-canvas)] px-6 py-10">
-      <div className="mx-auto w-full max-w-xl">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]">
-              <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {title}
-              </h1>
-              <p className="text-[12px] text-[var(--text-muted)]">{subtitle}</p>
-            </div>
-          </div>
+    <main className="min-h-screen bg-background px-6 py-10 text-sm text-foreground">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <BrandHeading title={title} subtitle={subtitle} />
           <LanguageSwitch
             value={language}
             onChange={onLanguage}
@@ -43,9 +34,9 @@ export function PageShell({
             options={LANGUAGE_OPTIONS}
           />
         </div>
-        <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-6">
-          {children}
-        </div>
+        <Card className="[--card-spacing:--spacing(6)]">
+          <CardContent>{children}</CardContent>
+        </Card>
       </div>
     </main>
   );

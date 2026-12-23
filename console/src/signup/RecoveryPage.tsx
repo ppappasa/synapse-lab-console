@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Info } from "lucide-react";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { BusyButton } from "../components/BusyButton";
+import { FormAlert } from "../components/FormAlert";
 import { isImeComposing } from "../lib/ime";
 import { readStoredTheme } from "../lib/preferences";
 import { PageShell } from "./PageShell";
@@ -8,8 +13,6 @@ import { initialLanguage, SIGNUP_LANGUAGE_KEY } from "./SignupPage";
 import { SignupApi, SignupApiError, type CodeWay, type RecoveryChallenge } from "./api";
 import { recoveryMessages, type SignupLanguage } from "./messages";
 
-const INPUT_CLASS =
-  "mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none";
 /** How often the page asks whether the linked client approved. */
 const POLL_MS = 3000;
 
@@ -309,11 +312,9 @@ export function RecoveryPage({
     options: { type?: string; inputMode?: "numeric"; maxLength?: number } = {}
   ) {
     return (
-      <div>
-        <label htmlFor={id} className="block text-[12px] font-semibold text-[var(--text-primary)]">
-          {label}
-        </label>
-        <input
+      <Field>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <Input
           id={id}
           type={options.type ?? "text"}
           inputMode={options.inputMode}
@@ -327,9 +328,8 @@ export function RecoveryPage({
           onKeyDown={(e) => {
             if (e.key === "Enter" && isImeComposing(e)) e.preventDefault();
           }}
-          className={INPUT_CLASS}
         />
-      </div>
+      </Field>
     );
   }
 
@@ -358,242 +358,224 @@ export function RecoveryPage({
       languageLabel={t.language}
       onLanguage={chooseLanguage}
     >
-      {step.name === "form" && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            // The first way the server offers; the administrator when it offers none.
-            void (offersApp ? submit() : codeWay ? submitCode(codeWay) : askAdmin());
-          }}
-          className="mb-6 space-y-3"
-          noValidate
-        >
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">
-            {offersApp ? t.app.heading : codeWay ? t[codeWay].heading : t.admin.heading}
-          </h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">
-            {offersApp ? t.app.intro[kind] : codeWay ? t[codeWay].intro[kind] : t.admin.intro[kind]}
-          </p>
-          {kind === "password" && field("recovery-login-id", t.app.loginId, loginId, setLoginId, "username")}
-          {field("recovery-name", t.app.name, name, setName, "name")}
-          {kind === "loginId" && field("recovery-department", t.app.department, department, setDepartment)}
-          {error && (
-            <p
-              role="alert"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
-            >
-              {error}
-            </p>
-          )}
-          {offersApp && (
-            <BusyButton
-              type="submit"
-              busy={busy}
-              busyText={t.app.submitting}
-              disabled={busy || !filled}
-              className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-            >
-              {t.app.submit}
-            </BusyButton>
-          )}
-          {codeWay && (
-            <>
+      <div className="flex flex-col gap-6">
+        {step.name === "form" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              // The first way the server offers; the administrator when it offers none.
+              void (offersApp ? submit() : codeWay ? submitCode(codeWay) : askAdmin());
+            }}
+            noValidate
+          >
+            <FieldGroup className="gap-4">
+              <h2 className="text-base leading-snug font-medium">
+                {offersApp ? t.app.heading : codeWay ? t[codeWay].heading : t.admin.heading}
+              </h2>
+              <p className="text-muted-foreground">
+                {offersApp ? t.app.intro[kind] : codeWay ? t[codeWay].intro[kind] : t.admin.intro[kind]}
+              </p>
+              {kind === "password" && field("recovery-login-id", t.app.loginId, loginId, setLoginId, "username")}
+              {field("recovery-name", t.app.name, name, setName, "name")}
+              {kind === "loginId" && field("recovery-department", t.app.department, department, setDepartment)}
+              {error && <FormAlert>{error}</FormAlert>}
               {offersApp && (
-                <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[codeWay].intro[kind]}</p>
+                <BusyButton
+                  variant="default"
+                  type="submit"
+                  busy={busy}
+                  busyText={t.app.submitting}
+                  disabled={busy || !filled}
+                >
+                  {t.app.submit}
+                </BusyButton>
+              )}
+              {codeWay && (
+                <>
+                  {offersApp && (
+                    <p className="text-muted-foreground">{t[codeWay].intro[kind]}</p>
+                  )}
+                  <BusyButton
+                    variant={offersApp ? "outline" : "default"}
+                    type={offersApp ? "button" : "submit"}
+                    busy={busy}
+                    busyText={t[codeWay].submitting}
+                    disabled={busy || !filled}
+                    onClick={offersApp ? () => void submitCode(codeWay) : undefined}
+                  >
+                    {t[codeWay].submit[kind]}
+                  </BusyButton>
+                </>
+              )}
+              {offersSelf && (
+                <p className="text-muted-foreground">{t.admin.intro[kind]}</p>
               )}
               <BusyButton
-                type={offersApp ? "button" : "submit"}
+                variant={offersSelf ? "outline" : "default"}
+                type={offersSelf ? "button" : "submit"}
                 busy={busy}
-                busyText={t[codeWay].submitting}
+                busyText={t.admin.submitting}
                 disabled={busy || !filled}
-                onClick={offersApp ? () => void submitCode(codeWay) : undefined}
-                className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
+                onClick={offersSelf ? () => void askAdmin() : undefined}
               >
-                {t[codeWay].submit[kind]}
+                {t.admin.submit}
               </BusyButton>
-            </>
-          )}
-          {offersSelf && (
-            <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t.admin.intro[kind]}</p>
-          )}
-          <BusyButton
-            type={offersSelf ? "button" : "submit"}
-            busy={busy}
-            busyText={t.admin.submitting}
-            disabled={busy || !filled}
-            onClick={offersSelf ? () => void askAdmin() : undefined}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-          >
-            {t.admin.submit}
-          </BusyButton>
-        </form>
-      )}
+            </FieldGroup>
+          </form>
+        )}
 
-      {step.name === "sent" && (
-        <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.admin.sentHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.admin.sentBody[kind]}</p>
-          <p className="text-[12px] text-[var(--text-muted)]">{t.admin.sentNote}</p>
-        </section>
-      )}
+        {step.name === "sent" && (
+          <section className="flex flex-col gap-3" role="status">
+            <h2 className="text-base leading-snug font-medium">{t.admin.sentHeading}</h2>
+            <p className="text-muted-foreground">{t.admin.sentBody[kind]}</p>
+            <p className="text-muted-foreground">{t.admin.sentNote}</p>
+          </section>
+        )}
 
-      {step.name === "waiting" && (
-        <section className="mb-6 space-y-3" aria-live="polite">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.app.waitingHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.app.waitingBody}</p>
-          <p
-            data-testid="recovery-code"
-            className="select-all text-center font-mono text-[40px] font-bold tracking-[0.3em] text-[var(--text-primary)]"
-          >
-            {step.challenge.code}
-          </p>
-          <p className="text-center text-[12px] text-[var(--text-muted)]">{t.app.remaining(secondsLeft)}</p>
-          <p className="text-[12px] text-[var(--text-muted)]">{t.app.refuseNote}</p>
-        </section>
-      )}
-
-      {step.name === "done" && (
-        <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.app.doneHeading[kind]}</h2>
-          <p
-            data-testid="recovery-result"
-            className="select-all break-all rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-center font-mono text-[16px] font-semibold text-[var(--text-primary)]"
-          >
-            {step.value}
-          </p>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.app.doneBody[kind]}</p>
-          <p className="text-[12px] text-[var(--status-danger)]">{t.app.once}</p>
-        </section>
-      )}
-
-      {step.name === "code" && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void changePassword(step.way);
-          }} className="mb-6 space-y-3" noValidate>
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t[step.way].codeHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t[step.way].codeBody(step.validMinutes)}</p>
-          {field("recovery-code-input", t[step.way].code, code, (v) => setCode(v.replace(/\D/g, "")), "one-time-code", {
-            inputMode: "numeric",
-            maxLength: 6,
-          })}
-          {field("recovery-new-password", t[step.way].newPassword, newPassword, setNewPassword, "new-password", {
-            type: "password",
-          })}
-          {field(
-            "recovery-repeat-password",
-            t[step.way].confirmPassword,
-            repeatPassword,
-            setRepeatPassword,
-            "new-password",
-            { type: "password" }
-          )}
-          {error && (
+        {step.name === "waiting" && (
+          <section className="flex flex-col gap-3" aria-live="polite">
+            <h2 className="text-base leading-snug font-medium">{t.app.waitingHeading}</h2>
+            <p className="text-muted-foreground">{t.app.waitingBody}</p>
             <p
-              role="alert"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
+              data-testid="recovery-code"
+              className="text-center font-mono text-4xl font-semibold tracking-[0.3em] select-all"
             >
-              {error}
+              {step.challenge.code}
             </p>
-          )}
-          <BusyButton
-            type="submit"
-            busy={busy}
-            busyText={t[step.way].changing}
-            disabled={busy || code.length !== 6 || newPassword === "" || repeatPassword === ""}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-          >
-            {t[step.way].change}
-          </BusyButton>
-          <button
-            type="button"
-            disabled={busy || resendLeft > 0}
-            onClick={() => void submitCode(step.way)}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-          >
-            {resendLeft > 0 ? t[step.way].resendIn(resendLeft) : t[step.way].resend}
-          </button>
-          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[step.way].adminInstead}</p>
-          <BusyButton
-            type="button"
-            busy={busy}
-            busyText={t.admin.submitting}
-            disabled={busy}
-            onClick={() => void askAdmin()}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-          >
-            {t.admin.submit}
-          </BusyButton>
-        </form>
-      )}
+            <p className="text-center text-muted-foreground">{t.app.remaining(secondsLeft)}</p>
+            <p className="text-muted-foreground">{t.app.refuseNote}</p>
+          </section>
+        )}
 
-      {step.name === "idSent" && (
-        <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t[step.way].idSentHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t[step.way].idSentBody}</p>
-          {error && (
+        {step.name === "done" && (
+          <section className="flex flex-col gap-3" role="status">
+            <h2 className="text-base leading-snug font-medium">{t.app.doneHeading[kind]}</h2>
             <p
-              role="alert"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
+              data-testid="recovery-result"
+              className="rounded-lg border bg-muted px-3 py-2 text-center font-mono text-base font-medium break-all select-all"
             >
-              {error}
+              {step.value}
             </p>
-          )}
-          <p className="pt-1 text-[12px] text-[var(--text-muted)]">{t[step.way].adminInstead}</p>
-          <BusyButton
-            type="button"
-            busy={busy}
-            busyText={t.admin.submitting}
-            disabled={busy}
-            onClick={() => void askAdmin()}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
+            <p className="text-muted-foreground">{t.app.doneBody[kind]}</p>
+            <Alert role="note">
+              <TriangleAlertIcon aria-hidden="true" />
+              <AlertDescription>{t.app.once}</AlertDescription>
+            </Alert>
+          </section>
+        )}
+
+        {step.name === "code" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void changePassword(step.way);
+            }}
+            noValidate
           >
-            {t.admin.submit}
-          </BusyButton>
-        </section>
-      )}
+            <FieldGroup className="gap-4">
+              <h2 className="text-base leading-snug font-medium">{t[step.way].codeHeading}</h2>
+              <p className="text-muted-foreground">{t[step.way].codeBody(step.validMinutes)}</p>
+              {field("recovery-code-input", t[step.way].code, code, (v) => setCode(v.replace(/\D/g, "")), "one-time-code", {
+                inputMode: "numeric",
+                maxLength: 6,
+              })}
+              {field("recovery-new-password", t[step.way].newPassword, newPassword, setNewPassword, "new-password", {
+                type: "password",
+              })}
+              {field(
+                "recovery-repeat-password",
+                t[step.way].confirmPassword,
+                repeatPassword,
+                setRepeatPassword,
+                "new-password",
+                { type: "password" }
+              )}
+              {error && <FormAlert>{error}</FormAlert>}
+              <BusyButton
+                variant="default"
+                type="submit"
+                busy={busy}
+                busyText={t[step.way].changing}
+                disabled={busy || code.length !== 6 || newPassword === "" || repeatPassword === ""}
+              >
+                {t[step.way].change}
+              </BusyButton>
+              <Button
+                variant="outline"
+                disabled={busy || resendLeft > 0}
+                onClick={() => void submitCode(step.way)}
+              >
+                {resendLeft > 0 ? t[step.way].resendIn(resendLeft) : t[step.way].resend}
+              </Button>
+              <p className="text-muted-foreground">{t[step.way].adminInstead}</p>
+              <BusyButton
+                variant="outline"
+                type="button"
+                busy={busy}
+                busyText={t.admin.submitting}
+                disabled={busy}
+                onClick={() => void askAdmin()}
+              >
+                {t.admin.submit}
+              </BusyButton>
+            </FieldGroup>
+          </form>
+        )}
 
-      {step.name === "changed" && (
-        <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.changed.heading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.changed.body}</p>
-        </section>
-      )}
+        {step.name === "idSent" && (
+          <section className="flex flex-col gap-3" role="status">
+            <h2 className="text-base leading-snug font-medium">{t[step.way].idSentHeading}</h2>
+            <p className="text-muted-foreground">{t[step.way].idSentBody}</p>
+            {error && <FormAlert>{error}</FormAlert>}
+            <p className="text-muted-foreground">{t[step.way].adminInstead}</p>
+            <BusyButton
+              variant="outline"
+              type="button"
+              busy={busy}
+              busyText={t.admin.submitting}
+              disabled={busy}
+              onClick={() => void askAdmin()}
+            >
+              {t.admin.submit}
+            </BusyButton>
+          </section>
+        )}
 
-      {step.name === "expired" && (
-        <section className="mb-6 space-y-3" role="status">
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.app.expiredHeading}</h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">{t.app.expiredBody}</p>
-          <button
-            type="button"
-            onClick={restart}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold"
-          >
-            {t.app.again}
-          </button>
-        </section>
-      )}
+        {step.name === "changed" && (
+          <section className="flex flex-col gap-3" role="status">
+            <h2 className="text-base leading-snug font-medium">{t.changed.heading}</h2>
+            <p className="text-muted-foreground">{t.changed.body}</p>
+          </section>
+        )}
 
-      {showsAdminNote && (
-        <div role="status" className="flex items-start gap-3">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-          <div>
-            <h2 className="text-[14px] font-bold text-[var(--text-primary)]">
-              {offersSelf ? t.alsoHeading : t.heading}
-            </h2>
-            <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">{t.body[kind]}</p>
-          </div>
-        </div>
-      )}
-      <p className="mt-5 text-center text-[12px]">
-        <a
-          href="/console/"
-          className="font-semibold text-[var(--text-primary)] underline underline-offset-2"
-        >
-          {t.toLogin}
-        </a>
-      </p>
+        {step.name === "expired" && (
+          <section className="flex flex-col gap-3" role="status">
+            <h2 className="text-base leading-snug font-medium">{t.app.expiredHeading}</h2>
+            <p className="text-muted-foreground">{t.app.expiredBody}</p>
+            <Button
+              variant="outline"
+              onClick={restart}
+            >
+              {t.app.again}
+            </Button>
+          </section>
+        )}
+
+        {showsAdminNote && (
+          <Alert role="status">
+            <InfoIcon aria-hidden="true" />
+            <AlertTitle>
+              <h2>{offersSelf ? t.alsoHeading : t.heading}</h2>
+            </AlertTitle>
+            <AlertDescription>{t.body[kind]}</AlertDescription>
+          </Alert>
+        )}
+        <p className="text-center">
+          <a href="/console/" className="font-medium underline underline-offset-4">
+            {t.toLogin}
+          </a>
+        </p>
+      </div>
     </PageShell>
   );
 }

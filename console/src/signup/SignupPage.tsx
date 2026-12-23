@@ -1,6 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, EyeIcon, EyeOffIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Textarea } from "@/components/ui/textarea";
 import { BusyButton } from "../components/BusyButton";
+import { FilterMenu } from "../components/FilterMenu";
+import { FormAlert } from "../components/FormAlert";
 import { isImeComposing } from "../lib/ime";
 import { PageShell } from "./PageShell";
 import { readStoredTheme } from "../lib/preferences";
@@ -14,9 +34,6 @@ import {
 
 /** The page's own language choice; the console's is left alone. */
 export const SIGNUP_LANGUAGE_KEY = "signup:language";
-
-const INPUT_CLASS =
-  "mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none aria-[invalid=true]:border-[var(--status-danger)]";
 
 type Mode = "new" | "resubmit";
 
@@ -141,9 +158,10 @@ function PasswordInput(props: {
   hideLabel: string;
 }) {
   const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOffIcon : EyeIcon;
   return (
-    <div className="relative">
-      <input
+    <InputGroup>
+      <InputGroupInput
         id={props.id}
         type={shown ? "text" : "password"}
         autoComplete={props.autoComplete}
@@ -152,22 +170,18 @@ function PasswordInput(props: {
         onBlur={props.onBlur}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.describedBy}
-        className={`${INPUT_CLASS} pr-10`}
       />
-      <button
-        type="button"
-        onClick={() => setShown((s) => !s)}
-        aria-label={shown ? props.hideLabel : props.showLabel}
-        aria-pressed={shown}
-        className="absolute right-2 top-1/2 mt-[3px] -translate-y-1/2 rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
-      >
-        {shown ? (
-          <EyeOff className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <Eye className="h-4 w-4" aria-hidden="true" />
-        )}
-      </button>
-    </div>
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          size="icon-xs"
+          onClick={() => setShown((s) => !s)}
+          aria-label={shown ? props.hideLabel : props.showLabel}
+          aria-pressed={shown}
+        >
+          <Icon aria-hidden="true" />
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
@@ -289,7 +303,7 @@ export function SignupPage({
           }
           showMode(next);
         }}
-        className="font-semibold text-[var(--text-primary)] underline underline-offset-2"
+        className="font-medium text-foreground underline underline-offset-4"
       >
         {label}
       </a>
@@ -408,23 +422,13 @@ export function SignupPage({
     const errorId = problem ? `${id}-error` : undefined;
     const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
     return (
-      <div>
-        <label htmlFor={id} className="block text-[12px] font-semibold text-[var(--text-primary)]">
-          {label}
-        </label>
+      <Field data-invalid={Boolean(problem) || undefined}>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
         {children({ id, describedBy, invalid: Boolean(problem) })}
-        {hint && (
-          <p id={hintId} className="mt-1 text-[11px] text-[var(--text-muted)]">
-            {hint}
-          </p>
-        )}
-        {problem && (
-          <p id={errorId} role="alert" className="mt-1 text-[12px] text-[var(--status-danger)]">
-            {problem}
-          </p>
-        )}
+        {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
+        {problem && <FieldError id={errorId}>{problem}</FieldError>}
         {extra}
-      </div>
+      </Field>
     );
   }
 
@@ -440,7 +444,7 @@ export function SignupPage({
       name,
       label,
       ({ id, describedBy, invalid }) => (
-        <input
+        <Input
           id={id}
           type={options.type ?? "text"}
           autoComplete={options.autoComplete ?? "off"}
@@ -449,7 +453,6 @@ export function SignupPage({
           onBlur={() => blurRequired(name)}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          className={INPUT_CLASS}
         />
       ),
       options.hint,
@@ -498,10 +501,13 @@ export function SignupPage({
   if (done) {
     return shell(
       <div role="status" className="flex items-start gap-3">
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--status-ok)]" aria-hidden="true" />
-        <div>
-          <h2 className="text-[14px] font-bold text-[var(--text-primary)]">{t.doneTitle}</h2>
-          <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">
+        <CheckCircle2
+          className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base leading-snug font-medium">{t.doneTitle}</h2>
+          <p className="text-muted-foreground">
             {done === "new" ? t.doneBody : t.doneResubmitBody}
           </p>
         </div>
@@ -512,18 +518,14 @@ export function SignupPage({
   if (!settings) {
     return shell(
       loadFailed ? (
-        <div role="alert" className="space-y-3">
-          <p className="text-[13px] text-[var(--status-danger)]">{t.loadFailed}</p>
-          <button
-            type="button"
-            onClick={() => void loadSettings()}
-            className="btn-outline rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold"
-          >
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-destructive">{t.loadFailed}</p>
+          <Button variant="outline" onClick={() => void loadSettings()}>
             {t.retry}
-          </button>
+          </Button>
         </div>
       ) : (
-        <p className="text-[13px] text-[var(--text-muted)]">{t.loading}</p>
+        <p className="text-muted-foreground">{t.loading}</p>
       )
     );
   }
@@ -540,147 +542,137 @@ export function SignupPage({
         void submit();
       }}
       onKeyDown={onFormKeyDown}
-      className="space-y-4"
     >
-      {closed ? (
-        <div
-          role="status"
-          className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2.5"
-        >
-          <h2 className="text-[13px] font-bold text-[var(--text-primary)]">{t.closedTitle}</h2>
-          <p className="mt-1 text-[12px] text-[var(--text-secondary)]">{t.closedBody}</p>
-        </div>
-      ) : (
-        <>
-          {mode === "resubmit" && (
-            <p className="text-[12px] text-[var(--text-secondary)]">{t.resubmitIntro}</p>
-          )}
+      <FieldGroup>
+        {closed ? (
+          <Alert role="status">
+            <AlertTitle>
+              <h2>{t.closedTitle}</h2>
+            </AlertTitle>
+            <AlertDescription>{t.closedBody}</AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            {mode === "resubmit" && (
+              <p className="text-muted-foreground">{t.resubmitIntro}</p>
+            )}
 
-          {textField("loginId", t.loginId, {
-            hint: t.loginIdHint,
-            autoComplete: "username",
-            extra: idTaken && mode === "new" && (
-              <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-                {t.idTakenHint} {formLink("resubmit", t.toResubmit)}
-              </p>
-            ),
-          })}
+            {textField("loginId", t.loginId, {
+              hint: t.loginIdHint,
+              autoComplete: "username",
+              extra: idTaken && mode === "new" && (
+                <p className="text-muted-foreground">
+                  {t.idTakenHint} {formLink("resubmit", t.toResubmit)}
+                </p>
+              ),
+            })}
+            {mode === "new" ? (
+              <>
+                {passwordField("password", t.password, "new-password", t.passwordHint)}
+                {passwordField("passwordConfirm", t.passwordConfirm, "new-password")}
+              </>
+            ) : (
+              <>
+                {passwordField("currentPassword", t.currentPassword, "current-password")}
+                {passwordField("newPassword", t.newPassword, "new-password", t.newPasswordHint)}
+              </>
+            )}
+            {textField("name", t.name, { autoComplete: "name" })}
+            {textField("department", t.department, { hint: t.departmentHint })}
+            {field(
+              "groupId",
+              t.group,
+              ({ id, describedBy, invalid }) => (
+                <FilterMenu
+                  id={id}
+                  menuLabel={t.group}
+                  value={values.groupId}
+                  options={[
+                    { value: "", label: t.groupUnassigned },
+                    ...(settings.groups ?? []).map((g) => ({ value: g.id, label: g.name })),
+                  ]}
+                  onChange={(groupId) => edit("groupId", groupId)}
+                  emphasizeChange={false}
+                  describedBy={describedBy}
+                  invalid={invalid}
+                  fullWidth
+                />
+              ),
+              t.groupHint
+            )}
+            {textField("email", t.email, { autoComplete: "email", type: "email" })}
+            {textField("phone", t.phone, { hint: t.phoneHint, autoComplete: "tel", type: "tel" })}
+            {field(
+              "purpose",
+              t.purpose,
+              ({ id, describedBy, invalid }) => (
+                <Textarea
+                  id={id}
+                  value={values.purpose}
+                  onChange={(e) => edit("purpose", e.target.value)}
+                  onBlur={() => blurRequired("purpose")}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={describedBy}
+                  className="max-h-60 min-h-20"
+                />
+              ),
+              t.purposeHint
+            )}
+
+            <section aria-labelledby="signup-terms-heading" className="flex flex-col gap-3">
+              <h2 id="signup-terms-heading" className="font-medium">
+                {t.termsHeading(settings.termsVersion)}
+              </h2>
+              {/* Plain text only: the terms are shown as written, never as markup. */}
+              <div
+              role="region"
+              aria-labelledby="signup-terms-heading"
+                data-testid="terms-text"
+                tabIndex={0}
+                className="max-h-48 overflow-auto rounded-lg border px-3 py-2 leading-relaxed break-words whitespace-pre-wrap text-muted-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {settings.termsText}
+              </div>
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="signup-consent"
+                  checked={consent}
+                  onCheckedChange={(checked) => {
+                    setConsent(checked);
+                    setFormError(null);
+                  }}
+                  aria-invalid={(!consent && Object.keys(problems).length > 0) || undefined}
+                />
+                <FieldLabel htmlFor="signup-consent">{t.termsAgree}</FieldLabel>
+              </Field>
+            </section>
+
+            {formError && <FormAlert>{formError}</FormAlert>}
+
+            <BusyButton
+              type="submit"
+              variant="default"
+              busy={busy}
+              busyText={t.submitting}
+              disabled={busy || !consent || !requiredFilled(mode, values)}
+            >
+              {mode === "new" ? t.submit : t.resubmit}
+            </BusyButton>
+          </>
+        )}
+
+        <p className="text-center text-muted-foreground">
           {mode === "new" ? (
             <>
-              {passwordField("password", t.password, "new-password", t.passwordHint)}
-              {passwordField("passwordConfirm", t.passwordConfirm, "new-password")}
+              {t.rejectedBefore} {formLink("resubmit", t.toResubmit)}
             </>
           ) : (
             <>
-              {passwordField("currentPassword", t.currentPassword, "current-password")}
-              {passwordField("newPassword", t.newPassword, "new-password", t.newPasswordHint)}
+              {t.newHere} {formLink("new", t.toNew)}
             </>
           )}
-          {textField("name", t.name, { autoComplete: "name" })}
-          {textField("department", t.department, { hint: t.departmentHint })}
-          {field(
-            "groupId",
-            t.group,
-            ({ id, describedBy, invalid }) => (
-              <select
-                id={id}
-                value={values.groupId}
-                onChange={(e) => edit("groupId", e.target.value)}
-                aria-invalid={invalid || undefined}
-                aria-describedby={describedBy}
-                className={INPUT_CLASS}
-              >
-                <option value="">{t.groupUnassigned}</option>
-                {(settings.groups ?? []).map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            ),
-            t.groupHint
-          )}
-          {textField("email", t.email, { autoComplete: "email", type: "email" })}
-          {textField("phone", t.phone, { hint: t.phoneHint, autoComplete: "tel", type: "tel" })}
-          {field(
-            "purpose",
-            t.purpose,
-            ({ id, describedBy, invalid }) => (
-              <textarea
-                id={id}
-                rows={3}
-                value={values.purpose}
-                onChange={(e) => edit("purpose", e.target.value)}
-                onBlur={() => blurRequired("purpose")}
-                aria-invalid={invalid || undefined}
-                aria-describedby={describedBy}
-                className={INPUT_CLASS}
-              />
-            ),
-            t.purposeHint
-          )}
-
-          <section aria-labelledby="signup-terms-heading">
-            <h2
-              id="signup-terms-heading"
-              className="text-[12px] font-semibold text-[var(--text-primary)]"
-            >
-              {t.termsHeading(settings.termsVersion)}
-            </h2>
-            {/* Plain text only: the terms are shown as written, never as markup. */}
-            <pre
-              data-testid="terms-text"
-              tabIndex={0}
-              className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 py-2 font-sans text-[12px] text-[var(--text-secondary)]"
-            >
-              {settings.termsText}
-            </pre>
-            <label className="mt-2 flex items-center gap-2 text-[13px] text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => {
-                  setConsent(e.target.checked);
-                  setFormError(null);
-                }}
-                aria-invalid={(!consent && Object.keys(problems).length > 0) || undefined}
-              />
-              {t.termsAgree}
-            </label>
-          </section>
-
-          {formError && (
-            <p
-              role="alert"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
-            >
-              {formError}
-            </p>
-          )}
-
-          <BusyButton
-            type="submit"
-            busy={busy}
-            busyText={t.submitting}
-            disabled={busy || !consent || !requiredFilled(mode, values)}
-            className="btn-outline w-full rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-semibold disabled:opacity-40"
-          >
-            {mode === "new" ? t.submit : t.resubmit}
-          </BusyButton>
-        </>
-      )}
-
-      <p className="text-center text-[12px] text-[var(--text-muted)]">
-        {mode === "new" ? (
-          <>
-            {t.rejectedBefore} {formLink("resubmit", t.toResubmit)}
-          </>
-        ) : (
-          <>
-            {t.newHere} {formLink("new", t.toNew)}
-          </>
-        )}
-      </p>
+        </p>
+      </FieldGroup>
     </form>
   );
 }

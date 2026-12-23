@@ -185,8 +185,15 @@ describe("Status words and icons", () => {
       "IntegrationCard",
       "IntegrationSettings",
       "SmsSettings",
+      "BrandHeading",
+      "FormAlert",
+      "LoginAccountParts",
+      "../signup/PageShell",
+      "../signup/SignupPage",
+      "../signup/RecoveryPage",
     ]) {
-      expect(sources[`./components/${file}.tsx`], file).not.toMatch(/--status-|\bbtn-/);
+      const path = `./components/${file}.tsx`.replace("components/../", "");
+      expect(sources[path], file).not.toMatch(/--status-|\bbtn-/);
     }
   });
 });
@@ -200,20 +207,13 @@ describe("Button colour classes", () => {
     }
   });
 
-  it("keeps the black important button for the account sign-out and the sign-in button alone; approvals and confirmations use the filled default of components/ui", () => {
-    const black = Object.entries(sources)
-      .filter(([, text]) => text.includes("btn-primary"))
-      .map(([file]) => file)
-      .sort();
-    expect(black).toEqual(["./App.tsx"]);
+  it("fills the sign-in button, the sign-out of the account page and every button that carries a decision out", () => {
     const account = sources["./components/AccountSettings.tsx"]!;
     const logout = account.slice(account.indexOf("onClick={() => void signOut()}"), account.indexOf("{t.common.logout}"));
     expect(logout).toContain('variant="default"');
-    // In the console shell it is the sign-in button, once, and nothing else.
     const app = sources["./App.tsx"]!;
-    expect(app.match(/btn-primary/g)).toHaveLength(1);
-    const login = app.slice(app.indexOf("onClick={() => void handleLoginSubmit()}"), app.indexOf("{t.login.submit}"));
-    expect(login).toContain("btn-primary");
+    const login = app.slice(app.lastIndexOf("<BusyButton", app.indexOf("{t.login.submit}")), app.indexOf("{t.login.submit}"));
+    expect(login).toContain('variant="default"');
     // The buttons that carry a decision out are shadcn/ui's filled default.
     for (const [file, label] of [
       ["ApprovalDesk", "{bulkLabel("],

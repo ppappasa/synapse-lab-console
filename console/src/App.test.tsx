@@ -534,15 +534,15 @@ describe("Console security and Stage 1 UX invariants", () => {
     function signIn(id: string, password: string, remember: boolean) {
       fireEvent.change(screen.getByLabelText("아이디"), { target: { value: id } });
       fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: password } });
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      if (box.checked !== remember) fireEvent.click(box);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      if ((box.getAttribute("aria-checked") === "true") !== remember) fireEvent.click(box);
       fireEvent.click(screen.getByRole("button", { name: "로그인" }));
     }
 
     it("is off by default, sits under the password and keeps nothing until someone signs in", () => {
       app(200);
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      expect(box.checked).toBe(false);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      expect(box.getAttribute("aria-checked")).toBe("false");
       const password = screen.getByLabelText("비밀번호");
       expect(
         password.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -561,8 +561,8 @@ describe("Console security and Stage 1 UX invariants", () => {
       window.localStorage.setItem(KEY, "sysadmin");
       app(200);
       expect((screen.getByLabelText("아이디") as HTMLInputElement).value).toBe("sysadmin");
-      const box = screen.getByRole("checkbox", { name: "아이디 저장" }) as HTMLInputElement;
-      expect(box.checked).toBe(true);
+      const box = screen.getByRole("checkbox", { name: "아이디 저장" });
+      expect(box.getAttribute("aria-checked")).toBe("true");
       fireEvent.click(box);
       expect(window.localStorage.getItem(KEY)).toBeNull();
     });
