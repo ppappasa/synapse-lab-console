@@ -4,6 +4,7 @@ import type {
   ApiApprovalTargetType,
   ApiSkillRequestKind,
   ApiSkillVersionStatus,
+  AuditCategory,
 } from "./api-client";
 import type { DeletionWidening } from "./retention";
 
@@ -1239,17 +1240,31 @@ export interface ConsoleMessages {
     title: string;
     subtitle: string;
     inspectorResizeLabel: string;
+    categoryLabel: string;
+    categoryAria: string;
+    categoryAll: string;
+    categories: Record<AuditCategory, string>;
     colTime: string;
     colAction: string;
+    colCategory: string;
     colActor: string;
     colTarget: string;
-    colName: string;
     colResult: string;
     empty: string;
-    logIdLabel: string;
+    factsTitle: string;
     actorLabel: string;
     targetLabel: string;
-    resultLabel: string;
+    targetTypeLabel: string;
+    actionCodeLabel: string;
+    logIdLabel: string;
+    recordedTitle: string;
+    /** Names of the recorded values met most; any other key is shown as it is. */
+    recorded: Record<string, string>;
+    yes: string;
+    no: string;
+    onlyThisActor: string;
+    /** The toolbar button that lifts the actor filter. */
+    clearActor: string;
     appendOnlyNotice: string;
   };
   settings: {
@@ -2679,19 +2694,62 @@ const KO_MESSAGES: ConsoleMessages = {
     searchAria: "행위자 또는 대상의 아이디·이름 검색",
     searchPlaceholder: "아이디, 이름 검색",
     title: "감사 로그",
-    subtitle: "로그인, 승인, 키 발급, 평문 열람, 차단 및 폐기 이력을 시간 순으로 조회합니다.",
+    subtitle: "로그인, 승인, 본문 열람, 차단과 폐기 기록을 최신 순으로 조회합니다.",
     inspectorResizeLabel: "감사 로그 상세 패널 너비 조절",
+    categoryLabel: "구분",
+    categoryAria: "구분 필터",
+    categoryAll: "전체",
+    categories: {
+      login: "로그인",
+      account: "계정",
+      skill: "스킬",
+      group: "그룹",
+      settings: "설정",
+    },
     colTime: "시각",
     colAction: "행위",
+    colCategory: "구분",
     colActor: "행위자",
     colTarget: "대상",
-    colName: "이름",
     colResult: "결과",
     empty: "표시할 감사 로그가 없습니다.",
-    logIdLabel: "로그 ID",
+    factsTitle: "누가 무엇을",
     actorLabel: "행위자",
     targetLabel: "대상",
-    resultLabel: "결과",
+    targetTypeLabel: "대상 종류",
+    actionCodeLabel: "행위 코드",
+    logIdLabel: "로그 ID",
+    recordedTitle: "함께 기록된 값",
+    recorded: {
+      reason: "사유",
+      name: "이름",
+      kind: "종류",
+      scope: "범위",
+      method: "방법",
+      from: "이전",
+      to: "이후",
+      before: "변경 전",
+      after: "변경 후",
+      changed: "바뀐 항목",
+      attempts: "시도 횟수",
+      failedAttempts: "틀린 횟수",
+      locked: "잠금",
+      lockedUntil: "잠금 해제 시각",
+      expiresAt: "만료 시각",
+      version: "버전",
+      path: "파일",
+      requestId: "요청 ID",
+      skillId: "스킬 ID",
+      groupId: "그룹 ID",
+      userId: "사용자 ID",
+      skillName: "스킬 이름",
+      groupName: "그룹 이름",
+      roles: "역할",
+    },
+    yes: "예",
+    no: "아니요",
+    onlyThisActor: "이 행위자의 기록만 보기",
+    clearActor: "행위자 조건 지우기",
     appendOnlyNotice:
       "감사 로그는 추가만 가능하며, 비밀번호·토큰·복호화 키 원문은 저장되지 않습니다.",
   },
@@ -3233,6 +3291,11 @@ const KO_MESSAGES: ConsoleMessages = {
         "terms.publish": "약관 게시",
         "terms.delete": "약관 삭제",
         "approval_history.delete": "처리 이력 삭제",
+        "approval_history.auto_delete": "처리 이력 자동 삭제",
+        "notification.auto_delete": "알림 자동 삭제",
+        "skill.version_auto_reject": "스킬 버전 자동 반려",
+        "system.bootstrap_admin": "첫 관리자 계정 생성",
+        "system.init_keys": "서버 암호화 키 생성",
         "approval_delegate.grant": "대리 승인자 지정",
         "approval_delegate.revoke": "대리 승인자 해제",
         "user.signup": "가입 신청",
@@ -4361,19 +4424,62 @@ const EN_MESSAGES: ConsoleMessages = {
     searchAria: "Search actor or target ID or name",
     searchPlaceholder: "Search ID or name",
     title: "Audit Logs",
-    subtitle: "Chronological log of logins, approvals, key issuance, plaintext inspection, and revocations.",
+    subtitle: "Sign-ins, approvals, content views, blocks and disposals, newest first.",
     inspectorResizeLabel: "Resize audit log detail panel",
-    colTime: "Timestamp",
+    categoryLabel: "Category",
+    categoryAria: "Category filter",
+    categoryAll: "All",
+    categories: {
+      login: "Sign-in",
+      account: "Account",
+      skill: "Skill",
+      group: "Group",
+      settings: "Settings",
+    },
+    colTime: "Time",
     colAction: "Action",
+    colCategory: "Category",
     colActor: "Actor",
     colTarget: "Target",
-    colName: "Name",
     colResult: "Result",
     empty: "No audit logs found.",
-    logIdLabel: "Log ID",
+    factsTitle: "Who did what",
     actorLabel: "Actor",
     targetLabel: "Target",
-    resultLabel: "Result",
+    targetTypeLabel: "Target type",
+    actionCodeLabel: "Action code",
+    logIdLabel: "Log ID",
+    recordedTitle: "Recorded values",
+    recorded: {
+      reason: "Reason",
+      name: "Name",
+      kind: "Kind",
+      scope: "Scope",
+      method: "Method",
+      from: "From",
+      to: "To",
+      before: "Before",
+      after: "After",
+      changed: "Changed",
+      attempts: "Attempts",
+      failedAttempts: "Wrong attempts",
+      locked: "Locked",
+      lockedUntil: "Locked until",
+      expiresAt: "Expires",
+      version: "Version",
+      path: "File",
+      requestId: "Request ID",
+      skillId: "Skill ID",
+      groupId: "Group ID",
+      userId: "User ID",
+      skillName: "Skill name",
+      groupName: "Group name",
+      roles: "Roles",
+    },
+    yes: "Yes",
+    no: "No",
+    onlyThisActor: "Show only this actor",
+    clearActor: "Clear the actor filter",
     appendOnlyNotice:
       "Audit logs are append-only; passwords, tokens, and decryption keys are never recorded.",
   },
@@ -4916,6 +5022,11 @@ const EN_MESSAGES: ConsoleMessages = {
         "terms.publish": "Published terms",
         "terms.delete": "Deleted terms",
         "approval_history.delete": "Deleted decision history",
+        "approval_history.auto_delete": "Deleted decision history automatically",
+        "notification.auto_delete": "Deleted notifications automatically",
+        "skill.version_auto_reject": "Rejected a skill version automatically",
+        "system.bootstrap_admin": "Created the first administrator",
+        "system.init_keys": "Created the server encryption keys",
         "approval_delegate.grant": "Appointed a deputy approver",
         "approval_delegate.revoke": "Released a deputy approver",
         "user.signup": "Requested an account",

@@ -44,12 +44,12 @@
 순서는 제안이다. 화면 묶음마다 사용자에게 캡처를 보이고 확인받는다.
 
 1. ~~상태 글자와 아이콘~~: 끝났다.
-2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)과 감사 로그(7번)다.
+2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)이다.
 3. **팝업**: `AvatarPickerDialog`, `ContactVerificationDialog`, `PasswordChangeDialog`, `ProfileEditDialog`, `TempPasswordDialog`와 `TermsSettings`, `RecoveryRequestDetail` 안의 팝업은 `ui/dialog`를 쓰지 않는다.
 4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `PasswordSettings`, `AccountSettings`와 공용 `ToggleSwitch`, `InfoTip`.
 5. **둘러보기**: `ContentBrowser`의 큰 검색창. 버튼 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
 6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `LoginAccountParts.tsx`.
-7. **이슈 #149 5단계(감사 로그와 처리 이력)**: [별도 인수인계](handoff-issue-149-audit-and-history.md). 새 부품으로 만든다.
+7. ~~이슈 #149 5단계(감사 로그와 처리 이력)~~: 끝났다. 34px 표는 `LedgerTable`의 `dense`, 날짜 줄은 `LedgerDay`다.
 8. **정리**: 쓰는 곳이 없어지면 `.btn-*` 클래스와 옛 토큰(`--surface-*`, `--text-*`, `--status-*` 등)을 지운다.
 
 남은 곳 찾기(`console/src`에서):

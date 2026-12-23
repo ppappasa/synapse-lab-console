@@ -177,7 +177,7 @@ describe("List toolbars", () => {
     );
   });
 
-  it("filter audit logs by result and period, the last 30 days by default", async () => {
+  it("filter audit logs by category, result and period, the last 30 days by default", async () => {
     const { calls } = await open("감사 로그");
     const month = periodRange({ kind: "30d" });
     await waitFor(() =>
@@ -185,8 +185,12 @@ describe("List toolbars", () => {
         localDayBoundary(month.from, "start")
       )
     );
-    expectToolbarOrder(["결과", "기간"]);
+    expectToolbarOrder(["구분", "결과", "기간"]);
     expect(filterButton("기간").textContent).toBe("기간:최근 30일");
+    pick("구분", "스킬");
+    await waitFor(() =>
+      expect(lastQuery(calls, "/admin/api/audit-logs").get("category")).toBe("skill")
+    );
     pick("결과", "거부");
     await waitFor(() =>
       expect(lastQuery(calls, "/admin/api/audit-logs").get("outcome")).toBe("denied")

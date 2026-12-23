@@ -579,7 +579,7 @@ session = { accessToken, refreshToken, expiresAt /* epoch ms */ }
 | PATCH `/terms/{id}` | 배포 전 약관 편집 `{version, text, revision}`. 배포한 약관은 `409 terms_not_editable`. 감사 `terms.update`(이전·새 이름, 본문 변경 여부) |
 | POST `/terms/{id}/publish` | 배포 `{revision}`. 같은 트랜잭션에서 배포 순번 `seq`(최대값 + 1)를 부여하고 배포 중이던 약관을 이력으로 옮긴다. 배포 전 약관만 가능(`409 terms_not_publishable`). 감사 `terms.publish` |
 | DELETE `/terms/{id}` | 삭제 `{revision, reason}`. 배포 전·이력 약관만 가능, 배포 중이면 `409 terms_published`. 감사 `terms.delete`. 동의 기록의 본문 사본은 남는다 |
-| GET `/audit-logs?actor=&target=&outcome=&q=&from=&to=&cursor=` | 감사 로그. 항목에는 행위자의 `actorLoginId`와 `actorName`이 함께 오고(삭제된 계정은 둘 다 생략) 콘솔은 `이름(아이디)`로 적는다. `outcome`은 `success`·`failure`·`denied`·`revoked`, `q`는 행위자의 아이디·이름, 대상 ID 또는 대상의 이름(계정의 아이디·이름, 스킬, 그룹)을 찾는다(삭제된 계정의 이름은 제외). 시각 조건은 `YYYY-MM-DDTHH:MM:SSZ` 형식만 받는다 |
+| GET `/audit-logs?actor=&target=&category=&outcome=&q=&from=&to=&cursor=` | 감사 로그. 항목에는 행위자의 `actorLoginId`와 `actorName`이 함께 오고(삭제된 계정은 둘 다 생략) 콘솔은 `이름(아이디)`로 적는다. `category`는 `login`·`account`·`skill`·`group`·`settings`이고 항목의 `category`와 같은 값이다(어디에도 들지 않는 옛 코드에는 없다). `outcome`은 `success`·`failure`·`denied`·`revoked`, `q`는 행위자의 아이디·이름, 대상 ID 또는 대상의 이름(계정의 아이디·이름, 스킬, 그룹)을 찾는다(삭제된 계정의 이름은 제외). 시각 조건은 `YYYY-MM-DDTHH:MM:SSZ` 형식만 받는다 |
 | GET `/system/status` | 용량, 서버 버전, 백업 상태, 마스터 키 상태 |
 
 상태·정보를 바꾸는 요청은 모두 `version`을, 반려·철회·삭제·버전 차단은 `reason`도 포함한다. 약관은 이름이 `version`이므로 잠금 값을 `revision`이라 부른다.

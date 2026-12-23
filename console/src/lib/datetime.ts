@@ -57,6 +57,12 @@ export function formatTimeOfDay(value: string): string {
   return date ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : value;
 }
 
+/** The same with seconds (`HH:mm:ss`), for the audit log, where several entries share a minute. */
+export function formatTimeWithSeconds(value: string): string {
+  const date = parse(value);
+  return date ? `${formatTimeOfDay(value)}:${pad(date.getSeconds())}` : value;
+}
+
 /** Today as a local calendar day (`YYYY-MM-DD`), for date inputs. */
 export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

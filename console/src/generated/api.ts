@@ -4574,6 +4574,11 @@ export interface components {
         };
         /** @enum {string} */
         AssetDisposition: "transfer" | "dispose";
+        /**
+         * @description What an audit entry is about.
+         * @enum {string}
+         */
+        AuditCategory: "login" | "account" | "skill" | "group" | "settings";
         AuditLogItemDto: {
             action: string;
             actorId?: string | null;
@@ -4587,6 +4592,7 @@ export interface components {
              *     no name.
              */
             actorName?: string | null;
+            category?: components["schemas"]["AuditCategory"] | null;
             clientIp?: string | null;
             createdAt: string;
             id: string;
@@ -6350,6 +6356,8 @@ export interface operations {
                 from?: string | null;
                 /** @description Latest time, `YYYY-MM-DDTHH:MM:SSZ` */
                 to?: string | null;
+                /** @description `login`, `account`, `skill`, `group` or `settings` */
+                category?: string | null;
                 /** @description `success`, `failure`, `denied` or `revoked` */
                 outcome?: string | null;
                 /** @description The actor's login ID or name, the target ID or the target's name (an account's login ID or name, a skill, a group) contains this text, ignoring case */

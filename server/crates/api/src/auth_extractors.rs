@@ -512,6 +512,10 @@ pub async fn record_audit_tx(
     result: &str,
     metadata: Option<&Value>,
 ) -> Result<(), ApiError> {
+    debug_assert!(
+        crate::audit_category::audit_category(action).is_some(),
+        "{action} has no audit category"
+    );
     let id = generate_prefixed_id("aud");
     let created_at = format_unix_utc(now_unix);
     let metadata_json = metadata.map(|m| m.to_string());

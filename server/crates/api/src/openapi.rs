@@ -425,6 +425,7 @@ use crate::error::ErrorBody;
         TermsUpdateRequest,
         TermsPublishRequest,
         TermsDeleteRequest,
+        AuditCategory,
         AuditLogItemDto,
         AuditLogListResponse,
         AdminSystemStatusResponse,

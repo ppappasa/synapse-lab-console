@@ -883,6 +883,16 @@
             }
           },
           {
+            "name": "category",
+            "in": "query",
+            "description": "`login`, `account`, `skill`, `group` or `settings`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true
+            }
+          },
+          {
             "name": "outcome",
             "in": "query",
             "description": "`success`, `failure`, `denied` or `revoked`",
@@ -15896,6 +15906,17 @@
           "dispose"
         ]
       },
+      "AuditCategory": {
+        "type": "string",
+        "description": "What an audit entry is about.",
+        "enum": [
+          "login",
+          "account",
+          "skill",
+          "group",
+          "settings"
+        ]
+      },
       "AuditLogItemDto": {
         "type": "object",
         "required": [
@@ -15921,6 +15942,14 @@
           "actorName": {
             "type": "string",
             "description": "The actor's name, shown with the login ID. Absent when `actorLoginId` is, or the account has\nno name.",
+            "nullable": true
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditCategory"
+              }
+            ],
             "nullable": true
           },
           "clientIp": {

@@ -62,7 +62,14 @@ try {
   await review("approve-accounts",4);
   await click("콘텐츠 결재"); await review("approve-skills",3); ok("no file read by itself",!reqs.some(u=>u.includes("/admin/api/skills/")&&u.includes("/files")));
   await click("감사 로그"); await until("document.querySelectorAll('tbody tr').length>5"); await ev("document.querySelectorAll('tbody tr')[2].click()"); await new Promise(r=>setTimeout(r,500));
-  await shot("audit"); ok("file views audited",(await ev("document.body.textContent.includes('skill.file_view')")));
+  await shot("audit"); ok("file views audited",(await ev("document.body.textContent.includes('스킬 파일 열람')")));
+  // 감사 로그와 처리 이력: 34px 행, 날짜 줄, 구분과 행위자로 좁히기(DESIGN.md 5절).
+  const rows="[...document.querySelectorAll('tbody tr')].filter(r=>r.children.length>1)", dense=`${rows}.length>0&&${rows}.every(r=>Math.abs(r.getBoundingClientRect().height-34)<=1)`;
+  ok("audit: 34px rows under their day",await ev(`${dense}&&/^\\d{4}-\\d{2}-\\d{2}$/.test(document.querySelector('tbody tr').textContent)`));
+  await ev("document.querySelector('.ledger-scroll').scrollTop=400"); await nap(200); ok("audit: the day stays under the header",await ev("(()=>{const h=document.querySelector('thead').getBoundingClientRect();return document.elementFromPoint(h.left+30,h.bottom+10)?.textContent.length===10})()"));
+  await click("이 행위자의 기록만 보기"); await until("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('행위자 조건 지우기'))","audit actor filter");
+  await click("구분"); await nap(200); await ev("[...document.querySelectorAll('[role=menuitemradio]')].find(b=>b.textContent.trim()==='스킬').click()"); await until(`${rows}.length>0&&${rows}.every(r=>r.children[2].textContent==='스킬')`,"audit category filter"); await shot("audit-filtered"); ok("audit: fits",await ev("document.documentElement.scrollWidth<=innerWidth"));
+  await click("처리 이력"); await until(`${rows}.length>2&&${dense}`,"history rows are 34px"); await ev(`${rows}[0].click()`); await nap(500); await shot("history");
   await click("둘러보기"); await until("document.querySelectorAll('[data-skill]').length===6","admin sees the five and the one just approved");
   ok("only same-origin requests",reqs.every(u=>u.startsWith(srv.origin)||u.startsWith("data:")||u.startsWith("about:")),reqs.filter(u=>!u.startsWith(srv.origin)).join());
   ok("no console errors",logs.filter(l=>!l.includes("401")&&!l.includes("favicon.ico")).length===0,logs.join("\n"));

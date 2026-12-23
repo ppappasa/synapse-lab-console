@@ -1,5 +1,6 @@
 //! HTTP API server crate for `synapse-lab-console`.
 
+mod audit_category;
 pub mod auth_extractors;
 pub mod backup;
 pub mod client_ip;

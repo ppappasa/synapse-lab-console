@@ -23,6 +23,12 @@ export function ScreenHeader({
   );
 }
 
+/**
+ * The line under a row that stays while the rest scrolls. A collapsed table border would scroll
+ * away with the rows, so the cells draw it themselves.
+ */
+const STUCK_LINE = "shadow-[inset_0_-1px_0_var(--border)]";
+
 export interface LedgerColumn {
   label: string;
   /** A width, for a list that sets its own. */
@@ -36,19 +42,22 @@ export interface LedgerColumn {
 export function LedgerTable({
   columns,
   empty,
+  dense,
   children,
 }: {
   columns: LedgerColumn[];
   /** Shown in place of the rows when there are none. */
   empty?: string | false;
+  /** 34px rows, for the two records that are read rather than worked through. */
+  dense?: boolean;
   children: ReactNode;
 }) {
   return (
-    <table className="w-full border-collapse text-sm">
-      <TableHeader className="sticky top-0 z-10 bg-background">
+    <table data-dense={dense || undefined} className="group/ledger w-full border-collapse text-sm">
+      <TableHeader className="sticky top-0 z-10 bg-background [&_tr]:border-0">
         <TableRow className="hover:bg-transparent">
           {columns.map((column) => (
-            <TableHead key={column.label} className={cn("px-3 first:pl-4 last:pr-4", column.className)}>
+            <TableHead key={column.label} className={cn("px-3 first:pl-4 last:pr-4", STUCK_LINE, dense && "h-[34px]", column.className)}>
               {column.label}
             </TableHead>
           ))}
@@ -87,7 +96,7 @@ export function LedgerRow({
       onClick={onSelect}
       aria-selected={selected}
       className={cn(
-        "h-11",
+        "h-11 group-data-dense/ledger:h-[34px]",
         onSelect && "cursor-pointer",
         selected && "ledger-row-selected hover:bg-muted"
       )}
@@ -105,7 +114,31 @@ export function LedgerCell({
   className?: string;
   children: ReactNode;
 }) {
-  return <TableCell className={cn("px-3 first:pl-4 last:pr-4", className)}>{children}</TableCell>;
+  return (
+    <TableCell
+      className={cn("px-3 first:pl-4 last:pr-4 group-data-dense/ledger:py-1", className)}
+    >
+      {children}
+    </TableCell>
+  );
+}
+
+/** The day the rows below it belong to, kept under the header of a dense table while they scroll. */
+export function LedgerDay({ day, columns }: { day: string; columns: number }) {
+  return (
+    <TableRow className="border-0 hover:bg-transparent">
+      <TableCell
+        colSpan={columns}
+        className={cn(
+          // One pixel under the header, so no row shows between the two.
+          "sticky top-[33px] z-[5] h-7 bg-background px-4 py-0 font-medium tabular-nums",
+          STUCK_LINE
+        )}
+      >
+        {day}
+      </TableCell>
+    </TableRow>
+  );
 }
 
 /** The label and value grid of a detail pane; `ContactRows` and `TermsAgreement` fit in it. */

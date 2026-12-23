@@ -1,4 +1,4 @@
-# 인수인계: 이슈 #149 5~6단계 (감사 로그·처리 이력, 나머지 점검)
+# 인수인계: 이슈 #149 5~7단계 (감사 로그·처리 이력, 나머지 점검, 읽기·관리 전환)
 
 > 작성: 2026-12-23, 브랜치 `ppappasa/issue-149-content-store-and-admin-redesign`. 새 세션이 별도 설명 없이 이어 갈 수 있게 쓴 자료다. 다르면 ADR, `CLAUDE.md`, [DESIGN.md](../DESIGN.md)가 우선한다.
 
@@ -15,7 +15,7 @@
 
 ## 1. 한 줄 요약
 
-[DESIGN.md](../DESIGN.md) 7절의 1~4단계(ADR, 콘솔 읽기 API, 색 보완, 둘러보기·읽기 화면, 결재 화면 C안)는 구현과 시험이 끝났다. **다음은 5단계, 감사 로그와 처리 이력이다.**
+[DESIGN.md](../DESIGN.md) 7절의 1~5단계는 구현과 시험이 끝났다. 아래 5절의 `5단계`는 기록으로 남긴다. 구현은 `AuditPanel.tsx`, `HistoryPanel.tsx`, `server/crates/api/src/audit_category.rs`, 시험은 `TEST-AUDIT-007`, `TEST-UI-057`이다. **다음은 7단계(스킬 화면의 `읽기`·`관리` 전환)와 6단계(나머지 화면, shadcn/ui 전환과 함께)다.**
 
 ## 2. 먼저 읽을 것
 
@@ -50,7 +50,7 @@
 
 ## 5. 남은 일
 
-### 5단계: 감사 로그와 처리 이력
+### 5단계: 감사 로그와 처리 이력 (완료)
 
 DESIGN.md 5절의 항목별로 지금 있는 것과 할 일이다. 줄 번호는 2026-12-23 기준이다.
 
@@ -92,11 +92,15 @@ DESIGN.md 5절의 항목별로 지금 있는 것과 할 일이다. 줄 번호는
 **함께 고칠 것**
 - 시험: `AuditLogNames.test.tsx`, `ListFilters.test.tsx`, `App.test.tsx`, `ScreenHistory.test.tsx`, 서버는 `tests/contract/tests/audit_security_events.rs`(`TEST-AUDIT-006`). 새 규칙은 `TESTS.md`에 `TEST-*`로 올린다.
 - 문서: `docs/design-console.md`의 행 높이 규칙(34px 예외), `DESIGN.md` 머리말과 7절, `CLAUDE.md`의 `steps 5–6 still to build`.
-- `tools/console-check/check.mjs`에 감사 로그와 처리 이력 단계를 더한다.
+- `tools/console-check/check.mjs`에 감사 로그와 처리 이력 단계를 더한다(완료).
 
 ### 6단계: 나머지 관리자 화면 점검
 
 사용자, 그룹, 스킬 관리, 설정을 같은 기준으로 점검한다. 회색 선택, 배지 모양, 확인 버튼 모양, 공용 부품 사용, 폭 1100·1440, 다크 모드를 본다. 44px 표는 유지한다.
+
+### 7단계: 스킬 화면의 `읽기`·`관리` 전환
+
+시안의 콘텐츠 관리(DESIGN.md 5.1절 B안)는 유형 화면 하나에서 `읽기`와 `관리`를 바꾼다. 지금은 `둘러보기`(읽기)와 `스킬`(관리) 메뉴가 따로 있다. 합칠 때의 메뉴 구성과 그룹 관리자에게 보일 버튼은 아직 정하지 않았다.
 
 ## 6. 확인 방법
 

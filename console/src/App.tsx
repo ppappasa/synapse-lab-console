@@ -30,12 +30,10 @@ import {
   type AdminUserSummaryResponse,
   type ApiAdminRole,
   type ApiApprovalTargetType,
-  type AuditLogListResponse,
 } from "./lib/api-client";
 import { isDetailLocked } from "./lib/account-lock";
 import { describeFailure, errorMessage, type Failure } from "./lib/admin-errors";
 import {
-  auditResultLabel,
   countLabel,
   permissionLabels,
   getMessages,
@@ -50,13 +48,11 @@ import {
   writeStoredTheme,
   type ConsoleTheme,
 } from "./lib/preferences";
-import { localDayBoundary, periodRange, type Period } from "./lib/datetime";
 import { useIdleSignOut } from "./lib/idle-sign-out";
 import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
-import { auditResultVariant } from "./components/badge-variant";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -75,12 +71,12 @@ import { FilterRuleSettings } from "./components/FilterRuleSettings";
 import { TermsSettings } from "./components/TermsSettings";
 import { ServerInfoSettings } from "./components/ServerInfoSettings";
 import { orderSettingsSections, SettingsNav, type SettingsSection } from "./components/SettingsNav";
-import { PeriodFilter } from "./components/PeriodFilter";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
 import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
 import { HistoryPanel, type HistoryPanelView } from "./components/HistoryPanel";
+import { AuditPanel, type AuditPanelView } from "./components/AuditPanel";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./components/ResizableSplit";
 import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/SummaryHeaderStrip";
 import { ResizeHandle } from "./components/ResizeHandle";
@@ -91,7 +87,6 @@ import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
 import { TwoFactorSettings } from "./components/TwoFactorSettings";
 import { AccountReviewPanel, type AccountReviewView } from "./components/AccountReviewPanel";
-import { ActorName } from "./components/ActorName";
 import { SessionSettings } from "./components/SessionSettings";
 import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
@@ -142,12 +137,10 @@ interface PanelViews {
   pending?: AccountReviewView;
   browse?: ContentBrowserView;
   history?: HistoryPanelView;
+  audit?: AuditPanelView;
   groups?: GroupsPanelView;
   skills?: SkillsPanelView;
 }
-
-/** Audit logs pile up, so the screen opens on the last 30 days, like the decision history. */
-const AUDIT_DEFAULT_PERIOD: Period = { kind: "30d" };
 
 /** The user list's status filter, `""` for every status. */
 // The user list holds accounts that were approved at least once (ADR-0039): pending and rejected
@@ -200,7 +193,6 @@ export interface AppProps {
 
 const ALL_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 
-type AuditItem = AuditLogListResponse["items"][number];
 
 /** Why the last sign-in ended, when the login screen has to say so. */
 interface SessionEnd {
@@ -313,18 +305,9 @@ function Console({
   const [userQuery, setUserQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [skillAccessFilter, setSkillAccessFilter] = useState<"" | "allowed" | "blocked">("");
-  const [auditSearch, setAuditSearch] = useState("");
-  const [auditFilters, setAuditFilters] = useState<{
-    outcome: "" | "success" | "failure" | "denied" | "revoked";
-    q: string;
-    period: Period;
-  }>({ outcome: "", q: "", period: AUDIT_DEFAULT_PERIOD });
   const [selectedUser, setSelectedUser] = useState<AdminUserDetailResponse | null>(null);
-  const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const usersPager = useCursorPager();
-  const auditPager = useCursorPager();
   const [userSummary, setUserSummary] = useState<AdminUserSummaryResponse | null>(null);
-  const [selectedAudit, setSelectedAudit] = useState<AuditItem | null>(null);
   const [tempPassword, setTempPassword] = useState<{
     loginId: string;
     issued: AdminPasswordResetResponse;
@@ -649,24 +632,6 @@ function Console({
     [api, statusFilter, userQuery, skillAccessFilter, usersPager.cursorUpTo, usersPager.loaded]
   );
 
-  const loadAudits = useCallback(
-    async function loadAuditsPage(index = 0): Promise<void> {
-      const { from, to } = periodRange(auditFilters.period);
-      const fetchPage = (cursor: string | undefined) =>
-        api.listAuditLogs({
-          outcome: auditFilters.outcome || undefined,
-          q: auditFilters.q || undefined,
-          from: localDayBoundary(from, "start"),
-          to: localDayBoundary(to, "end"),
-          cursor,
-        });
-      const res = await fetchPage(await auditPager.cursorUpTo(index, fetchPage));
-      if (!auditPager.loaded(index, res)) return loadAuditsPage(index - 1);
-      setAuditLogs(res.items);
-    },
-    [api, auditFilters, auditPager.cursorUpTo, auditPager.loaded]
-  );
-
   const refreshActiveTab = useCallback(async () => {
     if (!admin) return;
     try {
@@ -675,11 +640,10 @@ function Console({
         userReturnPage.current = 0;
         await loadUsers(page);
       }
-      if (tab === "audit") await loadAudits();
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
     }
-  }, [admin, tab, loadUsers, loadAudits, t, fail]);
+  }, [admin, tab, loadUsers, t, fail]);
 
   useEffect(() => {
     if (admin) {
@@ -691,7 +655,6 @@ function Console({
   async function refreshCurrentPage() {
     try {
       if (tab === "users") await loadUsers(usersPager.page);
-      if (tab === "audit") await loadAudits(auditPager.page);
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
     }
@@ -705,13 +668,6 @@ function Console({
     }
   }
 
-  async function pageAudits(index: number) {
-    try {
-      await loadAudits(index);
-    } catch (e) {
-      fail(e, t.common.screenLoadFailed(t.rail.tabs.audit));
-    }
-  }
   const reloadUsersPage = () => loadUsers(usersPager.page);
 
   async function handleLoginSubmit() {
@@ -2082,204 +2038,14 @@ function Console({
           )}
 
           {tab === "audit" && (
-            <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-start justify-between gap-4 px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.audit.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.audit.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              <ListToolbar>
-                <FilterMenu
-                  label={t.audit.outcomeLabel}
-                  menuLabel={t.audit.outcomeAria}
-                  value={auditFilters.outcome}
-                  options={[
-                    { value: "", label: t.audit.outcomeAll },
-                    { value: "success", label: t.audit.outcomeSuccess },
-                    { value: "failure", label: t.audit.outcomeFailure },
-                    { value: "denied", label: t.audit.outcomeDenied },
-                    { value: "revoked", label: t.audit.outcomeRevoked },
-                  ]}
-                  onChange={(outcome) => setAuditFilters((f) => ({ ...f, outcome }))}
-                />
-                <PeriodFilter
-                  label={t.audit.periodLabel}
-                  menuLabel={t.audit.periodAria}
-                  value={auditFilters.period}
-                  initial={AUDIT_DEFAULT_PERIOD}
-                  onChange={(period) => setAuditFilters((f) => ({ ...f, period }))}
-                  lang={language}
-                />
-                <ToolbarSearch
-                  value={auditSearch}
-                  onChange={setAuditSearch}
-                  onSubmit={(q) => setAuditFilters((f) => ({ ...f, q }))}
-                  placeholder={t.audit.searchPlaceholder}
-                  ariaLabel={t.audit.searchAria}
-                  lang={language}
-                />
-              </ListToolbar>
-
-              <ResizableSplit
-                open={selectedAudit !== null}
-                onClose={() => setSelectedAudit(null)}
-                closeLabel={t.common.closeDetail}
-                storageKey="console:inspector-width"
-                {...WIDE_INSPECTOR_SIZE}
-                ariaLabel={t.audit.inspectorResizeLabel}
-                resizeTitle={t.common.dragToResizeTitle}
-                left={
-                  <div className="ledger-pane min-h-0 min-w-0">
-                    <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="px-4 py-2">{t.audit.colTime}</th>
-                            <th className="px-4 py-2">{t.audit.colAction}</th>
-                            <th className="px-4 py-2">{t.audit.colActor}</th>
-                            <th className="px-4 py-2">{t.audit.colTarget}</th>
-                            <th className="px-4 py-2">{t.audit.colName}</th>
-                            <th className="px-4 py-2">{t.audit.colResult}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {auditLogs.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={6}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.audit.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            auditLogs.map((log) => {
-                              const selected = selectedAudit?.id === log.id;
-                              return (
-                                <tr
-                                  key={log.id}
-                                  onClick={() => setSelectedAudit(log)}
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td className="tabular-nums whitespace-nowrap px-4 py-2.5 font-mono text-[var(--text-muted)]">
-                                    <Timestamp value={log.createdAt} />
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">
-                                    {log.action}
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                    {log.actorLoginId ? (
-                                      <ActorName
-                                        actorLoginId={log.actorLoginId}
-                                        actorName={log.actorName}
-                                        lang={language}
-                                      />
-                                    ) : (
-                                      <span className="font-mono">{log.actorId ?? "-"}</span>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.targetType}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.targetName ?? log.targetId ?? "-"}
-                                  </td>
-                                  <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                    <Badge variant={auditResultVariant(log.result)}>
-                                      {auditResultLabel(log.result, language)}
-                                    </Badge>
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    <Pager
-                      pager={auditPager}
-                      onPage={(index) => void pageAudits(index)}
-                      onRefresh={refreshCurrentPage}
-                      lang={language}
-                    />
-                  </div>
-                }
-                right={
-                  selectedAudit ? (
-                    <InspectorPane
-                      header={
-                        <div>
-                          <div className="font-mono text-[13px] font-bold text-[var(--text-primary)]">
-                            {selectedAudit.action}
-                          </div>
-                          <p className="tabular-nums mt-1 font-mono text-[11.5px] text-[var(--text-muted)]">
-                            <Timestamp value={selectedAudit.createdAt} />
-                          </p>
-                        </div>
-                      }
-                    >
-                      <div className="space-y-4">
-                        <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-y-2 border-b border-[var(--border-default)] pb-3 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.audit.logIdLabel}</dt>
-                          <dd className="break-all font-mono text-[var(--text-primary)]">
-                            {selectedAudit.id}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.actorLabel}</dt>
-                          <dd className="break-all text-[var(--text-secondary)]">
-                            {selectedAudit.actorLoginId ? (
-                              <ActorName
-                                actorLoginId={selectedAudit.actorLoginId}
-                                actorName={selectedAudit.actorName}
-                                lang={language}
-                              />
-                            ) : (
-                              <span className="font-mono">{selectedAudit.actorId ?? "-"}</span>
-                            )}
-                            {selectedAudit.actorLoginId && selectedAudit.actorId ? (
-                              <span className="block font-mono text-[11px] text-[var(--text-muted)]">
-                                {selectedAudit.actorId}
-                              </span>
-                            ) : null}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.targetLabel}</dt>
-                          <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.targetType}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.colName}</dt>
-                          <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.targetName ?? selectedAudit.targetId ?? "-"}
-                            {selectedAudit.targetName && selectedAudit.targetId ? (
-                              <span className="block text-[11px] text-[var(--text-muted)]">
-                                {selectedAudit.targetId}
-                              </span>
-                            ) : null}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.resultLabel}</dt>
-                          <dd>
-                            <Badge variant={auditResultVariant(selectedAudit.result)}>
-                              {auditResultLabel(selectedAudit.result, language)}
-                            </Badge>
-                          </dd>
-                        </dl>
-                        <p className="text-[11.5px] text-[var(--text-muted)]">
-                          {t.audit.appendOnlyNotice}
-                        </p>
-                      </div>
-                    </InspectorPane>
-                  ) : (
-                    <InspectorPane />
-                  )
-                }
-              />
-            </section>
+            <AuditPanel
+              key={visit}
+              restore={returnedView<AuditPanelView>("audit")}
+              onView={(view) => (panelViews.current.audit = view)}
+              api={api}
+              lang={language}
+              onError={setFailure}
+            />
           )}
         </main>
       </div>

@@ -1,5 +1,5 @@
 //! What the audit log keeps about refused attempts (issue #137, ADR-0058; `TEST-AUDIT-001` to
-//! `TEST-AUDIT-006`): wrong passwords, the lock they lead to and `403` answers to signed-in
+//! `TEST-AUDIT-007`): wrong passwords, the lock they lead to and `403` answers to signed-in
 //! callers, without anything the caller typed and without their address.
 
 use http::{Method, StatusCode};
@@ -340,4 +340,80 @@ async fn test_audit_006_the_list_filters_by_result_and_finds_an_account_by_its_l
         StatusCode::BAD_REQUEST,
         "validation_error",
     );
+}
+
+#[tokio::test]
+async fn test_audit_007_the_list_filters_by_category_and_every_entry_says_its_own() {
+    let w = world().await;
+    let member = console_login(&w.server, "alice.dev", ALICE_PASSWORD).await;
+    refused(
+        member.get("/admin/api/audit-logs").await,
+        StatusCode::FORBIDDEN,
+        "forbidden",
+    );
+    // Their codes start like a sign-in, but they are about the account.
+    for action in ["admin.avatar.update", "auth.password_change"] {
+        seed_action(&w, action).await;
+    }
+    // One from an older release that no category covers.
+    seed_action(&w, "retired.thing").await;
+
+    let list = |query: String| {
+        let path = format!("/admin/api/audit-logs?{query}");
+        let admin = &w.admin;
+        async move { expect(admin.get(&path).await, StatusCode::OK).json::<AuditLogListResponse>() }
+    };
+    let all = list(String::new()).await;
+    assert!(all.next_cursor.is_none(), "the fixture fits on one page");
+    let mut sorted = 0;
+    for category in [
+        AuditCategory::Login,
+        AuditCategory::Account,
+        AuditCategory::Skill,
+        AuditCategory::Group,
+        AuditCategory::Settings,
+    ] {
+        let found = list(format!("category={}", category.as_str())).await;
+        // What the filter finds is what the entries of the whole list call themselves.
+        let ids = |items: &[AuditLogItemDto]| {
+            items
+                .iter()
+                .filter(|i| i.category == Some(category))
+                .map(|i| i.id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&found.items), ids(&all.items), "{category:?}");
+        assert_eq!(found.items.len() as u64, found.total, "{category:?}");
+        assert_eq!(ids(&found.items).len(), found.items.len(), "{category:?}");
+        sorted += found.total;
+    }
+    let unsorted: Vec<_> = all.items.iter().filter(|i| i.category.is_none()).collect();
+    assert_eq!(unsorted.len(), 1);
+    assert_eq!(unsorted[0].action, "retired.thing");
+    assert_eq!(sorted + 1, all.total);
+
+    let account = list("category=account".to_owned()).await;
+    for action in ["admin.avatar.update", "auth.password_change"] {
+        assert!(account.items.iter().any(|i| i.action == action), "{action}");
+    }
+    // With the other filters: the refused member request is a sign-in matter, and only that.
+    assert_eq!(list("category=login&outcome=denied".into()).await.total, 1);
+    assert_eq!(list("category=skill&outcome=denied".into()).await.total, 0);
+    refused(
+        w.admin.get("/admin/api/audit-logs?category=other").await,
+        StatusCode::BAD_REQUEST,
+        "validation_error",
+    );
+}
+
+async fn seed_action(w: &World, action: &str) {
+    sqlx::query(
+        "INSERT INTO audit_logs (id, created_at, action, target_type, result) \
+         VALUES (?, '2026-12-01T00:00:00Z', ?, 'user', 'SUCCESS')",
+    )
+    .bind(format!("aud_{action}"))
+    .bind(action)
+    .execute(&w.server.db)
+    .await
+    .unwrap();
 }

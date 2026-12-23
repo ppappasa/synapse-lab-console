@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Package, UserRound, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -20,6 +21,7 @@ import { Pager, useCursorPager } from "./Pager";
 import { PeriodFilter } from "./PeriodFilter";
 import { ListToolbar, ToolbarSearch } from "./ToolbarSearch";
 import { InspectorPane } from "./InspectorPane";
+import { DETAIL_FACTS, LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./ListScreen";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./ResizableSplit";
 import { SignupApplicationFacts } from "./SignupApplicationFacts";
 import {
@@ -119,6 +121,8 @@ const AUDIT_ONLY: ReadonlySet<ApiApprovalAction> = new Set<ApiApprovalAction>([
 /** The screen opens on the last 30 days, so a long history does not load all at once. */
 const DEFAULT_PERIOD: Period = { kind: "30d" };
 
+const LABEL = "text-muted-foreground";
+const MONO = "break-all font-mono";
 
 /** The history screen as it was left, to come back to with back and forward. */
 export interface HistoryPanelView {
@@ -325,7 +329,7 @@ export function HistoryPanel({
           ? t.history.targetGroups
           : t.history.targetUsers;
     return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[var(--text-secondary)]">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} aria-hidden="true" />
         <span>{label}</span>
       </span>
@@ -337,9 +341,7 @@ export function HistoryPanel({
     if (item.targetType === "skill") {
       return (
         <span className="inline-flex items-center gap-2">
-          <span className="font-mono text-[12px] text-[var(--text-primary)]">
-            {item.targetName}
-          </span>
+          <span className="font-mono">{item.targetName}</span>
           {item.groupName && <Badge variant="outline">{item.groupName}</Badge>}
           {item.targetDeleted && <Badge variant="outline">{t.skills.deletedBadge}</Badge>}
         </span>
@@ -348,26 +350,20 @@ export function HistoryPanel({
     if (item.targetType === "group") {
       return (
         <span className="inline-flex items-center gap-2">
-          <span className="font-medium text-[var(--text-primary)]">
-            {item.targetName ?? item.targetId}
-          </span>
+          <span>{item.targetName ?? item.targetId}</span>
           {item.targetDeleted && <Badge variant="outline">{t.history.groupDeleted}</Badge>}
         </span>
       );
     }
     if (item.targetDeleted) {
-      return <span className="text-[var(--text-muted)]">{t.history.deletedAccount}</span>;
+      return <span className="text-muted-foreground">{t.history.deletedAccount}</span>;
     }
     // `name(loginId)`, like the actor; the login ID alone when there is no name.
     const loginId = item.targetLoginId ?? item.targetId;
     return (
       <span data-testid="history-target">
-        {item.targetName && <span className="text-[var(--text-primary)]">{item.targetName}</span>}
-        <span
-          className={`font-mono text-[12px] ${
-            item.targetName ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]"
-          }`}
-        >
+        {item.targetName && <span>{item.targetName}</span>}
+        <span className={item.targetName ? "font-mono text-muted-foreground" : "font-mono"}>
           {item.targetName ? `(${loginId})` : loginId}
         </span>
       </span>
@@ -377,9 +373,7 @@ export function HistoryPanel({
   /** The target's status and name, pinned above the scrolling detail. */
   function inspectorTitle(target: ApprovalHistoryDetailResponse, item: ApprovalHistoryItemDto) {
     const title = (text: string | null | undefined) => (
-      <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-        {text}
-      </h2>
+      <h2 className="mt-1.5 text-lg font-semibold tracking-tight break-words">{text}</h2>
     );
     if (target.skill) {
       const versionId = item.versionId ?? target.skill.versions[0]?.versionId;
@@ -387,9 +381,9 @@ export function HistoryPanel({
       return (
         <div>
           {target.targetDeleted ? (
-            <span className="font-medium text-[var(--text-muted)]">{t.history.skillDeleted}</span>
+            <span className="text-sm text-muted-foreground">{t.history.skillDeleted}</span>
           ) : (
-            version && <SkillVersionStatusInline status={version.status} lang={lang} />
+            version && <SkillVersionStatusInline status={version.status} lang={lang} badge />
           )}
           {title(target.name)}
         </div>
@@ -399,7 +393,7 @@ export function HistoryPanel({
       return (
         <div>
           {target.targetDeleted && (
-            <span className="font-medium text-[var(--text-muted)]">{t.history.groupDeleted}</span>
+            <span className="text-sm text-muted-foreground">{t.history.groupDeleted}</span>
           )}
           {title(target.name ?? target.targetId)}
         </div>
@@ -407,47 +401,43 @@ export function HistoryPanel({
     }
     return (
       <div>
-        {target.user && <UserStatusInline status={target.user.status} lang={lang} />}
+        {target.user && <UserStatusInline status={target.user.status} lang={lang} badge />}
         {title(target.targetDeleted ? t.history.deletedAccount : target.name)}
       </div>
     );
   }
 
   function inspectorFacts(target: ApprovalHistoryDetailResponse, item: ApprovalHistoryItemDto) {
-    const facts =
-      "grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 border-b border-[var(--border-default)] pb-3 text-[12px]";
-    const label = "text-[var(--text-muted)]";
-    const mono = "break-all font-mono text-[var(--text-primary)]";
     if (target.targetType === "group") {
       return (
-        <dl className={facts}>
-          <dt className={label}>{t.history.leaderLabel}</dt>
-          <dd className={mono}>{target.group?.leaderLoginId ?? t.groups.leaderUnassignedText}</dd>
+        <dl className={DETAIL_FACTS}>
+          <dt className={LABEL}>{t.history.leaderLabel}</dt>
+          <dd className={MONO}>{target.group?.leaderLoginId ?? t.groups.leaderUnassignedText}</dd>
         </dl>
       );
     }
     if (target.skill) {
       const versionId = item.versionId ?? target.skill.versions[0]?.versionId;
       return (
-        <dl className={facts}>
-          <dt className={label}>{t.history.versionLabel}</dt>
-          <dd className={mono}>{versionId ?? "-"}</dd>
-          <dt className={label}>{t.history.publisherLabel}</dt>
-          <dd className={mono}>{item.publisherLoginId ?? "-"}</dd>
-          <dt className={label}>{t.skills.ownerLabel}</dt>
-          <dd className={mono}>{target.skill.ownerLoginId ?? t.history.deletedAccount}</dd>
-          <dt className={label}>{t.history.departmentLabel}</dt>
-          <dd className="text-[var(--text-secondary)]">{target.skill.department ?? "-"}</dd>
+        <dl className={DETAIL_FACTS}>
+          <dt className={LABEL}>{t.history.versionLabel}</dt>
+          <dd className={MONO}>{versionId ?? "-"}</dd>
+          <dt className={LABEL}>{t.history.publisherLabel}</dt>
+          <dd className={MONO}>{item.publisherLoginId ?? "-"}</dd>
+          <dt className={LABEL}>{t.skills.ownerLabel}</dt>
+          <dd className={MONO}>{target.skill.ownerLoginId ?? t.history.deletedAccount}</dd>
+          <dt className={LABEL}>{t.history.departmentLabel}</dt>
+          <dd>{target.skill.department ?? "-"}</dd>
         </dl>
       );
     }
     if (target.targetDeleted) return null;
     return (
-      <dl className={facts}>
-        <dt className={label}>{t.history.loginIdLabel}</dt>
-        <dd className={mono}>{target.user?.loginId}</dd>
-        <dt className={label}>{t.history.departmentLabel}</dt>
-        <dd className="text-[var(--text-secondary)]">{target.user?.department ?? "-"}</dd>
+      <dl className={DETAIL_FACTS}>
+        <dt className={LABEL}>{t.history.loginIdLabel}</dt>
+        <dd className={MONO}>{target.user?.loginId}</dd>
+        <dt className={LABEL}>{t.history.departmentLabel}</dt>
+        <dd>{target.user?.department ?? "-"}</dd>
       </dl>
     );
   }
@@ -470,7 +460,6 @@ export function HistoryPanel({
 
   function selectedDecision(target: ApprovalHistoryDetailResponse, item: ApprovalHistoryItemDto) {
     const entry = target.entries.find((e) => e.id === item.id);
-    const label = "text-[var(--text-muted)]";
     const aboutSignup =
       target.targetType === "user" && (item.action === "APPROVED" || item.action === "REJECTED");
     const application = entry?.application;
@@ -478,21 +467,22 @@ export function HistoryPanel({
       ? target.entries.find((e) => e.id === application.requestId)?.action
       : undefined;
     return (
-      <section aria-label={t.history.selectedTitle} className="space-y-3">
+      <section
+        aria-label={t.history.selectedTitle}
+        className="flex flex-col gap-4 not-first:border-t not-first:pt-4"
+      >
         <div>
-          <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
-            {t.history.selectedTitle}
-          </h3>
-          <div className="mt-2">
+          <h3 className="text-sm font-medium">{t.history.selectedTitle}</h3>
+          <div className="mt-2 text-sm">
             <ApprovalActionInline action={item.action} targetType={item.targetType} lang={lang} />
           </div>
-          <dl className="mt-2 grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 gap-y-1 text-[12px]">
-            <dt className={label}>{t.history.timeLabel}</dt>
-            <dd className="tabular-nums text-[var(--text-secondary)]">
+          <dl className={`mt-2 ${DETAIL_FACTS}`}>
+            <dt className={LABEL}>{t.history.timeLabel}</dt>
+            <dd className="tabular-nums">
               <Timestamp value={item.createdAt} />
             </dd>
-            <dt className={label}>{t.history.actorLabel}</dt>
-            <dd data-testid="history-actor" className="break-all text-[var(--text-primary)]">
+            <dt className={LABEL}>{t.history.actorLabel}</dt>
+            <dd data-testid="history-actor" className="break-all">
               {/* `name(loginId)`, as in the flow. The system rejects on its own, so that step has no actor. */}
               <ActorName
                 actorLoginId={item.actorLoginId}
@@ -503,25 +493,25 @@ export function HistoryPanel({
             </dd>
             {item.versionId && (
               <>
-                <dt className={label}>{t.history.versionLabel}</dt>
-                <dd className="break-all font-mono text-[var(--text-primary)]">{item.versionId}</dd>
+                <dt className={LABEL}>{t.history.versionLabel}</dt>
+                <dd className={MONO}>{item.versionId}</dd>
               </>
             )}
             {item.groupName && (
               <>
-                <dt className={label}>{t.history.groupLabel}</dt>
-                <dd className="break-words text-[var(--text-primary)]">{item.groupName}</dd>
+                <dt className={LABEL}>{t.history.groupLabel}</dt>
+                <dd className="break-words">{item.groupName}</dd>
               </>
             )}
-            <dt className={label}>{t.history.reasonLabel}</dt>
-            <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
+            <dt className={LABEL}>{t.history.reasonLabel}</dt>
+            <dd className="whitespace-pre-wrap break-words">
               {item.reason ?? "-"}
             </dd>
           </dl>
         </div>
         {aboutSignup && (
-          <div className="border-t border-[var(--border-default)] pt-3">
-            <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+          <div className="border-t pt-4">
+            <h3 className="text-sm font-medium">
               {t.history.applicationTitle(
                 approvalActionLabel(requestAction ?? "REQUESTED", lang, "user")
               )}
@@ -537,7 +527,7 @@ export function HistoryPanel({
                   onError={onError}
                 />
               ) : (
-                <p className="text-[12px] text-[var(--text-muted)]">
+                <p className="text-sm text-muted-foreground">
                   {target.targetDeleted ? t.history.applicationWiped : t.history.applicationMissing}
                 </p>
               )}
@@ -552,17 +542,13 @@ export function HistoryPanel({
     const open = openerFor(target);
     if (!open) return null;
     return (
-      <button
-        type="button"
-        onClick={() => open(target.targetId)}
-        className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-medium"
-      >
+      <Button variant="outline" className="w-full" onClick={() => open(target.targetId)}>
         {target.targetType === "skill"
           ? t.history.openSkill
           : target.targetType === "group"
             ? t.history.openGroup
             : t.history.openUser}
-      </button>
+      </Button>
     );
   }
 
@@ -577,16 +563,7 @@ export function HistoryPanel({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start justify-between gap-4 px-6 py-4">
-        <div>
-          <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-            {t.history.title}
-          </h1>
-          <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-            {t.history.subtitle}
-          </p>
-        </div>
-      </div>
+      <ScreenHeader title={t.history.title} description={t.history.subtitle} />
 
       <ListToolbar>
           {targets.length > 1 && (
@@ -655,54 +632,37 @@ export function HistoryPanel({
         left={
           <div className="ledger-pane min-h-0 min-w-0">
             <div className="ledger-scroll">
-              <table className="w-full border-collapse text-left text-[12.5px]">
-                <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                  <tr className="h-[38px]">
-                    <th className="px-4 py-2">{t.history.colKind}</th>
-                    <th className="px-4 py-2">{t.history.colAction}</th>
-                    <th className="px-4 py-2">{t.history.colTarget}</th>
-                    <th className="px-4 py-2">{t.history.colTime}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={4}
-                        className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                      >
-                        {t.history.empty}
-                      </td>
-                    </tr>
-                  ) : (
-                    items.map((item) => (
-                      <tr
-                        key={item.id}
-                        onClick={() => select(item)}
-                        aria-selected={selected?.id === item.id}
-                        className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                          selected?.id === item.id
-                            ? "ledger-row-selected"
-                            : "hover:bg-[var(--surface-hover)]"
-                        }`}
-                      >
-                        <td className="ledger-keep px-4 py-2.5 text-[12px]">{kindCell(item)}</td>
-                        <td className="ledger-keep px-4 py-2.5">
-                          <ApprovalActionInline
-                            action={item.action}
-                            targetType={item.targetType}
-                            lang={lang}
-                          />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5">{targetCell(item)}</td>
-                        <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                          <Timestamp value={item.createdAt} />
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+              <LedgerTable
+                dense
+                columns={[
+                  { label: t.history.colKind },
+                  { label: t.history.colAction },
+                  { label: t.history.colTarget },
+                  { label: t.history.colTime },
+                ]}
+                empty={items.length === 0 && t.history.empty}
+              >
+                {items.map((item) => (
+                  <LedgerRow
+                    key={item.id}
+                    selected={selected?.id === item.id}
+                    onSelect={() => select(item)}
+                  >
+                    <LedgerCell className="ledger-keep">{kindCell(item)}</LedgerCell>
+                    <LedgerCell className="ledger-keep">
+                      <ApprovalActionInline
+                        action={item.action}
+                        targetType={item.targetType}
+                        lang={lang}
+                      />
+                    </LedgerCell>
+                    <LedgerCell>{targetCell(item)}</LedgerCell>
+                    <LedgerCell className="tabular-nums text-muted-foreground">
+                      <Timestamp value={item.createdAt} />
+                    </LedgerCell>
+                  </LedgerRow>
+                ))}
+              </LedgerTable>
             </div>
             <Pager
               pager={pager}
@@ -717,7 +677,7 @@ export function HistoryPanel({
         right={
           !selected || !detail ? (
             <InspectorPane>
-              <p className="text-[12.5px] text-[var(--text-muted)]">{t.common.processing}</p>
+              <p className="text-sm text-muted-foreground">{t.common.processing}</p>
             </InspectorPane>
           ) : (
             <InspectorPane
@@ -728,19 +688,19 @@ export function HistoryPanel({
                     {openTarget(detail)}
                     {deletableBy !== undefined && detail.targetType !== "group" && (
                       <div>
-                        <button
-                          type="button"
+                        <Button
+                          variant="destructive"
+                          className="w-full"
                           disabled={deleteBlocker(detail) !== null}
                           onClick={() => {
                             setDeleteError(null);
                             setDeleting(detail);
                           }}
-                          className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
                         >
                           {t.history.deleteButton}
-                        </button>
+                        </Button>
                         {deleteBlocker(detail) && (
-                          <p className="mt-1.5 text-[11.5px] text-[var(--text-muted)]">
+                          <p className="mt-1.5 text-xs text-muted-foreground">
                             {deleteBlocker(detail)}
                           </p>
                         )}
@@ -750,16 +710,14 @@ export function HistoryPanel({
                 )
               }
             >
-              <div className="space-y-4">
+              <div className="flex flex-col gap-4">
                 {inspectorFacts(detail, selected)}
 
                 {selectedDecision(detail, selected)}
 
                 {flowShownHere(detail) && (
-                  <div className="border-t border-[var(--border-default)] pt-3">
-                    <div className="text-[11.5px] font-semibold text-[var(--text-muted)]">
-                      {t.history.timelineTitle}
-                    </div>
+                  <div className="border-t pt-4">
+                    <h3 className="text-sm font-medium">{t.history.timelineTitle}</h3>
                     <div className="mt-2">
                       <DecisionTimeline
                         entries={detail.entries}

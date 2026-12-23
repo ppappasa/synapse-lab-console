@@ -23,6 +23,7 @@ export type AdminAccountResponse = components["schemas"]["AdminAccountResponse"]
 export type AdminAccountUpdateRequest = components["schemas"]["AdminAccountUpdateRequest"];
 export type AdminActivityItemDto = components["schemas"]["AdminActivityItemDto"];
 export type AdminActivityListResponse = components["schemas"]["AdminActivityListResponse"];
+export type AuditCategory = components["schemas"]["AuditCategory"];
 export type AuditLogListResponse = components["schemas"]["AuditLogListResponse"];
 export type AdminSystemStatusResponse = components["schemas"]["AdminSystemStatusResponse"];
 export type AdminSkillSummaryDto = components["schemas"]["AdminSkillSummaryDto"];
@@ -1019,6 +1020,7 @@ export class AdminApiClient {
     params: {
       actor?: string;
       target?: string;
+      category?: AuditCategory;
       outcome?: "success" | "failure" | "denied" | "revoked";
       /** Actor or target name, login ID or target ID contains this text. */
       q?: string;
@@ -1030,6 +1032,7 @@ export class AdminApiClient {
     const qs = new URLSearchParams();
     if (params.actor) qs.set("actor", params.actor);
     if (params.target) qs.set("target", params.target);
+    if (params.category) qs.set("category", params.category);
     if (params.outcome) qs.set("outcome", params.outcome);
     if (params.q) qs.set("q", params.q);
     if (params.from) qs.set("from", params.from);

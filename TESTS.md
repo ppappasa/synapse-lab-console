@@ -5098,6 +5098,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events`
 - Evidence: Exit 0 — 6 passed (2026-12-23)
 
+### TEST-AUDIT-007 — The Audit List Filters by Category and Every Entry Says Its Own
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, [DESIGN.md](DESIGN.md) §5
+- Representative input: Entries of all kinds, own-account changes whose codes start like a sign-in, and a code no category covers
+- Observable expectation: Each category returns exactly the entries of the whole list that carry it, the five add up to everything but the unknown code, it combines with the result filter, a member gets `403`, and `category=other` is `400`. In debug builds writing an entry without a category panics, so a new action code cannot be forgotten
+- Level: contract, unit
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, manual clock
+- Test file: `tests/contract/tests/audit_security_events.rs`, `server/crates/api/src/audit_category.rs`
+- Test node: `test_audit_007_the_list_filters_by_category_and_every_entry_says_its_own`, `own_account_changes_are_not_sign_ins`
+- Command: `cargo test -p synapse-lab-contract-tests --test audit_security_events` and `cargo test -p synapse-lab-api --lib audit_category`
+- Evidence: Exit 0 (2026-12-23)
+
 ### TEST-REQLOG-001 — A Failed Request Is Found by the ID of Its Answer
 
 - State: covered
@@ -5336,6 +5351,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test file: `console/src/components/ActionConfirmModal.test.tsx`
 - Test node: `starts on the reason, and closes on Escape and on its X`, `stays open when Escape ends a Hangul composition, and on a press outside`, `cannot be left while the request is on its way`, `does not focus the password by itself, which would let the browser fill it in`
 - Command: `cd console && npx vitest run src/components/ActionConfirmModal.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
+### TEST-UI-057 — The Audit Log Reads by Day, in Words, and Narrows to One Actor
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, [DESIGN.md](DESIGN.md) §5, `docs/design-console.md` §3 and §8
+- Representative input: Entries either side of midnight in Seoul, without an actor, of a deleted account, with an unnamed action code, and with recorded values holding markup
+- Observable expectation: Rows stand under the reader's own day with seconds; actions and categories are in words and an unknown code is shown as it is; the detail keeps the codes and IDs and lists recorded values as plain text; `이 행위자의 기록만 보기` filters on the server and is lifted from the toolbar; back returns to the same filters and entry. In Chrome the audit and history rows are 34px and the day stays under the header while scrolling
+- Level: unit, browser
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom; `tools/console-check/check.mjs` with a real server and Chrome
+- Test file: `console/src/AuditLogNames.test.tsx`, `console/src/ListFilters.test.tsx`
+- Test node: `Audit log rows` (all), `filter audit logs by category, result and period, the last 30 days by default`
+- Command: `cd console && npx vitest run src/AuditLogNames.test.tsx src/ListFilters.test.tsx`
 - Evidence: Exit 0 (2026-12-23)
 
 ## 5. Manual Verification Exits

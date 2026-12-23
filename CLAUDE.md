@@ -15,7 +15,7 @@ Read these before designing or implementing features:
 - `docs/skill-registry-design.md` — Skill registry (`Synapse Lab 스킬`): server, console and **client** scope, API, flows, tests. Client development baseline.
 - `docs/architecture.md` — Architecture, Orca bundle spec (§4.5), console rules (§4.6), data model, stages 0–6, D1–D22
 - `docs/design-console.md` — Console design spec (layout, tokens, status icons, security checklist)
-- `DESIGN.md` — Approved direction for issue #149 (content store + dense admin screens), steps 5–6 still to build; `docs/design-console.md` stays the baseline for what is built
+- `DESIGN.md` — Approved direction for issue #149 (content store + dense admin screens), steps 6–7 still to build; `docs/design-console.md` stays the baseline for what is built
 - `docs/user-approval.md` — User lifecycle, auth/signup API, `/admin/api/*`, RBAC, acceptance criteria (§12)
 - `docs/content-sharing.md` — Artifact API, encryption at rest, plaintext delivery, skill share approval and skill access rules (its skill API section summarizes `skill-registry-design.md`)
 - `docs/client-integration-auth.md` — Linked-client login and session rules and the signup API (signup itself is a server web form, ADR-0035), known server gaps (§10)
