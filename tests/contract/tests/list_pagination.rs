@@ -5,6 +5,7 @@
 //! filters.
 //! TEST-LIST-003: the filters of the user and audit log lists narrow both the rows and the
 //! total, and refuse values they do not know.
+//! TEST-LIST-004: the audit list names the acting account by login ID and the target by its name.
 
 use std::collections::HashSet;
 
@@ -156,6 +157,170 @@ async fn test_list_001_audit_log_serves_every_row_once() {
 
     let bad = admin.get("/admin/api/audit-logs?cursor=not-a-cursor").await;
     assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+}
+
+/// TEST-LIST-004: the audit list names the acting account by login ID and the target by what it is
+/// called (a user's login ID, a skill's name, a skill version's skill name with its number once it
+/// has one, a group's name, a group request's name), leaving the internal ID alone and the name
+/// empty for a system action, a target without a name, a row that is gone and a deleted account.
+#[tokio::test]
+async fn test_list_004_audit_log_names_actor_and_target() {
+    let server = TestServer::spawn().await;
+    let admin = admin_login(&server).await;
+    let (admin_id,): (String,) = sqlx::query_as("SELECT id FROM users WHERE login_id = 'sysadmin'")
+        .fetch_one(&server.db)
+        .await
+        .unwrap();
+    let at = "2026-01-01T00:00:00Z";
+    sqlx::query("INSERT INTO users (id, login_id, status, created_at) VALUES ('usr_del', 'deleted_usr_del', 'DELETED', ?)")
+        .bind(at)
+        .execute(&server.db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO skills (id, owner_id, name, created_at) VALUES ('pkg_t', ?, 'review-tool', ?)",
+    )
+    .bind(&admin_id)
+    .bind(at)
+    .execute(&server.db)
+    .await
+    .unwrap();
+    for (id, number, status) in [
+        ("ver_numbered", Some(2), "ACTIVE"),
+        ("ver_pending", None, "PENDING"),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO skill_versions (id, skill_id, bundle_digest, archive_sha256, blob_sha256,
+                   compressed_bytes, manifest_json, wrapped_key_json, status, created_at, version_number)
+               VALUES (?, 'pkg_t', 'd', 'a', 'b', 1, '{}', '{}', ?, ?, ?)"#,
+        )
+        .bind(id)
+        .bind(status)
+        .bind(at)
+        .bind(number)
+        .execute(&server.db)
+        .await
+        .unwrap();
+    }
+    sqlx::query("INSERT INTO groups (id, name, created_at, updated_at) VALUES ('grp_t', 'Platform Team', ?, ?)")
+        .bind(at)
+        .bind(at)
+        .execute(&server.db)
+        .await
+        .unwrap();
+    for (id, kind, group_id, name) in [
+        ("greq_create", "CREATE", None, Some("New Team")),
+        ("greq_delete", "DELETE", Some("grp_t"), None),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO group_requests (id, kind, group_id, requested_name, reason, requester_id, created_at)
+               VALUES (?, ?, ?, ?, 'r', ?, ?)"#,
+        )
+        .bind(id)
+        .bind(kind)
+        .bind(group_id)
+        .bind(name)
+        .bind(&admin_id)
+        .bind(at)
+        .execute(&server.db)
+        .await
+        .unwrap();
+    }
+    for (id, actor, target_type, target_id) in [
+        (
+            "aud_user",
+            Some(admin_id.as_str()),
+            "user",
+            admin_id.as_str(),
+        ),
+        ("aud_system", None, "server", "srv_one"),
+        ("aud_skill", Some(admin_id.as_str()), "skill", "pkg_t"),
+        (
+            "aud_ver_numbered",
+            Some(admin_id.as_str()),
+            "skill_version",
+            "ver_numbered",
+        ),
+        (
+            "aud_ver_pending",
+            Some(admin_id.as_str()),
+            "skill_version",
+            "ver_pending",
+        ),
+        ("aud_group", Some(admin_id.as_str()), "group", "grp_t"),
+        (
+            "aud_req_create",
+            Some(admin_id.as_str()),
+            "group_request",
+            "greq_create",
+        ),
+        (
+            "aud_req_delete",
+            Some(admin_id.as_str()),
+            "group_request",
+            "greq_delete",
+        ),
+        (
+            "aud_session",
+            Some(admin_id.as_str()),
+            "admin_session",
+            "adm_one",
+        ),
+        // A user ID under another target type is not a user.
+        (
+            "aud_not_user",
+            Some(admin_id.as_str()),
+            "skill",
+            admin_id.as_str(),
+        ),
+        ("aud_gone", Some("usr_gone"), "user", "usr_gone"),
+        ("aud_deleted", Some("usr_del"), "user", "usr_del"),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO audit_logs (id, created_at, actor_id, action, target_type, target_id, result)
+               VALUES (?, '2026-01-01T00:00:00Z', ?, 'seed.event', ?, ?, 'SUCCESS')"#,
+        )
+        .bind(id)
+        .bind(actor)
+        .bind(target_type)
+        .bind(target_id)
+        .execute(&server.db)
+        .await
+        .unwrap();
+    }
+
+    let list: AuditLogListResponse = admin.get("/admin/api/audit-logs").await.json();
+    let row = |id: &str| list.items.iter().find(|a| a.id == id).unwrap().clone();
+    let name = |id: &str| row(id).target_name;
+
+    let user = row("aud_user");
+    assert_eq!(user.actor_login_id.as_deref(), Some("sysadmin"));
+    assert_eq!(user.target_name.as_deref(), Some("sysadmin"));
+    assert_eq!(user.actor_id.as_deref(), Some(admin_id.as_str()));
+    assert_eq!(user.target_id.as_deref(), Some(admin_id.as_str()));
+
+    assert_eq!(name("aud_skill").as_deref(), Some("review-tool"));
+    assert_eq!(name("aud_ver_numbered").as_deref(), Some("review-tool v2"));
+    assert_eq!(name("aud_ver_pending").as_deref(), Some("review-tool"));
+    assert_eq!(name("aud_group").as_deref(), Some("Platform Team"));
+    assert_eq!(name("aud_req_create").as_deref(), Some("New Team"));
+    assert_eq!(name("aud_req_delete").as_deref(), Some("Platform Team"));
+
+    // Nothing to call it by: the ID stays and the name is empty.
+    let system = row("aud_system");
+    assert_eq!((system.actor_id, system.actor_login_id), (None, None));
+    assert_eq!(system.target_name, None);
+    assert_eq!(name("aud_session"), None);
+    assert_eq!(name("aud_not_user").as_deref(), None);
+
+    let gone = row("aud_gone");
+    assert_eq!(gone.actor_id.as_deref(), Some("usr_gone"));
+    assert_eq!((gone.actor_login_id, gone.target_name), (None, None));
+
+    // A deleted account's login ID is a tombstone, so it is not shown.
+    let deleted = row("aud_deleted");
+    assert_eq!(deleted.actor_id.as_deref(), Some("usr_del"));
+    assert_eq!((deleted.actor_login_id, deleted.target_name), (None, None));
 }
 
 #[tokio::test]

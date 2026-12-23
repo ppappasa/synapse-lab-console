@@ -4506,12 +4506,23 @@ export interface components {
         AuditLogItemDto: {
             action: string;
             actorId?: string | null;
+            /**
+             * @description The actor's login ID, for display. Absent when the system acted, the account row is gone, or the
+             *     account was deleted (its login ID then is a tombstone).
+             */
+            actorLoginId?: string | null;
             clientIp?: string | null;
             createdAt: string;
             id: string;
             metadata?: unknown;
             result: string;
             targetId?: string | null;
+            /**
+             * @description What the target is called, for display: a user's login ID, a skill's name (a skill version
+             *     adds ` v<number>` once it has one), a group's name, or the name asked for by a group request.
+             *     Absent for other targets, when the row is gone and for a deleted account.
+             */
+            targetName?: string | null;
             targetType: string;
         };
         AuditLogListResponse: {

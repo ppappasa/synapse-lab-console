@@ -1183,6 +1183,7 @@ export interface ConsoleMessages {
     colAction: string;
     colActor: string;
     colTarget: string;
+    colName: string;
     colResult: string;
     empty: string;
     logIdLabel: string;
@@ -2567,6 +2568,7 @@ const KO_MESSAGES: ConsoleMessages = {
     colAction: "행위",
     colActor: "행위자",
     colTarget: "대상",
+    colName: "이름",
     colResult: "결과",
     empty: "표시할 감사 로그가 없습니다.",
     logIdLabel: "로그 ID",
@@ -4188,6 +4190,7 @@ const EN_MESSAGES: ConsoleMessages = {
     colAction: "Action",
     colActor: "Actor",
     colTarget: "Target",
+    colName: "Name",
     colResult: "Result",
     empty: "No audit logs found.",
     logIdLabel: "Log ID",

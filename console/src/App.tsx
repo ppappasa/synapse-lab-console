@@ -56,7 +56,7 @@ import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
-import { DANGER_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./components/chips";
+import { auditResultChip, DANGER_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./components/chips";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -104,7 +104,6 @@ import { TempPasswordDialog } from "./components/TempPasswordDialog";
 import { UserDeletionDetail, UserDeletionList } from "./components/UserDeletionList";
 import { Timestamp } from "./components/Timestamp";
 import {
-  AuditActionIcon,
   UserStatusInline,
 } from "./components/StatusIndicator";
 
@@ -3158,6 +3157,7 @@ function Console({
                             <th className="px-4 py-2">{t.audit.colAction}</th>
                             <th className="px-4 py-2">{t.audit.colActor}</th>
                             <th className="px-4 py-2">{t.audit.colTarget}</th>
+                            <th className="px-4 py-2">{t.audit.colName}</th>
                             <th className="px-4 py-2">{t.audit.colResult}</th>
                           </tr>
                         </thead>
@@ -3165,7 +3165,7 @@ function Console({
                           {auditLogs.length === 0 ? (
                             <tr>
                               <td
-                                colSpan={5}
+                                colSpan={6}
                                 className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
                               >
                                 {t.audit.empty}
@@ -3186,19 +3186,21 @@ function Console({
                                     <Timestamp value={log.createdAt} />
                                   </td>
                                   <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <AuditActionIcon action={log.action} />
-                                      <span>{log.action}</span>
+                                    {log.action}
+                                  </td>
+                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                                    {log.actorLoginId ?? log.actorId ?? "-"}
+                                  </td>
+                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                                    {log.targetType}
+                                  </td>
+                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
+                                    {log.targetName ?? log.targetId ?? "-"}
+                                  </td>
+                                  <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
+                                    <span className={auditResultChip(log.result)}>
+                                      {auditResultLabel(log.result, language)}
                                     </span>
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.actorId ?? "-"}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.targetType}:{log.targetId ?? "-"}
-                                  </td>
-                                  <td className="ledger-keep px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                                    {auditResultLabel(log.result, language)}
                                   </td>
                                 </tr>
                               );
@@ -3220,9 +3222,8 @@ function Console({
                     <InspectorPane
                       header={
                         <div>
-                          <div className="inline-flex items-center gap-1.5 font-mono text-[13px] font-bold text-[var(--text-primary)]">
-                            <AuditActionIcon action={selectedAudit.action} />
-                            <span>{selectedAudit.action}</span>
+                          <div className="font-mono text-[13px] font-bold text-[var(--text-primary)]">
+                            {selectedAudit.action}
                           </div>
                           <p className="tabular-nums mt-1 font-mono text-[11.5px] text-[var(--text-muted)]">
                             <Timestamp value={selectedAudit.createdAt} />
@@ -3238,15 +3239,31 @@ function Console({
                           </dd>
                           <dt className="text-[var(--text-muted)]">{t.audit.actorLabel}</dt>
                           <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.actorId ?? "-"}
+                            {selectedAudit.actorLoginId ?? selectedAudit.actorId ?? "-"}
+                            {selectedAudit.actorLoginId && selectedAudit.actorId ? (
+                              <span className="block text-[11px] text-[var(--text-muted)]">
+                                {selectedAudit.actorId}
+                              </span>
+                            ) : null}
                           </dd>
                           <dt className="text-[var(--text-muted)]">{t.audit.targetLabel}</dt>
                           <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.targetType}:{selectedAudit.targetId ?? "-"}
+                            {selectedAudit.targetType}
+                          </dd>
+                          <dt className="text-[var(--text-muted)]">{t.audit.colName}</dt>
+                          <dd className="break-all font-mono text-[var(--text-secondary)]">
+                            {selectedAudit.targetName ?? selectedAudit.targetId ?? "-"}
+                            {selectedAudit.targetName && selectedAudit.targetId ? (
+                              <span className="block text-[11px] text-[var(--text-muted)]">
+                                {selectedAudit.targetId}
+                              </span>
+                            ) : null}
                           </dd>
                           <dt className="text-[var(--text-muted)]">{t.audit.resultLabel}</dt>
-                          <dd className="font-semibold text-[var(--text-primary)]">
-                            {auditResultLabel(selectedAudit.result, language)}
+                          <dd>
+                            <span className={auditResultChip(selectedAudit.result)}>
+                              {auditResultLabel(selectedAudit.result, language)}
+                            </span>
                           </dd>
                         </dl>
                         <p className="text-[11.5px] text-[var(--text-muted)]">

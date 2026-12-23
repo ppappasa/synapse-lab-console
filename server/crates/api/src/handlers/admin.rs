@@ -3627,12 +3627,29 @@ pub async fn admin_audit_logs_list(
             Option<String>,
             String,
             Option<String>,
+            Option<String>,
+            Option<String>,
         ),
     >(&format!(
         r#"SELECT l.id, l.created_at, l.actor_id, l.action, l.target_type, l.target_id,
-                  l.client_ip, l.result, l.metadata_json
+                  l.client_ip, l.result, l.metadata_json,
+                  CASE WHEN a.status = 'DELETED' THEN NULL ELSE a.login_id END,
+                  CASE l.target_type
+                      WHEN 'user' THEN CASE WHEN tu.status = 'DELETED' THEN NULL ELSE tu.login_id END
+                      WHEN 'skill' THEN ts.name
+                      WHEN 'skill_version' THEN tvs.name || COALESCE(' v' || tv.version_number, '')
+                      WHEN 'group' THEN tg.name
+                      WHEN 'group_request' THEN COALESCE(tr.requested_name, trg.name)
+                  END
            FROM audit_logs l
            LEFT JOIN users a ON a.id = l.actor_id
+           LEFT JOIN users tu ON l.target_type = 'user' AND tu.id = l.target_id
+           LEFT JOIN skills ts ON l.target_type = 'skill' AND ts.id = l.target_id
+           LEFT JOIN skill_versions tv ON l.target_type = 'skill_version' AND tv.id = l.target_id
+           LEFT JOIN skills tvs ON tvs.id = tv.skill_id
+           LEFT JOIN groups tg ON l.target_type = 'group' AND tg.id = l.target_id
+           LEFT JOIN group_requests tr ON l.target_type = 'group_request' AND tr.id = l.target_id
+           LEFT JOIN groups trg ON trg.id = tr.group_id
            WHERE {AUDIT_FILTERS}
              AND (?7 IS NULL OR l.created_at < ?7 OR (l.created_at = ?7 AND l.id < ?8))
            ORDER BY l.created_at DESC, l.id DESC
@@ -3679,14 +3696,18 @@ pub async fn admin_audit_logs_list(
                 client_ip,
                 result,
                 meta,
+                actor_login_id,
+                target_name,
             )| {
                 AuditLogItemDto {
                     id,
                     created_at,
                     actor_id,
+                    actor_login_id,
                     action,
                     target_type,
                     target_id,
+                    target_name,
                     client_ip,
                     result,
                     metadata: meta.and_then(|s| serde_json::from_str(&s).ok()),

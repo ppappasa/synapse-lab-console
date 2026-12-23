@@ -15596,6 +15596,11 @@
             "type": "string",
             "nullable": true
           },
+          "actorLoginId": {
+            "type": "string",
+            "description": "The actor's login ID, for display. Absent when the system acted, the account row is gone, or the\naccount was deleted (its login ID then is a tombstone).",
+            "nullable": true
+          },
           "clientIp": {
             "type": "string",
             "nullable": true
@@ -15614,6 +15619,11 @@
           },
           "targetId": {
             "type": "string",
+            "nullable": true
+          },
+          "targetName": {
+            "type": "string",
+            "description": "What the target is called, for display: a user's login ID, a skill's name (a skill version\nadds ` v<number>` once it has one), a group's name, or the name asked for by a group request.\nAbsent for other targets, when the row is gone and for a deleted account.",
             "nullable": true
           },
           "targetType": {
