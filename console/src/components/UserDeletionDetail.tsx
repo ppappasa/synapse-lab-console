@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -17,18 +18,13 @@ import {
   type ConsoleLanguage,
 } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
-import { BusyButton } from "./BusyButton";
-import { DANGER_CHIP } from "./chips";
-import { DeletionRequestTable, type DeletionListProps } from "./DeletionRequestTable";
 import { FilterMenu } from "./FilterMenu";
-import { InspectorPane } from "./InspectorPane";
-import { WIDE_INSPECTOR_SIZE } from "./ResizableSplit";
+import { Fact, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import { UserSearchInput } from "./UserSearchInput";
-
-export interface UserDeletionListProps extends DeletionListProps<AdminUserDeletionRequestDto> {
-  api: AdminApiClient;
-}
 
 type Disposition = "dispose" | "transfer";
 
@@ -50,24 +46,23 @@ export interface UserDeletionDetailProps {
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   item: AdminUserDeletionRequestDto;
-  /**
-   * The request left the queue: decided here, or found already decided (reported through
-   * `onError` first). The list closes the detail and reloads.
-   */
-  onClosed: () => void | Promise<void>;
+  /** The server confirmed a decision: the list moves on to the next request. */
+  onDecided: () => Promise<void> | void;
+  /** Found decided or changed elsewhere, and already reported: the list closes it and reloads. */
+  onStale: () => Promise<void> | void;
   onError: (failure: Failure) => void;
 }
 
 /**
  * The detail of one account deletion request with its approve dialog (owned content handled
- * there) and reject dialog. Shared by the deletion list and the user queue's "all" view
- * (issue #61).
+ * there) and reject dialog (ADR-0027).
  */
 export function UserDeletionDetail({
   api,
   lang = "ko",
   item,
-  onClosed,
+  onDecided,
+  onStale,
   onError,
 }: UserDeletionDetailProps) {
   const [approving, setApproving] = useState<AdminUserDeletionRequestDto | null>(null);
@@ -89,14 +84,14 @@ export function UserDeletionDetail({
   async function finish() {
     setApproving(null);
     setRejecting(null);
-    await onClosed();
+    await onDecided();
   }
 
   async function recoverFromStale(title: string) {
     setApproving(null);
     setRejecting(null);
     onError(explainFailure(title, p.deletionAlreadyDecided));
-    await onClosed();
+    await onStale();
   }
 
   async function confirmApprove(payload: { reauthPassword: string }) {
@@ -140,88 +135,65 @@ export function UserDeletionDetail({
 
   return (
     <>
-      <InspectorPane
-        header={
-          <div>
-            <span className={DANGER_CHIP}>{p.kindDeletion}</span>
-            <h2 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-              {item.name || item.loginId}
-            </h2>
-            <p className="font-mono text-[12px] text-[var(--text-muted)]">{item.loginId}</p>
-          </div>
+      <ReviewPane
+        badges={<Badge variant="destructive">{p.kindDeletion}</Badge>}
+        title={item.name || item.loginId}
+        sub={item.loginId}
+        alerts={
+          <>
+            {item.roles.length > 0 && (
+              <Alert role="note">
+                <TriangleAlert aria-hidden="true" />
+                <AlertDescription>{p.deletionAdminNote}</AlertDescription>
+              </Alert>
+            )}
+            <Alert role="note">
+              <AlertDescription>{p.deletionNotice}</AlertDescription>
+            </Alert>
+          </>
         }
-        footer={
-          <div className="flex flex-col gap-2">
-            <BusyButton
+        facts={
+          <>
+            <Fact label={p.requestedAt} className="tabular-nums">
+              <Timestamp value={item.requestedAt} />
+            </Fact>
+            <Fact label={p.department}>{item.department ?? "-"}</Fact>
+            <Fact label={p.deletionStatusLabel}>{userStatusLabel(item.userStatus, false, lang)}</Fact>
+            <Fact label={p.deletionRolesLabel}>
+              {item.roles.length > 0
+                ? item.roles.map((role) => roleLabel(role, lang)).join(", ")
+                : "-"}
+            </Fact>
+            <Fact label={p.deletionOwnedLabel} wide testId="deletion-owned">
+              {p.deletionOwned(item.ownedSkillCount, item.ownedArtifactCount)}
+            </Fact>
+            <Fact label={p.deletionReasonLabel} wide testId="deletion-reason" className={WRITTEN}>
+              {item.reason}
+            </Fact>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="destructive"
               disabled={busy}
-              busy={false}
-              busyText={t.common.processing}
               onClick={() => openApprove(item)}
-              className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {p.deletionApprove}
-            </BusyButton>
-            <button
-              type="button"
+            </Button>
+            <Button
+variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
                 setRejecting(item);
               }}
-              className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {p.rejectReasonBtn}
-            </button>
-          </div>
+            </Button>
+          </>
         }
-      >
-        <div className="space-y-4">
-          <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 border-b border-[var(--border-default)] pb-3 text-[12px]">
-            <dt className="text-[var(--text-muted)]">{p.requestedAt}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
-              <Timestamp value={item.requestedAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{p.department}</dt>
-            <dd className="break-words text-[var(--text-primary)]">{item.department ?? "-"}</dd>
-            <dt className="text-[var(--text-muted)]">{p.deletionStatusLabel}</dt>
-            <dd className="text-[var(--text-primary)]">
-              {userStatusLabel(item.userStatus, false, lang)}
-            </dd>
-            <dt className="text-[var(--text-muted)]">{p.deletionRolesLabel}</dt>
-            <dd className="text-[var(--text-primary)]">
-              {item.roles.length > 0
-                ? item.roles.map((role) => roleLabel(role, lang)).join(", ")
-                : "-"}
-            </dd>
-            <dt className="text-[var(--text-muted)]">{p.deletionOwnedLabel}</dt>
-            <dd data-testid="deletion-owned" className="text-[var(--text-primary)]">
-              {p.deletionOwned(item.ownedSkillCount, item.ownedArtifactCount)}
-            </dd>
-          </dl>
-
-          <div>
-            <div className="text-[11.5px] font-semibold text-[var(--text-muted)]">
-              {p.deletionReasonLabel}
-            </div>
-            <p
-              data-testid="deletion-reason"
-              className="mt-1.5 whitespace-pre-wrap break-words rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-3 text-[12.5px] text-[var(--text-primary)]"
-            >
-              {item.reason}
-            </p>
-          </div>
-
-          {item.roles.length > 0 && (
-            <p
-              role="note"
-              className="rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-2.5 py-2 text-[12px] text-[var(--text-primary)]"
-            >
-              {p.deletionAdminNote}
-            </p>
-          )}
-          <p className="text-[11.5px] text-[var(--text-muted)]">{p.deletionNotice}</p>
-        </div>
-      </InspectorPane>
+      />
       {approving && (
         <ActionConfirmModal
           title={p.deletionApproveTitle}
@@ -287,55 +259,5 @@ export function UserDeletionDetail({
         />
       )}
     </>
-  );
-}
-
-/** Account deletion requests waiting for a system administrator (ADR-0027). */
-export function UserDeletionList({ api, lang = "ko", ...list }: UserDeletionListProps) {
-  const p = getMessages(lang).pending;
-  const fetchRequests = useCallback(
-    (query: Parameters<AdminApiClient["listUserDeletionRequests"]>[0]) =>
-      api.listUserDeletionRequests(query),
-    [api],
-  );
-
-  return (
-    <DeletionRequestTable
-      {...list}
-      lang={lang}
-      fetchRequests={fetchRequests}
-      words={{
-        loadFailed: p.deletionLoadFailed,
-        empty: p.deletionEmpty,
-        colSelect: p.colSelect,
-        colReason: p.deletionColReason,
-        colRequestedAt: p.colRequestedAt,
-        selectAria: p.selectAria,
-        inspectorResizeLabel: p.inspectorResizeLabel,
-      }}
-      nameOf={(item) => item.loginId}
-      headers={[p.colLoginId, p.colName]}
-      identityCells={(item) => (
-        <>
-          <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-primary)]">
-            {item.loginId}
-          </td>
-          <td className="whitespace-nowrap px-4 py-2.5 font-medium text-[var(--text-primary)]">
-            {item.name || "-"}
-          </td>
-        </>
-      )}
-      inspector={{ storageKey: "console:inspector-width", ...WIDE_INSPECTOR_SIZE }}
-      renderDetail={(item, onClosed) => (
-        <UserDeletionDetail
-          key={item.id}
-          api={api}
-          lang={lang}
-          item={item}
-          onClosed={onClosed}
-          onError={list.onError}
-        />
-      )}
-    />
   );
 }

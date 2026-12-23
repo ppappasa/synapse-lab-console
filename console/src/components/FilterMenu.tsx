@@ -1,21 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown } from "lucide-react";
-
-/**
- * The toolbar button of a filter; a filter narrowing the list, or open, reads stronger. The value
- * never wraps: beside a long description in a settings row, `6시간` must not break into two lines.
- */
-export function filterButtonClass(emphasized: boolean): string {
-  return `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border px-2.5 py-1.5 text-[12px] hover:bg-[var(--surface-hover)] ${
-    emphasized
-      ? "border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)]"
-      : "border-[var(--border-default)] bg-[var(--surface-sheet)] text-[var(--text-secondary)]"
-  }`;
-}
-
-/** The popup under a filter button; the caller adds the side it lines up with. */
-export const FILTER_POPUP =
-  "absolute top-full z-30 mt-1 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-sheet)] py-1 text-[12.5px]";
+import type { ReactNode } from "react";
+import { ChevronDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/cn";
 
 export interface FilterMenuOption<T extends string> {
   value: T;
@@ -47,10 +40,7 @@ interface FilterMenuProps<T extends string> {
   disabled?: boolean;
 }
 
-/**
- * A toolbar button showing one filter's current value; it opens a menu of the values to pick
- * one. Closes on choice, Escape, Tab or a click elsewhere, and returns focus to the button.
- */
+/** A toolbar button showing one filter's current value; it opens a menu of the values to pick one. */
 export function FilterMenu<T extends string>({
   label,
   menuLabel,
@@ -61,116 +51,45 @@ export function FilterMenu<T extends string>({
   align = "left",
   disabled = false,
 }: FilterMenuProps<T>) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const menuId = useId();
   const chosen = options.find((o) => o.value === value) ?? options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    // Start on the current value, like a native select.
-    const index = Math.max(
-      0,
-      options.findIndex((o) => o.value === value)
-    );
-    itemRefs.current[index]?.focus();
-    return () => document.removeEventListener("mousedown", onPointer);
-    // Focus only when the menu opens.
-  }, [open]);
-
-  function close() {
-    setOpen(false);
-    buttonRef.current?.focus();
-  }
-
-  function onMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
-    const items = itemRefs.current.filter(Boolean) as HTMLButtonElement[];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const move = (to: number) => {
-      e.preventDefault();
-      items[(to + items.length) % items.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(at + 1);
-    else if (e.key === "ArrowUp") move(at - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(items.length - 1);
-    else if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if (e.key === "Tab") setOpen(false);
-  }
-
   const active = emphasizeChange && value !== options[0]?.value;
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={label ? undefined : `${menuLabel}: ${chosen?.label ?? ""}`}
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-        className={`${filterButtonClass(active || open)} disabled:cursor-default disabled:opacity-60 disabled:hover:bg-[var(--surface-sheet)]`}
+        aria-label={label ? undefined : `${menuLabel}: ${chosen?.label ?? ""}`}
+        render={<Button variant="outline" className={cn("font-normal", active && "bg-muted")} />}
       >
-        {label && <span className="text-[var(--text-muted)]">{label}:</span>}
-        <span className="font-semibold">{chosen?.label}</span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-[var(--text-muted)] ${open ? "rotate-180" : ""}`}
+        {label && <span className="text-muted-foreground">{label}:</span>}
+        <span className="font-medium">{chosen?.label}</span>
+        <ChevronDownIcon
+          data-icon="inline-end"
+          className="text-muted-foreground"
           aria-hidden="true"
         />
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label={menuLabel}
-          onKeyDown={onMenuKey}
-          className={`${FILTER_POPUP} ${align === "right" ? "right-0" : "left-0"} max-h-80 min-w-[200px] overflow-auto`}
-        >
-          {options.map((option, index) => {
-            const checked = option.value === value;
-            return (
-              <button
-                key={option.value || "ALL"}
-                ref={(el) => {
-                  itemRefs.current[index] = el;
-                }}
-                type="button"
-                role="menuitemradio"
-                aria-checked={checked}
-                tabIndex={-1}
-                onClick={() => {
-                  onChange(option.value);
-                  close();
-                }}
-                className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-hover)] focus:outline-none ${
-                  checked ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
-                }`}
-              >
-                <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                  {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />}
-                </span>
-                {option.content ?? option.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        aria-label={menuLabel}
+        // The trigger would name the menu otherwise.
+        aria-labelledby={undefined}
+        align={align === "right" ? "end" : "start"}
+        className="w-auto min-w-48"
+      >
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem
+              key={option.value || "ALL"}
+              value={option.value}
+              closeOnClick
+              // A `secondary` badge has the same grey face as the item under the pointer.
+              className="focus:[&_[data-variant=secondary]]:bg-background"
+            >
+              {option.content ?? option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

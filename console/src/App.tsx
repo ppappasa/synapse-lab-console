@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  CheckIcon,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
@@ -16,26 +17,22 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   AdminApiClient,
   ApiClientError,
   type AdminMeResponse,
   type AdminPasswordResetResponse,
-  type AdminReactivationRequestDto,
-  type AdminDeviceResetRequestDto,
-  type AdminRecoveryRequestDto,
-  type AdminUserDeletionRequestDto,
   type AdminUserDetailResponse,
   type AdminUserListItemDto,
   type AdminUserSummaryResponse,
   type ApiAdminRole,
   type ApiApprovalTargetType,
-  type AuditLogListResponse,
-  type GroupRequestDto,
 } from "./lib/api-client";
+import { isDetailLocked } from "./lib/account-lock";
 import { describeFailure, errorMessage, type Failure } from "./lib/admin-errors";
 import {
-  auditResultLabel,
   countLabel,
   permissionLabels,
   getMessages,
@@ -50,13 +47,11 @@ import {
   writeStoredTheme,
   type ConsoleTheme,
 } from "./lib/preferences";
-import { localDayBoundary, periodRange, type Period } from "./lib/datetime";
 import { useIdleSignOut } from "./lib/idle-sign-out";
 import { useScreenHistory } from "./lib/screen-history";
 import { isImeComposing } from "./lib/ime";
 import { ActionConfirmModal } from "./components/ActionConfirmModal";
 import { BusyButton } from "./components/BusyButton";
-import { auditResultChip, DANGER_CHIP, OK_CHIP, OUTLINE_CHIP, WARN_CHIP } from "./components/chips";
 import { LANGUAGE_OPTIONS, LanguageSwitch } from "./components/LanguageSwitch";
 import { readRememberedLoginId, writeRememberedLoginId } from "./lib/remembered-login";
 import {
@@ -75,13 +70,12 @@ import { FilterRuleSettings } from "./components/FilterRuleSettings";
 import { TermsSettings } from "./components/TermsSettings";
 import { ServerInfoSettings } from "./components/ServerInfoSettings";
 import { orderSettingsSections, SettingsNav, type SettingsSection } from "./components/SettingsNav";
-import { PeriodFilter } from "./components/PeriodFilter";
 import { ListToolbar, ToolbarSearch } from "./components/ToolbarSearch";
 import { DelegateSettings } from "./components/DelegateSettings";
 import { FailureBanner } from "./components/FailureBanner";
-import { GroupRequestDetail } from "./components/GroupRequestDetail";
 import { GroupsPanel, type GroupsPanelView } from "./components/GroupsPanel";
 import { HistoryPanel, type HistoryPanelView } from "./components/HistoryPanel";
+import { AuditPanel, type AuditPanelView } from "./components/AuditPanel";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./components/ResizableSplit";
 import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/SummaryHeaderStrip";
 import { ResizeHandle } from "./components/ResizeHandle";
@@ -91,22 +85,21 @@ import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
 import { TwoFactorSettings } from "./components/TwoFactorSettings";
-import { ActorName } from "./components/ActorName";
-import { ReactivationDetail } from "./components/ReactivationDetail";
-import { DeviceResetDetail } from "./components/DeviceResetDetail";
-import { RecoveryRequestDetail } from "./components/RecoveryRequestDetail";
+import { AccountReviewPanel, type AccountReviewView } from "./components/AccountReviewPanel";
 import { SessionSettings } from "./components/SessionSettings";
 import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
+import { SegmentedControl } from "./components/SegmentedControl";
+import { ContentBrowser, type ContentBrowserView } from "./components/ContentBrowser";
 import { InspectorPane } from "./components/InspectorPane";
 import { SkillReviewPanel } from "./components/SkillReviewPanel";
 import { SkillsPanel, type SkillsPanelView } from "./components/SkillsPanel";
 import { TempPasswordDialog } from "./components/TempPasswordDialog";
-import { UserDeletionDetail, UserDeletionList } from "./components/UserDeletionList";
 import { Timestamp } from "./components/Timestamp";
 import {
   UserStatusInline,
 } from "./components/StatusIndicator";
+import { DETAIL_FACTS, LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./components/ListScreen";
 
 type NavTab =
   | "pending"
@@ -117,6 +110,8 @@ type NavTab =
   | "skills"
   | "settings"
   | "audit";
+/** The two sides of 콘텐츠 > 스킬 (ADR-0065). Only those who may manage skills get the second. */
+type SkillMode = "read" | "manage";
 type NavGroupKey = "inbox" | "content" | "operations" | "records";
 
 /** What a browser history entry names: the screen, and where the settings close to. */
@@ -124,6 +119,11 @@ interface ScreenState {
   tab: NavTab;
   section: SettingsSection;
   returnTab: NavTab;
+  skillMode: SkillMode;
+  /** The skill being read on the read side. */
+  reading: string | null;
+  /** It was opened from its detail on the manage side, where its way back leads. */
+  readingFromManage: boolean;
 }
 
 /** The user list as it was left, to come back to with back and forward. */
@@ -138,14 +138,16 @@ interface UsersView {
 
 /** Each panel's own view, as it last reported it. */
 interface PanelViews {
+  pending?: AccountReviewView;
+  browse?: ContentBrowserView;
   history?: HistoryPanelView;
+  audit?: AuditPanelView;
   groups?: GroupsPanelView;
   skills?: SkillsPanelView;
 }
 
-const ALL_TIME: Period = { kind: "all" };
-/** Audit logs pile up, so the screen opens on the last 30 days, like the decision history. */
-const AUDIT_DEFAULT_PERIOD: Period = { kind: "30d" };
+/** What is on screen: a menu's panel, or the read side of the skill screen. */
+type PanelKey = NavTab | "browse";
 
 /** The user list's status filter, `""` for every status. */
 // The user list holds accounts that were approved at least once (ADR-0039): pending and rejected
@@ -165,47 +167,11 @@ const SKILL_HISTORY_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "SKILL_ADMIN", "AUD
 const HISTORY_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 const SUMMARY_POLL_MS = 60_000;
 
-/** The account & group approval queue's request kinds; `""` lists every permitted kind together. */
-type PendingKind =
-  | ""
-  | "signup"
-  | "resubmit"
-  | "reactivation"
-  | "device_reset"
-  | "recovery"
-  | "deletion"
-  | "group_create"
-  | "group_delete";
-
-/** The pill of each request kind. */
-const PENDING_KIND_CHIP: Record<Exclude<PendingKind, "">, string> = {
-  signup: OK_CHIP,
-  resubmit: WARN_CHIP,
-  reactivation: WARN_CHIP,
-  device_reset: WARN_CHIP,
-  recovery: WARN_CHIP,
-  deletion: DANGER_CHIP,
-  group_create: OK_CHIP,
-  group_delete: DANGER_CHIP,
-};
-
-/**
- * One row of the account & group queue. The "all" view lists sign-ups, account deletion requests,
- * and group creation/deletion requests together, newest first.
- */
-type PendingRow =
-  | { kind: "signup"; key: string; user: AdminUserListItemDto }
-  | { kind: "deletion"; key: string; request: AdminUserDeletionRequestDto }
-  | { kind: "group"; key: string; request: GroupRequestDto }
-  | { kind: "reactivation"; key: string; request: AdminReactivationRequestDto }
-  | { kind: "device_reset"; key: string; request: AdminDeviceResetRequestDto }
-  | { kind: "recovery"; key: string; request: AdminRecoveryRequestDto };
-
 // Menu visibility only (docs/group-management-design.md §2, §6); the server enforces every permission.
 const NAV_ITEMS = [
   { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
   { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
-  { id: "skills", group: "content", Icon: Package, roles: SKILL_ROLES, allowLeader: true },
+  { id: "skills", group: "content", Icon: Package, roles: [], allowAll: true },
   { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
   { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
   { id: "history", group: "records", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
@@ -233,13 +199,6 @@ export interface AppProps {
 
 const ALL_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN", "SKILL_ADMIN", "AUDITOR"];
 
-type AuditItem = AuditLogListResponse["items"][number];
-
-function isDetailLocked(detail: AdminUserDetailResponse): boolean {
-  if (!detail.lockedUntil) return false;
-  const until = Date.parse(detail.lockedUntil);
-  return Number.isNaN(until) ? true : until > Date.now();
-}
 
 /** Why the last sign-in ended, when the login screen has to say so. */
 interface SessionEnd {
@@ -280,25 +239,6 @@ function Console({
 
   const [language, setLanguage] = useState<ConsoleLanguage>(() => readStoredLanguage());
   const t = useMemo(() => getMessages(language), [language]);
-  const pendingKindLabel = (kind: PendingKind): string =>
-    kind === "signup"
-      ? t.pending.kindSignup
-      : kind === "resubmit"
-        ? t.pending.kindResubmit
-        : kind === "reactivation"
-        ? t.pending.kindReactivation
-        : kind === "device_reset"
-        ? t.pending.kindDeviceReset
-        : kind === "recovery"
-        ? t.pending.kindRecovery
-        : kind === "deletion"
-          ? t.pending.kindDeletion
-          : kind === "group_create"
-            ? t.pending.kindGroupCreate
-            : kind === "group_delete"
-              ? t.pending.kindGroupDelete
-              : t.pending.kindAll;
-
   const [theme, setTheme] = useState<ConsoleTheme>(() => readStoredTheme());
   const [isNarrowDesktop, setIsNarrowDesktop] = useState<boolean>(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
@@ -349,24 +289,7 @@ function Console({
   const [failure, setFailure] = useState<Failure | null>(null);
 
   // Data state
-  const [pendingRows, setPendingRows] = useState<PendingRow[]>([]);
-  const pendingUsers = useMemo(
-    () => pendingRows.flatMap((row) => (row.kind === "signup" ? [row.user] : [])),
-    [pendingRows]
-  );
-  const [selectedPendingDeletion, setSelectedPendingDeletion] =
-    useState<AdminUserDeletionRequestDto | null>(null);
-  const [selectedPendingGroupRequest, setSelectedPendingGroupRequest] =
-    useState<GroupRequestDto | null>(null);
-  /** Account deletion request IDs ticked for bulk approval (ADR-0028). */
-  const [checkedPendingDeletions, setCheckedPendingDeletions] = useState<Set<string>>(new Set());
-  /** The password dialog a bulk approval with deletion requests opens first. */
-  const [bulkDeletionConfirm, setBulkDeletionConfirm] = useState(false);
-  /** The page the `폐기` view's own list loaded, and a token that makes it reload. */
-  const [pendingDeletionItems, setPendingDeletionItems] = useState<AdminUserDeletionRequestDto[]>([]);
-  const [pendingDeletionReload, setPendingDeletionReload] = useState(0);
-  const pendingPager = useCursorPager();
-  // Exact server count; the pending list itself is paginated.
+  // Exact server counts.
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [pendingSkillCount, setPendingSkillCount] = useState<number | null>(null);
   // Whether the caller may decide deletion requests (deputies and leaders may not).
@@ -376,47 +299,24 @@ function Console({
   // Group creation/deletion requests; counted for SYSTEM_ADMIN and USER_ADMIN.
   const [pendingGroupCount, setPendingGroupCount] = useState<number | null>(null);
   const [pendingReactivationCount, setPendingReactivationCount] = useState<number | null>(null);
-  const [selectedReactivation, setSelectedReactivation] =
-    useState<AdminReactivationRequestDto | null>(null);
   const [pendingDeviceResetCount, setPendingDeviceResetCount] = useState<number | null>(null);
-  const [selectedDeviceReset, setSelectedDeviceReset] =
-    useState<AdminDeviceResetRequestDto | null>(null);
   const [pendingRecoveryCount, setPendingRecoveryCount] = useState<number | null>(null);
-  const [selectedRecovery, setSelectedRecovery] = useState<AdminRecoveryRequestDto | null>(null);
-  const [pendingKind, setPendingKind] = useState<PendingKind>("");
-  // The skill or group to show when another screen links to its list.
-  const [linkedSkillId, setLinkedSkillId] = useState<string | undefined>(undefined);
+  // The skill or group to show when another screen links to its list. An `optional` skill is the
+  // one that was being read, which may not be theirs to manage.
+  const [linkedSkill, setLinkedSkill] = useState<{ id: string; optional?: boolean } | undefined>(
+    undefined
+  );
   const [linkedGroupId, setLinkedGroupId] = useState<string | undefined>(undefined);
   const summarySeq = useRef(0);
-  const [selectedPendingIds, setSelectedPendingIds] = useState<Set<string>>(new Set());
-  const [selectedPendingDetail, setSelectedPendingDetail] =
-    useState<AdminUserDetailResponse | null>(null);
-  // Whether the chosen request is a resubmission; the detail itself does not say, the list row does.
-  const [selectedPendingResubmitted, setSelectedPendingResubmitted] = useState(false);
   const [users, setUsers] = useState<AdminUserListItemDto[]>([]);
   const [userSearch, setUserSearch] = useState("");
   // The search runs on Enter or `조회`; typing alone does not reload the list.
   const [userQuery, setUserQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [skillAccessFilter, setSkillAccessFilter] = useState<"" | "allowed" | "blocked">("");
-  const [pendingSearch, setPendingSearch] = useState("");
-  // Waiting requests must not drop out of the default view, so the queue opens on all time.
-  const [pendingFilters, setPendingFilters] = useState<{ q: string; period: Period }>({
-    q: "",
-    period: ALL_TIME,
-  });
-  const [auditSearch, setAuditSearch] = useState("");
-  const [auditFilters, setAuditFilters] = useState<{
-    outcome: "" | "success" | "failure" | "denied" | "revoked";
-    q: string;
-    period: Period;
-  }>({ outcome: "", q: "", period: AUDIT_DEFAULT_PERIOD });
   const [selectedUser, setSelectedUser] = useState<AdminUserDetailResponse | null>(null);
-  const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const usersPager = useCursorPager();
-  const auditPager = useCursorPager();
   const [userSummary, setUserSummary] = useState<AdminUserSummaryResponse | null>(null);
-  const [selectedAudit, setSelectedAudit] = useState<AuditItem | null>(null);
   const [tempPassword, setTempPassword] = useState<{
     loginId: string;
     issued: AdminPasswordResetResponse;
@@ -496,7 +396,6 @@ function Console({
 
   // Modal state
   const [modalAction, setModalAction] = useState<
-    | { kind: "reject"; user: AdminUserListItemDto }
     | { kind: "revoke"; user: AdminUserDetailResponse }
     | { kind: "skillAccess"; user: AdminUserDetailResponse; allowed: boolean }
     | { kind: "delete"; user: AdminUserDetailResponse }
@@ -506,22 +405,39 @@ function Console({
   >(null);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  /** The side of the skill screen the menu, the switch or a link last asked for. */
+  const [skillMode, setSkillMode] = useState<SkillMode>("read");
+  const canOpenManage = canManageSkills || isGroupLeader;
+  const managingSkills = canOpenManage && skillMode === "manage";
+  /** The skill open on the read side; `null` shows the list itself. */
+  const [readingSkill, setReadingSkill] = useState<string | null>(null);
+  const [readingFromManage, setReadingFromManage] = useState(false);
+
   // Browser back and forward (issue #113).
   const panelViews = useRef<PanelViews>({});
   /** The view the last back or forward brought, for the screen it landed on. */
-  const [returned, setReturned] = useState<{ tab: NavTab; view: unknown } | null>(null);
+  const [returned, setReturned] = useState<{ panel: PanelKey; view: unknown } | null>(null);
   /** Bumped by back and forward, so the panel on screen starts again from the returned view. */
   const [visit, setVisit] = useState(0);
   /** The user list page to open on the next load of that screen. */
   const userReturnPage = useRef(0);
-  const returnedView = <V,>(of: NavTab) =>
-    returned?.tab === of ? (returned.view as V | undefined) : undefined;
+  const panelOf = (of: NavTab, managing: boolean): PanelKey =>
+    of === "skills" && !managing ? "browse" : of;
+  const returnedView = <V,>(of: PanelKey) =>
+    returned?.panel === of ? (returned.view as V | undefined) : undefined;
 
   const pushScreen = useScreenHistory<ScreenState>({
     active: admin !== null,
-    screen: { tab, section: activeSettings, returnTab },
+    screen: {
+      tab,
+      section: activeSettings,
+      returnTab,
+      skillMode,
+      reading: readingSkill,
+      readingFromManage,
+    },
     capture: () => {
-      if (tab !== "users") return panelViews.current[tab as keyof PanelViews];
+      if (tab !== "users") return panelViews.current[panelOf(tab, managingSkills) as keyof PanelViews];
       const view: UsersView = {
         statusFilter,
         skillAccessFilter,
@@ -536,15 +452,20 @@ function Console({
       // A dialog belongs to the screen that opened it; one still sending stays to report.
       if (!submitting) {
         setModalAction(null);
-        setBulkDeletionConfirm(false);
       }
-      setLinkedSkillId(undefined);
+      setLinkedSkill(undefined);
       setLinkedGroupId(undefined);
       setScrolledSettings(null);
       setSettingsSection(screen.section);
       setReturnTab(screen.returnTab);
+      setSkillMode(screen.skillMode);
+      setReadingSkill(screen.reading);
+      setReadingFromManage(screen.readingFromManage);
       setTab(screen.tab);
-      setReturned({ tab: screen.tab, view });
+      setReturned({
+        panel: panelOf(screen.tab, canOpenManage && screen.skillMode === "manage"),
+        view,
+      });
       setVisit((n) => n + 1);
       if (screen.tab !== "users" || !view) return;
       const users = view as UsersView;
@@ -569,13 +490,72 @@ function Console({
   });
 
   /** Moves to another screen, leaving the one on display one step back in the browser history. */
-  function navigate(next: NavTab, section: SettingsSection = activeSettings, back = returnTab) {
-    if (next === tab && (next !== "settings" || section === activeSettings)) return;
-    pushScreen({ tab: next, section, returnTab: back });
+  function navigate(
+    next: NavTab,
+    section: SettingsSection = activeSettings,
+    back = returnTab,
+    // The menu opens the read side; closing the settings returns to the side they were opened from.
+    mode: SkillMode = next === "skills" && tab !== "settings" ? "read" : skillMode
+  ) {
+    if (next === tab && (next !== "settings" || section === activeSettings)) {
+      // Its own menu item leads from a skill back to the list.
+      if (next === "skills" && readingSkill !== null) readSkill(null);
+      return;
+    }
+    pushScreen({
+      tab: next,
+      section,
+      returnTab: back,
+      skillMode: mode,
+      reading: null,
+      readingFromManage: false,
+    });
+    if (next === "skills") {
+      // Entering afresh: the switch must not bring back a side left on an earlier visit.
+      delete panelViews.current.browse;
+      delete panelViews.current.skills;
+    }
     setReturned(null);
+    setSkillMode(mode);
+    setReadingSkill(null);
+    setReadingFromManage(false);
     setSettingsSection(section);
     setReturnTab(back);
     setTab(next);
+  }
+
+  /** Moves within the skill screen, each move a step of its own in the browser history. */
+  function showSkills(mode: SkillMode, reading: string | null, fromManage = false) {
+    pushScreen({
+      tab: "skills",
+      section: activeSettings,
+      returnTab,
+      skillMode: mode,
+      reading,
+      readingFromManage: fromManage,
+    });
+    if (mode !== skillMode) {
+      // The other side comes back as it was left on this visit.
+      const panel = panelOf("skills", mode === "manage");
+      setReturned({ panel, view: panelViews.current[panel as keyof PanelViews] });
+    }
+    setSkillMode(mode);
+    setReadingSkill(reading);
+    setReadingFromManage(fromManage);
+  }
+
+  /** Opens a skill to read, or the list again. */
+  function readSkill(skillId: string | null) {
+    showSkills("read", skillId);
+  }
+
+  /** The `읽기`·`관리` switch. From a skill being read, 관리 opens the detail of that skill. */
+  function switchSkillMode(mode: SkillMode) {
+    if (mode === skillMode) return;
+    setLinkedSkill(
+      mode === "manage" && readingSkill !== null ? { id: readingSkill, optional: true } : undefined
+    );
+    showSkills(mode, null);
   }
 
   useEffect(() => {
@@ -693,162 +673,7 @@ function Console({
   // Signs out once the console has gone unused for the account's idle timeout.
   const sessionChanged = useIdleSignOut(api, admin !== null, () => onSessionEnd({ idle: true }));
 
-  /** Bumped by every first-page load, so a late page from an older list is dropped. */
-  const pendingSeq = useRef(0);
-
-  /**
-   * Loads the first page of pending requests. A `background` reload follows a count change
-   * seen by polling: it keeps the checked rows that are still pending, and reports nothing.
-   */
-  const loadPending = useCallback(
-    async function loadPendingPage(background = false, index = 0): Promise<void> {
-      if (!background) void refreshSummary();
-      // Deletion requests have their own list, which loads itself.
-      if (pendingKind === "deletion") return;
-      const seq = ++pendingSeq.current;
-      const { from, to } = periodRange(pendingFilters.period);
-      const bounds = {
-        q: pendingFilters.q || undefined,
-        from: localDayBoundary(from, "start"),
-        to: localDayBoundary(to, "end"),
-      };
-      // "All" reads the merged queue; the server leaves deletion requests out for anyone but a
-      // system administrator.
-      const fetchPage = async (cursor: string | undefined) => {
-        if (pendingKind === "") {
-          const res = await api.listUserQueue({ ...bounds, cursor });
-          const rows = res.items.flatMap((entry): PendingRow[] => {
-            if (entry.kind === "DELETION" && entry.deletionRequest)
-              return [{ kind: "deletion", key: entry.deletionRequest.id, request: entry.deletionRequest }];
-            if (entry.kind === "SIGNUP" && entry.user)
-              return [{ kind: "signup", key: entry.user.id, user: entry.user }];
-            if (
-              (entry.kind === "GROUP_CREATE" || entry.kind === "GROUP_DELETE") &&
-              entry.groupRequest
-            )
-              return [{ kind: "group", key: entry.groupRequest.id, request: entry.groupRequest }];
-            if (entry.kind === "REACTIVATION" && entry.reactivationRequest)
-              return [
-                {
-                  kind: "reactivation",
-                  key: entry.reactivationRequest.id,
-                  request: entry.reactivationRequest,
-                },
-              ];
-            if (entry.kind === "DEVICE_RESET" && entry.deviceResetRequest)
-              return [
-                {
-                  kind: "device_reset",
-                  key: entry.deviceResetRequest.id,
-                  request: entry.deviceResetRequest,
-                },
-              ];
-            if (entry.kind === "RECOVERY" && entry.recoveryRequest)
-              return [
-                {
-                  kind: "recovery",
-                  key: entry.recoveryRequest.id,
-                  request: entry.recoveryRequest,
-                },
-              ];
-            return [];
-          });
-          return { ...res, items: rows };
-        }
-        if (pendingKind === "reactivation") {
-          const res = await api.listReactivationRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "reactivation", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "device_reset") {
-          const res = await api.listDeviceResetRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "device_reset", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "recovery") {
-          const res = await api.listRecoveryRequests({ ...bounds, cursor });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "recovery", key: request.id, request })
-            ),
-          };
-        }
-        if (pendingKind === "group_create" || pendingKind === "group_delete") {
-          const res = await api.listGroupRequests({
-            ...bounds,
-            kind: pendingKind === "group_create" ? "CREATE" : "DELETE",
-            status: "PENDING",
-            cursor,
-          });
-          return {
-            ...res,
-            items: res.items.map(
-              (request): PendingRow => ({ kind: "group", key: request.id, request })
-            ),
-          };
-        }
-        const res = await api.listUsers({ ...bounds, status: "PENDING", kind: pendingKind, cursor });
-        return {
-          ...res,
-          items: res.items.map((user): PendingRow => ({ kind: "signup", key: user.id, user })),
-        };
-      };
-      const res = await fetchPage(await pendingPager.cursorUpTo(index, fetchPage));
-      if (seq !== pendingSeq.current) return;
-      // A page emptied by decisions steps back to the one before.
-      if (!pendingPager.loaded(index, res)) return loadPendingPage(background, index - 1);
-      const stillPending = (id: string) =>
-        res.items.some((row) => row.kind === "signup" && row.key === id);
-      setPendingRows(res.items);
-      setSelectedPendingIds((prev) =>
-        background ? new Set([...prev].filter(stillPending)) : new Set()
-      );
-      setSelectedPendingDetail((prev) => (prev && stillPending(prev.id) ? prev : null));
-      setCheckedPendingDeletions((prev) => {
-        const listed = new Set(
-          res.items.flatMap((row) => (row.kind === "deletion" ? [row.key] : []))
-        );
-        return background ? new Set([...prev].filter((id) => listed.has(id))) : new Set();
-      });
-      setSelectedPendingDeletion((prev) =>
-        prev && res.items.some((row) => row.kind === "deletion" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedPendingGroupRequest((prev) =>
-        prev && res.items.some((row) => row.kind === "group" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedReactivation((prev) =>
-        prev && res.items.some((row) => row.kind === "reactivation" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedDeviceReset((prev) =>
-        prev && res.items.some((row) => row.kind === "device_reset" && row.key === prev.id)
-          ? prev
-          : null
-      );
-      setSelectedRecovery((prev) =>
-        prev && res.items.some((row) => row.kind === "recovery" && row.key === prev.id)
-          ? prev
-          : null
-      );
-    },
-    [api, refreshSummary, pendingFilters, pendingKind, pendingPager.cursorUpTo, pendingPager.loaded]
-  );
-
-  // The rail count is polled; when it moves while the queue is open, the list follows it.
+  // Everything waiting on the account and group screen; while it is open, its list follows the count.
   const pendingQueueCount =
     pendingCount === null &&
     pendingUserDeletionCount === null &&
@@ -863,17 +688,6 @@ function Console({
         (pendingReactivationCount ?? 0) +
         (pendingDeviceResetCount ?? 0) +
         (pendingRecoveryCount ?? 0);
-  const lastPendingCount = useRef<number | null>(null);
-  useEffect(() => {
-    const previous = lastPendingCount.current;
-    lastPendingCount.current = pendingQueueCount;
-    if (tab !== "pending" || previous === null || pendingQueueCount === null) return;
-    if (previous === pendingQueueCount) return;
-    // A failed background reload leaves the list as it was, unannounced: the refresh button or
-    // the next count change loads it again, and an ended session shows up through the poll.
-    loadPending(true, pendingPager.page).catch(() => undefined);
-  }, [pendingQueueCount, tab, loadPending]);
-
   /** Loads page `index` of the user list, and the summary, which ignores the list's filters. */
   const loadUsers = useCallback(
     async function loadUsersPage(index = 0): Promise<void> {
@@ -894,38 +708,18 @@ function Console({
     [api, statusFilter, userQuery, skillAccessFilter, usersPager.cursorUpTo, usersPager.loaded]
   );
 
-  const loadAudits = useCallback(
-    async function loadAuditsPage(index = 0): Promise<void> {
-      const { from, to } = periodRange(auditFilters.period);
-      const fetchPage = (cursor: string | undefined) =>
-        api.listAuditLogs({
-          outcome: auditFilters.outcome || undefined,
-          q: auditFilters.q || undefined,
-          from: localDayBoundary(from, "start"),
-          to: localDayBoundary(to, "end"),
-          cursor,
-        });
-      const res = await fetchPage(await auditPager.cursorUpTo(index, fetchPage));
-      if (!auditPager.loaded(index, res)) return loadAuditsPage(index - 1);
-      setAuditLogs(res.items);
-    },
-    [api, auditFilters, auditPager.cursorUpTo, auditPager.loaded]
-  );
-
   const refreshActiveTab = useCallback(async () => {
     if (!admin) return;
     try {
-      if (tab === "pending") await loadPending();
       if (tab === "users") {
         const page = userReturnPage.current;
         userReturnPage.current = 0;
         await loadUsers(page);
       }
-      if (tab === "audit") await loadAudits();
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
     }
-  }, [admin, tab, loadPending, loadUsers, loadAudits, t, fail]);
+  }, [admin, tab, loadUsers, t, fail]);
 
   useEffect(() => {
     if (admin) {
@@ -936,35 +730,9 @@ function Console({
   /** The refresh button: reloads the page on screen rather than going back to the first. */
   async function refreshCurrentPage() {
     try {
-      if (tab === "pending") await loadPending(false, pendingPager.page);
       if (tab === "users") await loadUsers(usersPager.page);
-      if (tab === "audit") await loadAudits(auditPager.page);
     } catch (e) {
       fail(e, t.common.screenLoadFailed(t.rail.tabs[tab]));
-    }
-  }
-
-  /** The queue's refresh button: starts over with nothing ticked and no detail open. */
-  async function refreshPendingQueue() {
-    setSelectedPendingIds(new Set());
-    setCheckedPendingDeletions(new Set());
-    setSelectedPendingDetail(null);
-    setSelectedPendingDeletion(null);
-    setSelectedPendingGroupRequest(null);
-    setSelectedReactivation(null);
-    setSelectedDeviceReset(null);
-    setSelectedRecovery(null);
-    await refreshCurrentPage();
-  }
-
-  const reloadPendingPage = () => loadPending(false, pendingPager.page);
-
-  /** Moves between pages; a failure is announced like any screen load. */
-  async function pagePending(index: number) {
-    try {
-      await loadPending(false, index);
-    } catch (e) {
-      fail(e, t.common.screenLoadFailed(t.rail.tabs.pending));
     }
   }
 
@@ -976,13 +744,6 @@ function Console({
     }
   }
 
-  async function pageAudits(index: number) {
-    try {
-      await loadAudits(index);
-    } catch (e) {
-      fail(e, t.common.screenLoadFailed(t.rail.tabs.audit));
-    }
-  }
   const reloadUsersPage = () => loadUsers(usersPager.page);
 
   async function handleLoginSubmit() {
@@ -1107,127 +868,12 @@ function Console({
       .catch((e) => fail(e, failed));
   }
 
-  async function handleApprove(user: Pick<AdminUserListItemDto, "id" | "loginId" | "version">) {
-    await run(`approve:${user.id}`, () =>
-      applyChange(
-        () => api.approveUser(user.id, user.version),
-        t.pending.approveFailed(user.loginId),
-        reloadPendingPage
-      )
-    );
-  }
-
-  /** One failure notice naming the refused requests and why; nothing when all went through. */
-  function refusalNotice(
-    refused: { loginId: string; code: string }[],
-    total: number,
-    withDeletions: boolean
-  ): Failure | null {
-    if (refused.length === 0) return null;
-    const title = withDeletions
-      ? t.pending.bulkRefusedAny(refused.length, total)
-      : t.pending.bulkRefused(refused.length, total);
-    const codes = new Set(refused.map((r) => r.code));
-    const [code] = codes;
-    const cause =
-      codes.size === 1 && code
-        ? describeFailure(new ApiClientError(400, { code, message: "" }), title, language).details
-        : [t.pending.bulkMixedReason, t.pending.bulkAction];
-    return {
-      title,
-      details: [...cause.slice(0, 2), t.pending.bulkRefusedList(refused.map((r) => r.loginId))],
-    };
-  }
-
-  function chosenPending() {
-    if (pendingKind === "deletion") {
-      return {
-        signups: [],
-        deletions: pendingDeletionItems.filter((d) => checkedPendingDeletions.has(d.id)),
-      };
-    }
-    return {
-      signups: pendingUsers.filter((u) => selectedPendingIds.has(u.id)),
-      deletions: pendingRows.flatMap((row) =>
-        row.kind === "deletion" && checkedPendingDeletions.has(row.key) ? [row.request] : []
-      ),
-    };
-  }
-
-  /** Account deletions are irreversible, so ticking one asks for the password first. */
-  function handleBulkApprove() {
-    const { signups, deletions } = chosenPending();
-    if (deletions.length > 0) {
-      setModalError(null);
-      setBulkDeletionConfirm(true);
-    } else if (signups.length > 0) {
-      void approveChosenPending();
-    }
-  }
-
-  async function confirmBulkWithDeletions(payload: { reauthPassword: string }) {
-    setSubmitting(true);
-    setModalError(null);
-    try {
-      await api.reauth(payload.reauthPassword);
-    } catch (e) {
-      setModalError(errorMessage(e, t.common.requestFailed, language));
-      return;
-    } finally {
-      setSubmitting(false);
-    }
-    setBulkDeletionConfirm(false);
-    await approveChosenPending();
-  }
-
-  async function approveChosenPending() {
-    const { signups, deletions } = chosenPending();
-    const total = signups.length + deletions.length;
-    if (total === 0) return;
-    await run("bulk-approve", async () => {
-      const refused: { loginId: string; code: string }[] = [];
-      try {
-        if (signups.length > 0) {
-          const res = await api.bulkApprove({
-            items: signups.map((u) => ({ userId: u.id, version: u.version })),
-          });
-          for (const r of res.results.filter((r) => !r.ok)) {
-            const loginId = signups.find((u) => u.id === r.userId)?.loginId ?? r.userId;
-            refused.push({ loginId, code: r.errorCode ?? "" });
-          }
-        }
-        if (deletions.length > 0) {
-          const res = await api.bulkApproveUserDeletions({
-            items: deletions.map((d) => ({ userId: d.userId, requestId: d.id, version: d.version })),
-          });
-          for (const r of res.results.filter((r) => !r.ok)) {
-            const loginId = deletions.find((d) => d.id === r.requestId)?.loginId ?? r.userId;
-            refused.push({ loginId, code: r.errorCode ?? "" });
-          }
-        }
-      } catch (e) {
-        fail(e, t.pending.bulkApproveFailed(total));
-        setPendingDeletionReload((n) => n + 1);
-        await reload(reloadPendingPage);
-        return;
-      }
-      setPendingDeletionReload((n) => n + 1);
-      await reload(reloadPendingPage);
-      const refusal = refusalNotice(refused, total, deletions.length > 0);
-      if (refusal) setFailure(refusal);
-    });
-  }
-
   async function handleModalConfirm(payload: { reason: string; reauthPassword: string }) {
     if (!modalAction) return;
     setSubmitting(true);
     setModalError(null);
     try {
-      if (modalAction.kind === "reject") {
-        await api.rejectUser(modalAction.user.id, modalAction.user.version, payload.reason);
-        setModalAction(null);
-        await reload(reloadPendingPage);
-      } else if (modalAction.kind === "revoke") {
+      if (modalAction.kind === "revoke") {
         await api.revokeUser(modalAction.user.id, modalAction.user.version, payload.reason);
         setModalAction(null);
         await reload(() => refreshUser(modalAction.user.id));
@@ -1460,7 +1106,7 @@ function Console({
             ? { width: railFold.floating ? `${rail.width}px` : "var(--rail-strip-width)" }
             : undefined
         }
-        className={`flex h-full min-h-0 flex-col overflow-hidden border-r border-[var(--border-default)] bg-[var(--surface-rail)] ${
+        className={`flex h-full min-h-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground ${
           railStrip
             ? `rail-float absolute inset-y-0 left-0 z-30 ${
                 railFold.floating ? "shadow-[var(--shadow-popover)]" : ""
@@ -1498,44 +1144,46 @@ function Console({
           // The folded strip: nothing but the way to open the rail. On a narrow window opening it
           // for good would crowd the ledger, so there it only floats the rail open.
           <div className="flex shrink-0 justify-center py-3">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               data-testid="rail-open"
               onClick={() => (isNarrowDesktop ? railFold.open() : railFold.setFolded(false))}
               aria-label={isNarrowDesktop ? t.common.railOpen : t.common.railExpand}
               title={isNarrowDesktop ? t.common.railOpen : t.common.railExpand}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="text-muted-foreground"
             >
-              <ChevronsRight className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <ChevronsRight strokeWidth={2} aria-hidden="true" />
+            </Button>
           </div>
         ) : (
         <>
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <ShieldCheck className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <span className="truncate text-[13.5px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+            <span className="truncate text-sm font-semibold tracking-tight">
               {t.common.brandName}
             </span>
           </div>
           {/* A narrow window keeps the rail folded, so it has nothing to fold or unfold. */}
           {!isNarrowDesktop && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               data-testid="rail-fold"
               onClick={() => railFold.setFolded(!railFold.folded)}
               aria-label={railFold.folded ? t.common.railExpand : t.common.railCollapse}
               title={railFold.folded ? t.common.railExpand : t.common.railCollapse}
-              className="shrink-0 rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+              className="text-muted-foreground"
             >
               {railFold.folded ? (
-                <ChevronsRight className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                <ChevronsRight strokeWidth={2} aria-hidden="true" />
               ) : (
-                <ChevronsLeft className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                <ChevronsLeft strokeWidth={2} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -1548,7 +1196,7 @@ function Console({
             if (groupItems.length === 0) return null;
             return (
               <div key={groupKey}>
-                <div className="mb-1.5 px-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                <div className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
                   {t.rail.groups[groupKey]}
                 </div>
                 <div className="space-y-0.5">
@@ -1573,23 +1221,23 @@ function Console({
                         key={id}
                         type="button"
                         onClick={() => {
-                          setLinkedSkillId(undefined);
+                          setLinkedSkill(undefined);
                           setLinkedGroupId(undefined);
                           navigate(id);
                         }}
                         title={description}
                         aria-label={waiting > 0 ? description : undefined}
                         aria-current={active ? "page" : undefined}
-                        className={`relative flex w-full items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-[12.5px] ${
+                        className={`relative flex w-full items-center justify-between rounded-lg h-8 px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                           active
-                            ? "border border-[var(--nav-selected-border)] bg-[var(--nav-selected)] font-semibold text-[var(--text-primary)]"
-                            : "border border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                            ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                            : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <Icon
                             className={`h-4 w-4 shrink-0 ${
-                              active ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+                              active ? "" : "text-muted-foreground"
                             }`}
                             strokeWidth={2}
                             aria-hidden="true"
@@ -1597,13 +1245,13 @@ function Console({
                           <span className="truncate">{label}</span>
                         </span>
                         {waiting > 0 && (
-                          <span
+                          <Badge
                             data-testid="pending-badge"
                             aria-hidden="true"
-                            className="tabular-nums min-w-5 rounded-full bg-[var(--count-bg)] px-1.5 py-0.5 text-center text-[11px] font-bold leading-[16px] text-[var(--count-fg)]"
+                            className="min-w-5 tabular-nums"
                           >
                             {waiting}
-                          </span>
+                          </Badge>
                         )}
                       </button>
                     );
@@ -1620,35 +1268,36 @@ function Console({
             const permissions = permissionLabels(admin, language);
             const accountTitle = t.settings.sections.account.title;
             const logoutButton = (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => void signOut()}
                 aria-label={t.common.logout}
                 title={t.common.logout}
-                className="shrink-0 rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className="text-muted-foreground"
               >
-                <LogOut className="mx-auto h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </button>
+                <LogOut strokeWidth={2} aria-hidden="true" />
+              </Button>
             );
             return (
-              <div className="flex items-center justify-between gap-1 rounded-[var(--radius-md)] bg-[var(--surface-subtle)] p-1.5">
+              <div className="flex items-center justify-between gap-1 rounded-lg p-1.5">
                 <button
                   type="button"
                   onClick={() => openSettings("account")}
                   title={accountTitle}
                   data-testid="rail-profile"
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius-sm)] px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Avatar avatar={avatar} loginId={admin.loginId} size={32} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
+                    <span className="block truncate text-sm font-medium">
                       {admin.name}
-                      <span className="text-[var(--text-muted)]">({admin.loginId})</span>
+                      <span className="text-muted-foreground">({admin.loginId})</span>
                     </span>
                     <span
                       data-testid="rail-permissions"
                       title={permissions.join(", ")}
-                      className="block truncate text-[11px] text-[var(--text-muted)]"
+                      className="block truncate text-xs text-muted-foreground"
                     >
                       {permissions.length > 1
                         ? t.rail.permissionsMore(permissions[0], permissions.length - 1)
@@ -1661,27 +1310,29 @@ function Console({
             );
           })()}
           <div
-            className="mt-2 flex justify-between gap-1 border-t border-[var(--border-default)] pt-2"
+            className="mt-2 flex justify-between gap-1 border-t pt-2"
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               onClick={() => openSettings()}
               aria-label={t.rail.tabs.settings}
               title={t.rail.tabs.settings}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+              className="text-muted-foreground"
             >
-              <Settings className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <Settings strokeWidth={2} aria-hidden="true" />
+            </Button>
             {/* Shows nothing yet; what it should show is issue #75. */}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               disabled
               aria-label={t.rail.info}
               title={t.rail.infoSoon}
-              className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] opacity-60"
+              className="text-muted-foreground"
             >
-              <CircleHelp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            </button>
+              <CircleHelp strokeWidth={2} aria-hidden="true" />
+            </Button>
           </div>
         </div>
         </>
@@ -1699,640 +1350,20 @@ function Console({
           )}
 
           {tab === "pending" && (
-            <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-start justify-between gap-4 px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.pending.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.pending.subtitle}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <BusyButton
-                    {...whileRunning("bulk-approve")}
-                    onClick={handleBulkApprove}
-                    className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12px] font-semibold disabled:opacity-40"
-                    disabled={
-                      selectedPendingIds.size + checkedPendingDeletions.size === 0 ||
-                      running !== null
-                    }
-                  >
-                    {t.pending.bulkApprove(selectedPendingIds.size + checkedPendingDeletions.size)}
-                  </BusyButton>
-                </div>
-              </div>
-
-              <ListToolbar>
-                <FilterMenu<PendingKind>
-                  label={t.pending.kindFilterLabel}
-                  menuLabel={t.pending.kindAria}
-                  value={pendingKind}
-                  options={(
-                    [
-                      "",
-                      "signup",
-                      "resubmit",
-                      "reactivation",
-                      "device_reset",
-                      ...(pendingRecoveryCount != null ? (["recovery"] as const) : []),
-                      ...(pendingUserDeletionCount != null ? (["deletion"] as const) : []),
-                      ...(canManageUsers ? (["group_create", "group_delete"] as const) : []),
-                    ] as const
-                  ).map((value) => ({
-                    value,
-                    label: pendingKindLabel(value),
-                    // The kinds read in the menu as the pills they are in the list; `전체` stays text.
-                    content: value ? (
-                      <span className={PENDING_KIND_CHIP[value]}>{pendingKindLabel(value)}</span>
-                    ) : undefined,
-                  }))}
-                  onChange={(value) => {
-                    setSelectedPendingIds(new Set());
-                    setCheckedPendingDeletions(new Set());
-                    setSelectedPendingDetail(null);
-                    setSelectedPendingDeletion(null);
-                    setSelectedPendingGroupRequest(null);
-                    setSelectedReactivation(null);
-                    setSelectedDeviceReset(null);
-                    setSelectedRecovery(null);
-                    setPendingKind(value);
-                  }}
-                />
-                <PeriodFilter
-                  label={t.pending.periodLabel}
-                  menuLabel={t.pending.periodAria}
-                  value={pendingFilters.period}
-                  initial={ALL_TIME}
-                  onChange={(period) => setPendingFilters((f) => ({ ...f, period }))}
-                  lang={language}
-                />
-                <ToolbarSearch
-                  value={pendingSearch}
-                  onChange={setPendingSearch}
-                  onSubmit={(q) => setPendingFilters((f) => ({ ...f, q }))}
-                  placeholder={t.pending.searchPlaceholder}
-                  ariaLabel={t.pending.searchAria}
-                  lang={language}
-                />
-              </ListToolbar>
-
-              {pendingKind === "deletion" ? (
-                <UserDeletionList
-                  api={api}
-                  lang={language}
-                  query={pendingFilters.q}
-                  period={pendingFilters.period}
-                  pendingCount={pendingUserDeletionCount}
-                  onDecided={() => void refreshSummary()}
-                  onError={setFailure}
-                  checked={checkedPendingDeletions}
-                  onCheckedChange={setCheckedPendingDeletions}
-                  onLoaded={(loaded) => {
-                    setPendingDeletionItems(loaded);
-                    setCheckedPendingDeletions(
-                      (prev) => new Set([...prev].filter((id) => loaded.some((d) => d.id === id)))
-                    );
-                  }}
-                  reloadToken={pendingDeletionReload}
-                />
-              ) : (
-              <ResizableSplit
-                open={
-                  selectedPendingDetail !== null ||
-                  selectedPendingDeletion !== null ||
-                  selectedPendingGroupRequest !== null ||
-                  selectedReactivation !== null ||
-                  selectedDeviceReset !== null ||
-                  selectedRecovery !== null
-                }
-                onClose={() => {
-                  setSelectedPendingDetail(null);
-                  setSelectedPendingDeletion(null);
-                  setSelectedPendingGroupRequest(null);
-                  setSelectedReactivation(null);
-                  setSelectedDeviceReset(null);
-                  setSelectedRecovery(null);
-                }}
-                closeLabel={t.common.closeDetail}
-                storageKey="console:inspector-width"
-                {...WIDE_INSPECTOR_SIZE}
-                ariaLabel={t.pending.inspectorResizeLabel}
-                resizeTitle={t.common.dragToResizeTitle}
-                left={
-                  <div className="ledger-pane min-h-0 min-w-0">
-                    <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="w-16 min-w-16 whitespace-nowrap px-4 py-2">
-                              {t.pending.colSelect}
-                            </th>
-                            <th className="w-[14%] whitespace-nowrap px-4 py-2">
-                              {t.pending.colKind}
-                            </th>
-                            <th className="px-4 py-2">{t.pending.colTarget}</th>
-                            <th className="px-4 py-2">{t.pending.colInfo}</th>
-                            <th className="whitespace-nowrap px-4 py-2">
-                              {t.pending.colRequestedAt}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pendingRows.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={5}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.pending.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            pendingRows.map((row) => {
-                              if (row.kind === "group") {
-                                const gr = row.request;
-                                const open = selectedPendingGroupRequest?.id === gr.id;
-                                const isDel = gr.kind === "DELETE";
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(gr);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                };
-                                return (
-                                  <tr
-                                    key={`group:${gr.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={isDel ? DANGER_CHIP : OK_CHIP}>
-                                        {pendingKindLabel(isDel ? "group_delete" : "group_create")}
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                                      {gr.requestedName}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
-                                      {gr.requesterName || "-"}{" "}
-                                      {gr.requesterLoginId && (
-                                        <span className="font-mono text-[var(--text-muted)]">
-                                          ({gr.requesterLoginId})
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={gr.createdAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "reactivation") {
-                                const r = row.request;
-                                const open = selectedReactivation?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedReactivation(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`reactivation:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("reactivation")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "device_reset") {
-                                const r = row.request;
-                                const open = selectedDeviceReset?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedDeviceReset(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`device_reset:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("device_reset")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "recovery") {
-                                const r = row.request;
-                                const open = selectedRecovery?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingDeletion(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`recovery:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td className="ledger-keep px-4 py-2.5 text-[var(--text-muted)]">
-                                      -
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={WARN_CHIP}>{pendingKindLabel("recovery")}</span>{" "}
-                                      <span className="text-[12px] text-[var(--text-muted)]">
-                                        {r.kind === "PASSWORD"
-                                          ? t.pending.recoveryKindPassword
-                                          : t.pending.recoveryKindLoginId}
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              if (row.kind === "deletion") {
-                                const r = row.request;
-                                const open = selectedPendingDeletion?.id === r.id;
-                                const choose = () => {
-                                  setSelectedPendingDetail(null);
-                                  setSelectedPendingGroupRequest(null);
-                                  setSelectedReactivation(null);
-                                  setSelectedDeviceReset(null);
-                                  setSelectedRecovery(null);
-                                  setSelectedPendingDeletion(r);
-                                };
-                                return (
-                                  <tr
-                                    key={`deletion:${r.id}`}
-                                    onClick={choose}
-                                    aria-selected={open}
-                                    className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                      open ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                    }`}
-                                  >
-                                    <td
-                                      className="ledger-keep px-4 py-2.5"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        aria-label={t.pending.selectAria(r.loginId)}
-                                        checked={checkedPendingDeletions.has(r.id)}
-                                        onChange={(e) => {
-                                          const next = new Set(checkedPendingDeletions);
-                                          if (e.target.checked) next.add(r.id);
-                                          else next.delete(r.id);
-                                          setCheckedPendingDeletions(next);
-                                        }}
-                                      />
-                                    </td>
-                                    <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                      <span className={DANGER_CHIP}>{pendingKindLabel("deletion")}</span>
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                      <span className="font-medium text-[var(--text-primary)]">
-                                        {r.name || "-"}
-                                      </span>{" "}
-                                      <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                        (<span>{r.loginId}</span>)
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                      {r.department ?? "-"}
-                                    </td>
-                                    <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                      <Timestamp value={r.requestedAt} />
-                                    </td>
-                                  </tr>
-                                );
-                              }
-                              const u = row.user;
-                              const selected = selectedPendingDetail?.id === u.id;
-                              return (
-                                <tr
-                                  key={u.id}
-                                  onClick={() => {
-                                    setSelectedPendingDeletion(null);
-                                    setSelectedPendingGroupRequest(null);
-                                    setSelectedReactivation(null);
-                                    setSelectedDeviceReset(null);
-                                    setSelectedRecovery(null);
-                                    setSelectedPendingResubmitted(Boolean(u.resubmitted));
-                                    openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedPendingDetail);
-                                  }}
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td
-                                    className="ledger-keep px-4 py-2.5"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      aria-label={t.pending.selectAria(u.loginId)}
-                                      checked={selectedPendingIds.has(u.id)}
-                                      onChange={(e) => {
-                                        const next = new Set(selectedPendingIds);
-                                        if (e.target.checked) next.add(u.id);
-                                        else next.delete(u.id);
-                                        setSelectedPendingIds(next);
-                                      }}
-                                    />
-                                  </td>
-                                  <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                    <span className={u.resubmitted ? WARN_CHIP : OK_CHIP}>
-                                      {pendingKindLabel(u.resubmitted ? "resubmit" : "signup")}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5">
-                                    <span className="font-medium text-[var(--text-primary)]">
-                                      {u.name}
-                                    </span>{" "}
-                                    <span className="font-mono text-[12px] text-[var(--text-muted)]">
-                                      (<span>{u.loginId}</span>)
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                                      {u.requestedGroup && (
-                                        <span className={OUTLINE_CHIP}>{u.requestedGroup.name}</span>
-                                      )}
-                                      <span>{u.department ?? (u.requestedGroup ? "" : "-")}</span>
-                                    </span>
-                                  </td>
-                                  <td className="tabular-nums whitespace-nowrap px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                    <Timestamp value={u.createdAt} />
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    <Pager
-                      pager={pendingPager}
-                      onPage={(index) => void pagePending(index)}
-                      onRefresh={refreshPendingQueue}
-                      lang={language}
-                    />
-                  </div>
-                }
-                right={
-                  selectedRecovery ? (
-                    <RecoveryRequestDetail
-                      key={selectedRecovery.id}
-                      api={api}
-                      lang={language}
-                      item={selectedRecovery}
-                      adminId={admin.id}
-                      isSystemAdmin={isSystemAdmin}
-                      onClosed={async () => {
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedDeviceReset ? (
-                    <DeviceResetDetail
-                      key={selectedDeviceReset.id}
-                      api={api}
-                      lang={language}
-                      item={selectedDeviceReset}
-                      adminId={admin.id}
-                      isSystemAdmin={isSystemAdmin}
-                      onClosed={async () => {
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedReactivation ? (
-                    <ReactivationDetail
-                      key={selectedReactivation.id}
-                      api={api}
-                      lang={language}
-                      item={selectedReactivation}
-                      onClosed={async () => {
-                        setSelectedReactivation(null);
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingGroupRequest ? (
-                    <GroupRequestDetail
-                      key={selectedPendingGroupRequest.id}
-                      api={api}
-                      lang={language}
-                      item={selectedPendingGroupRequest}
-                      onClosed={async () => {
-                        setSelectedPendingGroupRequest(null);
-                        setSelectedReactivation(null);
-                        setSelectedDeviceReset(null);
-                        setSelectedRecovery(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingDeletion ? (
-                    <UserDeletionDetail
-                      key={selectedPendingDeletion.id}
-                      api={api}
-                      lang={language}
-                      item={selectedPendingDeletion}
-                      onClosed={async () => {
-                        setSelectedPendingDeletion(null);
-                        await loadPending(false, pendingPager.page);
-                      }}
-                      onError={setFailure}
-                    />
-                  ) : selectedPendingDetail ? (
-                    <InspectorPane
-                      header={
-                        <div>
-                          {/* The kind of the request, as in the list; a locked account also says so. */}
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            <span className={selectedPendingResubmitted ? WARN_CHIP : OK_CHIP}>
-                              {pendingKindLabel(selectedPendingResubmitted ? "resubmit" : "signup")}
-                            </span>
-                            {isDetailLocked(selectedPendingDetail) && (
-                              <UserStatusInline
-                                status={selectedPendingDetail.status}
-                                locked
-                                lang={language}
-                                pill
-                              />
-                            )}
-                          </span>
-                          <h2 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-                            {selectedPendingDetail.name}
-                          </h2>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">
-                            {selectedPendingDetail.loginId}
-                          </p>
-                        </div>
-                      }
-                      footer={
-                        <div className="flex flex-col gap-2">
-                          <BusyButton
-                            {...whileRunning(`approve:${selectedPendingDetail.id}`)}
-                            onClick={() => void handleApprove(selectedPendingDetail)}
-                            className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-                          >
-                            {t.pending.approveConfirm}
-                          </BusyButton>
-                          <button
-                            type="button"
-                            disabled={running !== null}
-                            onClick={() => {
-                              const matched = pendingUsers.find(
-                                (item) => item.id === selectedPendingDetail.id
-                              );
-                              if (!matched) return;
-                              setModalError(null);
-                              setModalAction({ kind: "reject", user: matched });
-                            }}
-                            className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
-                          >
-                            {t.pending.rejectReasonBtn}
-                          </button>
-                        </div>
-                      }
-                    >
-                        <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-                          <dd className="tabular-nums text-[var(--text-primary)]">
-                            <Timestamp value={selectedPendingDetail.createdAt} />
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.pending.department}</dt>
-                          <dd className="break-words text-[var(--text-primary)]">
-                            {selectedPendingDetail.department ?? "-"}
-                          </dd>
-                          {/* Masked until the audited reveal (ADR-0026). */}
-                          <ContactRows
-                            key={`${selectedPendingDetail.id}:${selectedPendingDetail.version}`}
-                            emailMasked={selectedPendingDetail.emailMasked}
-                            phoneMasked={selectedPendingDetail.phoneMasked}
-                            reveal={() => api.revealUserContact(selectedPendingDetail.id)}
-                            lang={language}
-                            onError={setFailure}
-                            labelClassName="text-[var(--text-muted)]"
-                            testIdPrefix="pending"
-                          />
-                          {/* A long purpose wraps within the value column, left-aligned under its first line. */}
-                          <dt className="text-[var(--text-muted)]">{t.pending.purposeLabel}</dt>
-                          <dd
-                            data-testid="pending-purpose"
-                            className="min-w-0 whitespace-pre-wrap break-words text-left text-[var(--text-primary)]"
-                          >
-                            {selectedPendingDetail.purpose || "-"}
-                          </dd>
-                          <TermsAgreement
-                            key={selectedPendingDetail.id}
-                            version={selectedPendingDetail.termsVersion}
-                            text={selectedPendingDetail.termsText}
-                            lang={language}
-                          />
-                          <dt className="text-[var(--text-muted)]">{t.pending.requestedGroupLabel}</dt>
-                          <dd className="break-words text-[var(--text-primary)]">
-                            {selectedPendingDetail.requestedGroup
-                              ? selectedPendingDetail.requestedGroup.name
-                              : t.pending.requestedGroupNone}
-                          </dd>
-                        </dl>
-                    </InspectorPane>
-                  ) : (
-                    <InspectorPane />
-                  )
-                }
-              />
-              )}
-            </section>
+            <AccountReviewPanel
+              api={api}
+              lang={language}
+              adminId={admin.id}
+              isSystemAdmin={isSystemAdmin}
+              canManageUsers={canManageUsers}
+              recoveryEnabled={pendingRecoveryCount != null}
+              deletionsEnabled={pendingUserDeletionCount != null}
+              pendingCount={pendingQueueCount}
+              onDecided={() => void refreshSummary()}
+              onError={setFailure}
+              restore={panelViews.current.pending}
+              onView={(view) => (panelViews.current.pending = view)}
+            />
           )}
 
           {tab === "reviews" && (
@@ -2357,8 +1388,8 @@ function Console({
               onOpenSkill={
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
-                      setLinkedSkillId(skillId);
-                      navigate("skills");
+                      setLinkedSkill({ id: skillId });
+                      navigate("skills", undefined, undefined, "manage");
                     }
                   : undefined
               }
@@ -2386,47 +1417,36 @@ function Console({
 
           {tab === "users" && (
             <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-default)] px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.users.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.users.subtitle}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <HeaderSummaryPill
-                    testId="user-summary"
-                    items={[
-                      {
-                        label: t.users.summaryTotalLabel,
-                        value: userSummary
-                          ? t.users.summaryTotalCount(
-                              userSummary.total + (userSummary.deleted ?? 0)
-                            )
-                          : "-",
-                      },
-                      {
-                        label: t.users.summaryActive,
-                        value: userSummary ? userSummary.active : "-",
-                        tone: "ok",
-                      },
-                      {
-                        label: t.users.summaryInactive,
-                        value: userSummary ? userSummary.revoked : "-",
-                        tone: "muted",
-                      },
-                      {
-                        label: t.users.summaryDeleted,
-                        value: userSummary ? (userSummary.deleted ?? 0) : "-",
-                        tone:
-                          userSummary && (userSummary.deleted ?? 0) > 0 ? "danger" : "muted",
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
+              <ScreenHeader title={t.users.title} description={t.users.subtitle}>
+                <HeaderSummaryPill
+                  testId="user-summary"
+                  items={[
+                    {
+                      label: t.users.summaryTotalLabel,
+                      value: userSummary
+                        ? t.users.summaryTotalCount(
+                            userSummary.total + (userSummary.deleted ?? 0)
+                          )
+                        : "-",
+                    },
+                    {
+                      label: t.users.summaryActive,
+                      value: userSummary ? userSummary.active : "-",
+                    },
+                    {
+                      label: t.users.summaryInactive,
+                      value: userSummary ? userSummary.revoked : "-",
+                      tone: "muted",
+                    },
+                    {
+                      label: t.users.summaryDeleted,
+                      value: userSummary ? (userSummary.deleted ?? 0) : "-",
+                      tone:
+                        userSummary && (userSummary.deleted ?? 0) > 0 ? "danger" : "muted",
+                    },
+                  ]}
+                />
+              </ScreenHeader>
 
               {userSummary && userSummary.locked > 0 && (
                 <ConditionalStatusBanner
@@ -2485,76 +1505,58 @@ function Console({
                 left={
                   <div className="ledger-pane min-h-0 min-w-0">
                     <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="px-4 py-2">{t.users.colLoginId}</th>
-                            <th className="px-4 py-2">{t.users.colName}</th>
-                            <th className="px-4 py-2">{t.users.colStatus}</th>
-                            <th className="px-4 py-2">{t.users.colRoles}</th>
-                            <th className="px-4 py-2">{t.users.colLastLogin}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {users.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={5}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.users.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            users.map((u) => {
-                              const selected = selectedUser?.id === u.id;
-                              return (
-                                <tr
-                                  key={u.id}
-                                  onClick={() =>
-                                    openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedUser)
-                                  }
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td className="px-4 py-2.5 font-mono text-[12px] text-[var(--text-primary)]">
-                                    {/* The status column carries the status; no second icon here. */}
-                                    <span className="inline-flex items-center gap-1.5">
-                                      <span>{u.loginId}</span>
-                                      {!u.skillAccess && (
-                                        <span
-                                          data-testid="skill-blocked-badge"
-                                          className="ledger-badge inline-flex items-center gap-1 rounded-full border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-1.5 py-px font-sans text-[10.5px] font-semibold text-[var(--status-danger)]"
-                                        >
-                                          <OctagonAlert className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
-                                          <span>{t.users.skillAccessBadge}</span>
-                                        </span>
-                                      )}
-                                    </span>
-                                  </td>
-                                  <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">
-                                    {u.name}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-2.5 text-[12px]">
-                                    <UserStatusInline
-                                      status={u.status}
-                                      locked={u.locked}
-                                      lang={language}
-                                    />
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[11.5px] text-[var(--text-muted)]">
-                                    {u.roles.map((r) => roleLabel(r, language)).join(", ") || "-"}
-                                  </td>
-                                  <td className="tabular-nums px-4 py-2.5 text-[12px] text-[var(--text-muted)]">
-                                    <Timestamp value={u.lastLoginAt} />
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
+                      <LedgerTable
+                        columns={[
+                          { label: t.users.colLoginId, className: "w-[30%]" },
+                          { label: t.users.colName, className: "min-w-20" },
+                          { label: t.users.colStatus },
+                          { label: t.users.colRoles },
+                          { label: t.users.colLastLogin },
+                        ]}
+                        empty={users.length === 0 && t.users.empty}
+                      >
+                        {users.map((u) => {
+                          const selected = selectedUser?.id === u.id;
+                          return (
+                            <LedgerRow
+                              key={u.id}
+                              selected={selected}
+                              onSelect={() =>
+                                openUserDetail(u.id, t.common.detailLoadFailed(u.loginId), setSelectedUser)
+                              }
+                            >
+                              <LedgerCell className="font-mono">
+                                {/* The status column carries the status; no second icon here. */}
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span>{u.loginId}</span>
+                                  {!u.skillAccess && (
+                                    <Badge
+                                      data-testid="skill-blocked-badge"
+                                      variant="destructive"
+                                      className="ledger-badge font-sans"
+                                    >
+                                      <OctagonAlert className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+                                      <span>{t.users.skillAccessBadge}</span>
+                                    </Badge>
+                                  )}
+                                </span>
+                              </LedgerCell>
+                              <LedgerCell>{u.name}</LedgerCell>
+                              <LedgerCell className="ledger-keep">
+                                <UserStatusInline
+                                  status={u.status}
+                                  locked={u.locked}
+                                  lang={language}
+                                />
+                              </LedgerCell>
+                              <LedgerCell className="text-muted-foreground">
+                                {u.roles.map((r) => roleLabel(r, language)).join(", ") || "-"}
+                              </LedgerCell>
+                              <LedgerCell className="tabular-nums text-muted-foreground"><Timestamp value={u.lastLoginAt} /></LedgerCell>
+                            </LedgerRow>
+                          );
+                        })}
+                      </LedgerTable>
                     </div>
                     <Pager
                       pager={usersPager}
@@ -2573,11 +1575,12 @@ function Console({
                             status={selectedUser.status}
                             locked={isDetailLocked(selectedUser)}
                             lang={language}
+                            badge
                           />
-                          <h2 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
+                          <h2 className="mt-1.5 text-lg font-semibold tracking-tight">
                             {selectedUser.name}
                           </h2>
-                          <p className="font-mono text-[12px] text-[var(--text-muted)]">
+                          <p className="font-mono text-sm text-muted-foreground">
                             {selectedUser.loginId}
                           </p>
                         </div>
@@ -2596,7 +1599,8 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+                              variant="outline"
+                              className="w-full"
                             >
                               {t.users.reinstate}
                             </BusyButton>
@@ -2609,7 +1613,7 @@ function Console({
                                   resetPassword(selectedUser.id, selectedUser.loginId)
                                 )
                               }
-                              className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
                             >
                               {t.users.resetPassword}
                             </BusyButton>
@@ -2624,7 +1628,7 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
                             >
                               {t.users.revokeSessions}
                             </BusyButton>
@@ -2641,14 +1645,16 @@ function Console({
                                   )
                                 )
                               }
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-40"
+                              variant="outline"
+                              className="w-full"
                             >
                               {t.users.unlock}
                             </BusyButton>
                           )}
                           {selectedUser.status === "ACTIVE" && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="outline"
+                              className="w-full"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({
@@ -2657,54 +1663,53 @@ function Console({
                                   allowed: !selectedUser.skillAccess,
                                 });
                               }}
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium"
                             >
                               {selectedUser.skillAccess ? t.users.skillAccessOff : t.users.skillAccessOn}
-                            </button>
+                            </Button>
                           )}
                           {selectedUser.twoFactorDevice && selectedUser.id !== admin?.id && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="outline"
+                              className="w-full"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({ kind: "twoFactorReset", user: selectedUser });
                               }}
-                              className="btn-outline w-full rounded-[var(--radius-md)] px-2.5 py-1.5 text-[12px] font-medium"
                             >
                               {t.users.twoFactorReset}
-                            </button>
+                            </Button>
                           )}
                           <div className="flex gap-2 pt-1">
                             {selectedUser.status === "ACTIVE" && (
-                              <button
-                                type="button"
+                              <Button
+                                variant="destructive"
+                                className="flex-1"
                                 onClick={() => {
                                   setModalError(null);
                                   setModalAction({ kind: "revoke", user: selectedUser });
                                 }}
-                                className="flex-1 rounded-[var(--radius-md)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--status-danger)]"
                               >
                                 {t.users.revoke}
-                              </button>
+                              </Button>
                             )}
-                            <button
-                              type="button"
+                            <Button
+                              variant="destructive"
+                              className="flex-1"
                               onClick={() => {
                                 setModalError(null);
                                 setModalAction({ kind: "delete", user: selectedUser });
                               }}
-                              className="flex-1 rounded-[var(--radius-md)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--status-danger)]"
                             >
                               {t.users.delete}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       }
                     >
                       <div className="space-y-4">
-                        <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.users.deptLabel}</dt>
-                          <dd className="text-[var(--text-primary)]">
+                        <dl className={DETAIL_FACTS}>
+                          <dt className="text-muted-foreground">{t.users.deptLabel}</dt>
+                          <dd>
                             {selectedUser.department ?? "-"}
                           </dd>
                           {/* Masked until the audited reveal (ADR-0026). */}
@@ -2715,14 +1720,14 @@ function Console({
                             reveal={() => api.revealUserContact(selectedUser.id)}
                             lang={language}
                             onError={setFailure}
-                            labelClassName="text-[var(--text-muted)]"
+                            labelClassName="text-muted-foreground"
                             testIdPrefix="user"
                           />
                           {/* A long purpose wraps within the value column, left-aligned under its first line. */}
-                          <dt className="text-[var(--text-muted)]">{t.users.purposeLabel}</dt>
+                          <dt className="text-muted-foreground">{t.users.purposeLabel}</dt>
                           <dd
                             data-testid="user-purpose"
-                            className="min-w-0 whitespace-pre-wrap break-words text-left text-[var(--text-primary)]"
+                            className="min-w-0 whitespace-pre-wrap break-words text-left"
                           >
                             {selectedUser.purpose || "-"}
                           </dd>
@@ -2732,17 +1737,17 @@ function Console({
                             text={selectedUser.termsText}
                             lang={language}
                           />
-                          <dt className="text-[var(--text-muted)]">{t.users.twoFactorDeviceLabel}</dt>
+                          <dt className="text-muted-foreground">{t.users.twoFactorDeviceLabel}</dt>
                           <dd
                             data-testid="user-two-factor-device"
-                            className="min-w-0 break-words text-[var(--text-primary)]"
+                            className="min-w-0 break-words"
                           >
                             {selectedUser.twoFactorDevice ? (
                               <>
                                 {selectedUser.twoFactorDevice.name} ·{" "}
                                 <Timestamp value={selectedUser.twoFactorDevice.registeredAt} />
                                 {selectedUser.twoFactorDevice.lockedUntil && (
-                                  <span className="text-[var(--status-danger)]">
+                                  <span className="text-destructive">
                                     {" "}
                                     · {t.users.twoFactorDeviceLocked}
                                   </span>
@@ -2752,15 +1757,15 @@ function Console({
                               t.users.twoFactorDeviceNone
                             )}
                           </dd>
-                          <dt className="text-[var(--text-muted)]">{t.users.groupsLabel}</dt>
-                          <dd className="text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.groupsLabel}</dt>
+                          <dd>
                             {selectedUser.groups && selectedUser.groups.length > 0 ? (
                               <span className="inline-flex flex-wrap gap-1">
                                 {selectedUser.groups.map((grp) => (
-                                  <span key={grp.id} className={OUTLINE_CHIP}>
+                                  <Badge key={grp.id} variant="outline">
                                     {grp.name}
                                     {grp.isLeader ? ` · ${t.users.leaderBadge}` : ""}
-                                  </span>
+                                  </Badge>
                                 ))}
                               </span>
                             ) : (
@@ -2769,20 +1774,20 @@ function Console({
                           </dd>
                           {selectedUser.requestedGroup && (
                             <>
-                              <dt className="text-[var(--text-muted)]">
+                              <dt className="text-muted-foreground">
                                 {t.users.requestedGroupLabel}
                               </dt>
-                              <dd className="text-[var(--text-primary)]">
+                              <dd>
                                 {selectedUser.requestedGroup.name}
                               </dd>
                             </>
                           )}
                           {selectedUser.status === "REVOKED" && selectedUser.revokedReason && (
                             <>
-                              <dt className="text-[var(--text-muted)]">
+                              <dt className="text-muted-foreground">
                                 {t.users.revokedReasonLabel}
                               </dt>
-                              <dd data-testid="user-revoked-reason" className="text-[var(--text-primary)]">
+                              <dd data-testid="user-revoked-reason">
                                 {selectedUser.revokedReason === "INACTIVITY"
                                   ? t.users.revokedReasonInactivity
                                   : t.users.revokedReasonAdmin}
@@ -2791,22 +1796,22 @@ function Console({
                           )}
                           {selectedUser.lastActiveAt && (
                             <>
-                              <dt className="text-[var(--text-muted)]">{t.users.lastActiveLabel}</dt>
-                              <dd className="tabular-nums text-[var(--text-primary)]">
+                              <dt className="text-muted-foreground">{t.users.lastActiveLabel}</dt>
+                              <dd className="tabular-nums">
                                 <Timestamp value={selectedUser.lastActiveAt} />
                               </dd>
                             </>
                           )}
-                          <dt className="text-[var(--text-muted)]">{t.users.sessionsLabel}</dt>
-                          <dd className="tabular-nums text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.sessionsLabel}</dt>
+                          <dd className="tabular-nums">
                             {countLabel(selectedUser.activeSessions.length, "건", "active", language)}
                           </dd>
-                          <dt className="text-[var(--text-muted)]">{t.users.skillAccessLabel}</dt>
-                          <dd data-testid="skill-access-state" className="text-[var(--text-primary)]">
+                          <dt className="text-muted-foreground">{t.users.skillAccessLabel}</dt>
+                          <dd data-testid="skill-access-state">
                             {selectedUser.skillAccess ? (
                               t.users.skillAccessAllowed
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--status-danger)]">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-destructive">
                                 <OctagonAlert className="h-3.5 w-3.5" strokeWidth={2.1} aria-hidden="true" />
                                 {t.users.skillAccessBlocked}
                               </span>
@@ -2814,8 +1819,8 @@ function Console({
                           </dd>
                           {!selectedUser.skillAccess && selectedUser.skillAccessReason && (
                             <>
-                              <dt className="text-[var(--text-muted)]">{t.users.skillAccessReason}</dt>
-                              <dd className="whitespace-pre-wrap text-[var(--text-secondary)]">
+                              <dt className="text-muted-foreground">{t.users.skillAccessReason}</dt>
+                              <dd className="whitespace-pre-wrap">
                                 {selectedUser.skillAccessReason}
                               </dd>
                             </>
@@ -2831,17 +1836,19 @@ function Console({
                           onError={setFailure}
                         />
 
-                        <div className="border-t border-[var(--border-default)] pt-3">
-                          <h3 className="text-[11.5px] font-semibold text-[var(--text-muted)]">
+                        <div className="border-t pt-3">
+                          <h3 className="text-sm font-medium">
                             {t.users.adminRolesHeading}
                           </h3>
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {ALL_ROLES.map((role) => {
                               const checked = selectedUser.roles.includes(role);
                               return (
-                                <button
+                                <Button
                                   key={role}
-                                  type="button"
+                                  variant={checked ? "secondary" : "outline"}
+                                  size="xs"
+                                  aria-pressed={checked}
                                   onClick={() => {
                                     const nextRoles = checked
                                       ? selectedUser.roles.filter((r) => r !== role)
@@ -2849,14 +1856,10 @@ function Console({
                                     setModalError(null);
                                     setModalAction({ kind: "roles", user: selectedUser, nextRoles });
                                   }}
-                                  className={
-                                    checked
-                                      ? "rounded-[var(--radius-sm)] border border-[var(--accent-primary)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-ink)]"
-                                      : "rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-                                  }
                                 >
+                                  {checked && <CheckIcon data-icon="inline-start" aria-hidden="true" />}
                                   {roleLabel(role, language)}
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
@@ -2899,8 +1902,8 @@ function Console({
               onOpenSkill={
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
-                      setLinkedSkillId(skillId);
-                      navigate("skills");
+                      setLinkedSkill({ id: skillId });
+                      navigate("skills", undefined, undefined, "manage");
                     }
                   : undefined
               }
@@ -2917,14 +1920,53 @@ function Console({
             />
           )}
 
-          {tab === "skills" && (
+          {tab === "skills" && canOpenManage && (
+            <div className="flex shrink-0 items-center border-b px-6 py-2.5">
+              <SegmentedControl
+                label={t.skills.modeLabel}
+                value={skillMode}
+                onChange={switchSkillMode}
+                segmentWidth="w-[62px]"
+                options={[
+                  { value: "read", label: t.skills.modeRead },
+                  { value: "manage", label: t.skills.modeManage },
+                ]}
+              />
+            </div>
+          )}
+
+          {tab === "skills" && !managingSkills && (
+            // No `key={visit}`: going back from a skill finds the list still loaded and in place.
+            <ContentBrowser
+              restore={returnedView<ContentBrowserView>("browse")}
+              onView={(view) => (panelViews.current.browse = view)}
+              api={api}
+              lang={language}
+              readingId={readingSkill}
+              onRead={readSkill}
+              onBackToManage={
+                readingFromManage && canOpenManage
+                  ? () => {
+                      // Its detail is still the open one there.
+                      setLinkedSkill(undefined);
+                      showSkills("manage", null);
+                    }
+                  : undefined
+              }
+              onError={setFailure}
+            />
+          )}
+
+          {tab === "skills" && managingSkills && (
             <SkillsPanel
               key={visit}
               restore={returnedView<SkillsPanelView>("skills")}
               onView={(view) => (panelViews.current.skills = view)}
               api={api}
               lang={language}
-              initialSkillId={linkedSkillId}
+              initialSkillId={linkedSkill?.id}
+              initialOptional={linkedSkill?.optional}
+              onRead={(skillId) => showSkills("read", skillId, true)}
               canManageAll={canManageSkills}
               leaderGroups={leaderGroups}
               onError={setFailure}
@@ -3098,247 +2140,22 @@ function Console({
           )}
 
           {tab === "audit" && (
-            <section className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-start justify-between gap-4 px-6 py-4">
-                <div>
-                  <h1 className="text-[19px] font-bold leading-tight tracking-[-0.025em] text-[var(--text-primary)]">
-                    {t.audit.title}
-                  </h1>
-                  <p className="mt-1 max-w-[68ch] text-[12.5px] text-[var(--text-secondary)]">
-                    {t.audit.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              <ListToolbar>
-                <FilterMenu
-                  label={t.audit.outcomeLabel}
-                  menuLabel={t.audit.outcomeAria}
-                  value={auditFilters.outcome}
-                  options={[
-                    { value: "", label: t.audit.outcomeAll },
-                    { value: "success", label: t.audit.outcomeSuccess },
-                    { value: "failure", label: t.audit.outcomeFailure },
-                    { value: "denied", label: t.audit.outcomeDenied },
-                    { value: "revoked", label: t.audit.outcomeRevoked },
-                  ]}
-                  onChange={(outcome) => setAuditFilters((f) => ({ ...f, outcome }))}
-                />
-                <PeriodFilter
-                  label={t.audit.periodLabel}
-                  menuLabel={t.audit.periodAria}
-                  value={auditFilters.period}
-                  initial={AUDIT_DEFAULT_PERIOD}
-                  onChange={(period) => setAuditFilters((f) => ({ ...f, period }))}
-                  lang={language}
-                />
-                <ToolbarSearch
-                  value={auditSearch}
-                  onChange={setAuditSearch}
-                  onSubmit={(q) => setAuditFilters((f) => ({ ...f, q }))}
-                  placeholder={t.audit.searchPlaceholder}
-                  ariaLabel={t.audit.searchAria}
-                  lang={language}
-                />
-              </ListToolbar>
-
-              <ResizableSplit
-                open={selectedAudit !== null}
-                onClose={() => setSelectedAudit(null)}
-                closeLabel={t.common.closeDetail}
-                storageKey="console:inspector-width"
-                {...WIDE_INSPECTOR_SIZE}
-                ariaLabel={t.audit.inspectorResizeLabel}
-                resizeTitle={t.common.dragToResizeTitle}
-                left={
-                  <div className="ledger-pane min-h-0 min-w-0">
-                    <div className="ledger-scroll">
-                      <table className="w-full border-collapse text-left text-[12.5px]">
-                        <thead className="sticky top-0 z-10 border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-[11.5px] font-semibold text-[var(--text-muted)]">
-                          <tr className="h-[38px]">
-                            <th className="px-4 py-2">{t.audit.colTime}</th>
-                            <th className="px-4 py-2">{t.audit.colAction}</th>
-                            <th className="px-4 py-2">{t.audit.colActor}</th>
-                            <th className="px-4 py-2">{t.audit.colTarget}</th>
-                            <th className="px-4 py-2">{t.audit.colName}</th>
-                            <th className="px-4 py-2">{t.audit.colResult}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {auditLogs.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={6}
-                                className="px-4 py-10 text-center text-[12.5px] text-[var(--text-muted)]"
-                              >
-                                {t.audit.empty}
-                              </td>
-                            </tr>
-                          ) : (
-                            auditLogs.map((log) => {
-                              const selected = selectedAudit?.id === log.id;
-                              return (
-                                <tr
-                                  key={log.id}
-                                  onClick={() => setSelectedAudit(log)}
-                                  className={`h-[44px] cursor-pointer border-b border-[var(--border-soft)] ${
-                                    selected ? "ledger-row-selected" : "hover:bg-[var(--surface-hover)]"
-                                  }`}
-                                >
-                                  <td className="tabular-nums whitespace-nowrap px-4 py-2.5 font-mono text-[var(--text-muted)]">
-                                    <Timestamp value={log.createdAt} />
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">
-                                    {log.action}
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                                    {log.actorLoginId ? (
-                                      <ActorName
-                                        actorLoginId={log.actorLoginId}
-                                        actorName={log.actorName}
-                                        lang={language}
-                                      />
-                                    ) : (
-                                      <span className="font-mono">{log.actorId ?? "-"}</span>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.targetType}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.targetName ?? log.targetId ?? "-"}
-                                  </td>
-                                  <td className="ledger-keep whitespace-nowrap px-4 py-2.5">
-                                    <span className={auditResultChip(log.result)}>
-                                      {auditResultLabel(log.result, language)}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    <Pager
-                      pager={auditPager}
-                      onPage={(index) => void pageAudits(index)}
-                      onRefresh={refreshCurrentPage}
-                      lang={language}
-                    />
-                  </div>
-                }
-                right={
-                  selectedAudit ? (
-                    <InspectorPane
-                      header={
-                        <div>
-                          <div className="font-mono text-[13px] font-bold text-[var(--text-primary)]">
-                            {selectedAudit.action}
-                          </div>
-                          <p className="tabular-nums mt-1 font-mono text-[11.5px] text-[var(--text-muted)]">
-                            <Timestamp value={selectedAudit.createdAt} />
-                          </p>
-                        </div>
-                      }
-                    >
-                      <div className="space-y-4">
-                        <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-y-2 border-b border-[var(--border-default)] pb-3 text-[12px]">
-                          <dt className="text-[var(--text-muted)]">{t.audit.logIdLabel}</dt>
-                          <dd className="break-all font-mono text-[var(--text-primary)]">
-                            {selectedAudit.id}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.actorLabel}</dt>
-                          <dd className="break-all text-[var(--text-secondary)]">
-                            {selectedAudit.actorLoginId ? (
-                              <ActorName
-                                actorLoginId={selectedAudit.actorLoginId}
-                                actorName={selectedAudit.actorName}
-                                lang={language}
-                              />
-                            ) : (
-                              <span className="font-mono">{selectedAudit.actorId ?? "-"}</span>
-                            )}
-                            {selectedAudit.actorLoginId && selectedAudit.actorId ? (
-                              <span className="block font-mono text-[11px] text-[var(--text-muted)]">
-                                {selectedAudit.actorId}
-                              </span>
-                            ) : null}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.targetLabel}</dt>
-                          <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.targetType}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.colName}</dt>
-                          <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.targetName ?? selectedAudit.targetId ?? "-"}
-                            {selectedAudit.targetName && selectedAudit.targetId ? (
-                              <span className="block text-[11px] text-[var(--text-muted)]">
-                                {selectedAudit.targetId}
-                              </span>
-                            ) : null}
-                          </dd>
-                          <dt className="text-[var(--text-muted)]">{t.audit.resultLabel}</dt>
-                          <dd>
-                            <span className={auditResultChip(selectedAudit.result)}>
-                              {auditResultLabel(selectedAudit.result, language)}
-                            </span>
-                          </dd>
-                        </dl>
-                        <p className="text-[11.5px] text-[var(--text-muted)]">
-                          {t.audit.appendOnlyNotice}
-                        </p>
-                      </div>
-                    </InspectorPane>
-                  ) : (
-                    <InspectorPane />
-                  )
-                }
-              />
-            </section>
+            <AuditPanel
+              key={visit}
+              restore={returnedView<AuditPanelView>("audit")}
+              onView={(view) => (panelViews.current.audit = view)}
+              api={api}
+              lang={language}
+              onError={setFailure}
+            />
           )}
         </main>
       </div>
 
-      {bulkDeletionConfirm && (
-        <ActionConfirmModal
-          title={t.pending.bulkDeletionTitle}
-          description={t.pending.bulkDeletionDesc(
-            checkedPendingDeletions.size,
-            selectedPendingIds.size
-          )}
-          confirmLabel={t.pending.bulkDeletionConfirm}
-          destructive
-          requireReauth
-          submitting={submitting}
-          errorMessage={modalError}
-          lang={language}
-          onCancel={() => setBulkDeletionConfirm(false)}
-          onConfirm={confirmBulkWithDeletions}
-        >
-          {(() => {
-            const owners = chosenPending().deletions.filter(
-              (d) => d.ownedSkillCount > 0 || d.ownedArtifactCount > 0
-            );
-            return owners.length > 0 ? (
-              <ul data-testid="bulk-owned" className="mt-3 space-y-1 text-[12px] text-[var(--text-secondary)]">
-                {owners.map((d) => (
-                  <li key={d.id}>
-                    <span className="font-mono">{d.loginId}</span>{" "}
-                    {t.pending.deletionOwned(d.ownedSkillCount, d.ownedArtifactCount)}
-                  </li>
-                ))}
-              </ul>
-            ) : null;
-          })()}
-        </ActionConfirmModal>
-      )}
       {modalAction && (
         <ActionConfirmModal
           title={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalTitle
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalTitle
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed
@@ -3351,9 +2168,7 @@ function Console({
                       : t.users.rolesModalTitle
           }
           description={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalDesc(modalAction.user.loginId)
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalDesc(modalAction.user.loginId)
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed
@@ -3370,9 +2185,7 @@ function Console({
                     )
           }
           confirmLabel={
-            modalAction.kind === "reject"
-              ? t.pending.rejectModalConfirm
-              : modalAction.kind === "revoke"
+            modalAction.kind === "revoke"
                 ? t.users.revokeModalConfirm
                 : modalAction.kind === "skillAccess"
                   ? modalAction.allowed

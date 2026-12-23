@@ -6,6 +6,7 @@ import {
   OctagonAlert,
   Pencil,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   AdminAccountResponse,
   AdminActivityItemDto,
@@ -335,12 +336,13 @@ export function AccountSettings({
                 className="flex flex-wrap gap-1.5"
               >
                 {permissions.map((label) => (
-                  <li
+                  <Badge
                     key={label}
-                    className="rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[12px] text-[var(--text-secondary)]"
+                    variant="outline"
+                    render={<li />}
                   >
                     {label}
-                  </li>
+                  </Badge>
                 ))}
               </ul>
             )}
@@ -360,17 +362,18 @@ export function AccountSettings({
                 className="flex flex-wrap gap-1.5"
               >
                 {account.groups.map((group) => (
-                  <li
+                  <Badge
                     key={group.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[12px] text-[var(--text-secondary)]"
+                    variant="outline"
+                    render={<li />}
                   >
                     <span>{group.name}</span>
                     {group.isLeader && (
-                      <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-px text-[10.5px] font-semibold text-[var(--accent-ink)]">
+                      <span className="text-muted-foreground">
                         {t.groups.leaderBadge}
                       </span>
                     )}
-                  </li>
+                  </Badge>
                 ))}
               </ul>
             )}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatDateTime, formatDateTimeDetail, localDayBoundary, periodRange } from "./datetime";
+import { formatDateTime, formatDateTimeDetail, formatTimeWithSeconds, localDayBoundary, periodRange } from "./datetime";
 
 beforeEach(() => {
   vi.stubEnv("TZ", "Asia/Seoul");
@@ -14,6 +14,8 @@ describe("console timestamps", () => {
     expect(formatDateTime("2026-12-03T08:16:04Z")).toBe("2026-12-03 17:16");
     expect(formatDateTime("2026-12-31T20:30:59Z")).toBe("2027-01-01 05:30");
     expect(formatDateTimeDetail("2026-12-03T08:16:04Z")).toBe("2026-12-03 17:16:04 (UTC+09:00)");
+    expect(formatTimeWithSeconds("2026-12-03T08:16:04Z")).toBe("17:16:04");
+    expect(formatTimeWithSeconds("soon")).toBe("soon");
   });
 
   it("uses the fallback for missing values and never rewrites other text", () => {

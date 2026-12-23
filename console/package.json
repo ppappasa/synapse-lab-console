@@ -12,7 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "lucide-react": "^0.468.0",
+    "marked": "^18.4.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -25,6 +29,7 @@
     "jsdom": "^25.0.1",
     "openapi-typescript": "^7.4.4",
     "tailwindcss": "^4.0.0",
+    "tw-animate-css": "^1.5.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.6",
     "vitest": "^2.1.8"

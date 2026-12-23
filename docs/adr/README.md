@@ -38,7 +38,7 @@
 | [0034](0034-profile-changes-in-the-users-flow.md) | Show changes to an account's own details in the user's flow, as field names read from the audit log | accepted | 2026-12-15 |
 | [0035](0035-signup-on-a-server-web-form.md) | The linked client only signs in; signup is a web form on the admin server, reached by a link | accepted | 2026-12-15 |
 | [0036](0036-separate-retention-periods.md) | Set approval-record and notification retention periods separately | accepted | 2026-12-15 |
-| [0037](0037-neutral-light-theme-and-button-tiers.md) | Make the light theme neutral grey with an ink-black key colour, and give buttons three tiers | accepted | 2026-12-15 |
+| [0037](0037-neutral-light-theme-and-button-tiers.md) | Make the light theme neutral grey with an ink-black key colour, and give buttons three tiers | accepted (selected-row bar, muted text and button use amended by [0063](0063-grey-selection-and-filled-confirm-button.md)) | 2026-12-15 |
 | [0038](0038-pills-for-kind-and-state.md) | Draw the kind of a request and the state of a row as colour-coded pills | accepted | 2026-12-15 |
 | [0039](0039-lists-hold-only-managed-users-and-skills.md) | The user and skill lists hold only what has been approved at least once | accepted | 2026-12-15 |
 | [0040](0040-more-avatars-and-initial-colours.md) | Add twelve faces and give the initial avatar one of 30 colours by login ID | accepted (amended by [0041](0041-categorized-avatars.md)) | 2026-12-16 |
@@ -62,3 +62,8 @@
 | [0058](0058-audit-refused-attempts.md) | The audit log keeps wrong passwords, account locks and refused requests, and no client addresses | accepted | 2026-12-23 |
 | [0059](0059-request-log-for-failed-requests.md) | The server logs failed and slow requests with a request ID, and leaves the full access log to the proxy | accepted | 2026-12-23 |
 | [0060](0060-log-the-cause-of-internal-errors.md) | The log names the cause of an internal error, from a reviewed list of error types | accepted | 2026-12-23 |
+| [0061](0061-content-store-in-the-console.md) | Everyone who signs in to the console can find and read shared content there, through read endpoints that follow the linked client's rules | accepted | 2026-12-23 |
+| [0062](0062-render-user-markdown.md) | The console draws users' Markdown as React elements, without HTML, images or unsafe links | accepted | 2026-12-23 |
+| [0063](0063-grey-selection-and-filled-confirm-button.md) | Selection is one grey face with no orange bar, muted text is darker, and confirming buttons are filled | accepted | 2026-12-23 |
+| [0064](0064-shadcn-ui-components.md) | Build the console from shadcn/ui's components on its neutral theme | accepted | 2026-12-23 |
+| [0065](0065-one-skill-screen-to-read-and-manage.md) | One `스킬` screen holds reading and managing, and the screen over all content types waits for a second type | accepted | 2026-12-23 |

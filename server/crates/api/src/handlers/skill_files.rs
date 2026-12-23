@@ -134,7 +134,19 @@ pub async fn v1_skill_version_files(
     auth: SkillAuth,
     Path((skill_id, version_id)): Path<(String, String)>,
 ) -> Result<Json<SkillFilesResponse>, ApiError> {
-    let version = load_readable_version(&state, &auth.user_id, &skill_id, &version_id).await?;
+    list_version_files(&state, &auth.user_id, &skill_id, version_id)
+        .await
+        .map(Json)
+}
+
+/// The files of a version `caller_id` may read. Shared by the app and the console (ADR-0061).
+pub(crate) async fn list_version_files(
+    state: &AppState,
+    caller_id: &str,
+    skill_id: &str,
+    version_id: String,
+) -> Result<SkillFilesResponse, ApiError> {
+    let version = load_readable_version(state, caller_id, skill_id, &version_id).await?;
     // The manifest already lists every file, so nothing is decrypted for a listing.
     let manifest = parse_manifest(&version.manifest_json)?;
     let skills = manifest
@@ -157,7 +169,7 @@ pub async fn v1_skill_version_files(
             }
         })
         .collect();
-    Ok(Json(SkillFilesResponse { version_id, skills }))
+    Ok(SkillFilesResponse { version_id, skills })
 }
 
 /// Returns one text file of a version as plain text. The plaintext is decrypted in memory only and
@@ -186,12 +198,23 @@ pub async fn v1_skill_version_file_content(
     Path((skill_id, version_id)): Path<(String, String)>,
     Query(query): Query<FileContentQuery>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let version = load_readable_version(&state, &auth.user_id, &skill_id, &version_id).await?;
+    read_version_file(&state, &auth.user_id, &skill_id, &version_id, query.path).await
+}
+
+/// One text file of a version `caller_id` may read, audited as `skill.file_view`. Shared by the
+/// app and the console (ADR-0061).
+pub(crate) async fn read_version_file(
+    state: &AppState,
+    caller_id: &str,
+    skill_id: &str,
+    version_id: &str,
+    wanted: String,
+) -> Result<impl IntoResponse, ApiError> {
+    let version = load_readable_version(state, caller_id, skill_id, version_id).await?;
 
     // The path is only compared with names from the manifest and the archive; it never reaches the
     // file system.
     let manifest = parse_manifest(&version.manifest_json)?;
-    let wanted = query.path;
     let file = manifest
         .skills
         .iter()
@@ -229,7 +252,7 @@ pub async fn v1_skill_version_file_content(
         .map_err(ApiError::internal_from("read skill ciphertext"))?;
     let wrapped: WrappedKey = serde_json::from_str(&version.wrapped_key_json)
         .map_err(ApiError::internal_from("parse skill wrapped key"))?;
-    let aad = skill_aad(&skill_id, &version_id);
+    let aad = skill_aad(skill_id, version_id);
     let content_key = state
         .master_keys
         .unwrap_content_key(&wrapped, &aad)
@@ -258,10 +281,10 @@ pub async fn v1_skill_version_file_content(
     record_audit_tx(
         &mut tx,
         state.clock.now_unix(),
-        Some(&auth.user_id),
+        Some(caller_id),
         "skill.file_view",
         "skill_version",
-        Some(&version_id),
+        Some(version_id),
         None,
         "SUCCESS",
         Some(&json!({ "skillId": skill_id, "path": wanted })),

@@ -122,8 +122,10 @@ describe("설정 > 인증", () => {
     return screen.findByTestId("two-factor-settings");
   }
   const segment = (name: string) =>
-    within(screen.getByRole("group", { name: "본인 확인 방법" })).getByRole("button", {
+    // Read behind an open dialog too, where the page is hidden from assistive technology.
+    within(screen.getByRole("group", { name: "본인 확인 방법", hidden: true })).getByRole("button", {
       name,
+      hidden: true,
     }) as HTMLButtonElement;
   const chosen = (name: string) => segment(name).getAttribute("aria-pressed") === "true";
   const current = () => screen.getByTestId("method-current");
@@ -251,7 +253,7 @@ describe("설정 > 인증", () => {
 });
 
 describe("설정 > 인증 > 기기 등록 필수", () => {
-  const deviceSwitch = () => screen.getByRole("switch", { name: "기기 등록 필수" });
+  const deviceSwitch = () => screen.getByRole("switch", { name: "기기 등록 필수", hidden: true });
 
   it("shows the device requirement on, with how many accounts have a device", async () => {
     const api = fakeServer();

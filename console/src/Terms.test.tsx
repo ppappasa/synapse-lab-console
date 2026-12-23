@@ -221,20 +221,14 @@ describe("Console terms management", () => {
     expect(draft.first.querySelector('[aria-label^="배포 순번"]')).toBeNull();
     expect(draft.second.textContent).toMatch(/^작성 /);
     expect(draft.second.textContent).not.toContain("배포");
-    // The number is green while in force, and a neutral grey badge once retired.
+    // The number is a filled grey badge while in force, and an outlined one once retired.
     const liveBadge = within(row("t3")).getByTestId("terms-seq");
-    expect(liveBadge.className).toContain("text-[var(--status-ok)]");
+    expect(liveBadge.dataset.variant).toBe("secondary");
     expect(liveBadge.querySelector("span")).toBeNull();
     const retiredBadge = within(row("t2")).getByTestId("terms-seq");
-    // Retired: a light grey fill and outline with grey text, as the console's neutral badge.
-    expect(retiredBadge.className).toContain("bg-[var(--surface-rail)]");
-    expect(retiredBadge.className).toContain("border-[var(--border-strong)]");
-    expect(retiredBadge.className).toContain("text-[var(--text-secondary)]");
-    expect(retiredBadge.className).not.toContain("status-ok");
+    expect(retiredBadge.dataset.variant).toBe("outline");
     // Neither carries a dot: only the number, so both badges are the same size.
     expect(retiredBadge.querySelector("span")).toBeNull();
-    expect(retiredBadge.className).not.toContain("gap-");
-    expect(liveBadge.className).not.toContain("gap-");
     // Retired: the period it was in force.
     expect(lines("t2").second.textContent).toMatch(/^작성 .+ · 배포 .+ ~ .+$/);
     expect(lines("t1").first.textContent).toContain("서버");
@@ -459,7 +453,7 @@ describe("Console terms management", () => {
     fireEvent.click(within(row("t5")).getByRole("button", { name: "배포" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "배포" }));
     const alert = await screen.findByRole("alert");
-    expect([...alert.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+    expect([...alert.querySelectorAll("[data-slot=alert-title], [data-slot=alert-description] > div")].map((p) => p.textContent)).toEqual([
       "약관을 배포하지 못했습니다.",
       "다른 관리자가 이 약관을 먼저 바꿨습니다.",
       "목록을 새로 불러왔으니 바뀐 내용을 확인해 주세요.",

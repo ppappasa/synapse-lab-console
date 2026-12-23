@@ -1731,6 +1731,29 @@ pub struct SecretScanTestResponse {
     pub truncated: bool,
 }
 
+/// What an audit entry is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum AuditCategory {
+    Login,
+    Account,
+    Skill,
+    Group,
+    Settings,
+}
+
+impl AuditCategory {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Login => "login",
+            Self::Account => "account",
+            Self::Skill => "skill",
+            Self::Group => "group",
+            Self::Settings => "settings",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditLogItemDto {
@@ -1747,6 +1770,10 @@ pub struct AuditLogItemDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_name: Option<String>,
     pub action: String,
+    /// The group of the action, as the `category` filter uses it. Absent for a code from an older
+    /// release that no group covers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<AuditCategory>,
     pub target_type: String,
     #[serde(default)]
     pub target_id: Option<String>,

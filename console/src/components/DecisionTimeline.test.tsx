@@ -41,11 +41,11 @@ describe("DecisionTimeline", () => {
     );
     const words = screen
       .getAllByRole("listitem")
-      .map((li) => li.querySelector("span.font-semibold") as HTMLElement);
-    const red = (el: HTMLElement) => el.className.includes("text-[var(--status-danger)]");
+      .map((li) => li.querySelector("span.font-medium") as HTMLElement);
+    const red = (el: HTMLElement) => el.className.includes("text-destructive");
     expect(words.map(red)).toEqual([false, false, true, false, true, true, false]);
     for (const el of words.filter((w) => !red(w))) {
-      expect(el.className).toContain("text-[var(--text-primary)]");
+      expect(el.className).toContain("text-foreground");
       expect(el.className).not.toContain("status-ok");
       expect(el.className).not.toContain("status-warn");
     }
@@ -66,14 +66,14 @@ describe("DecisionTimeline", () => {
     );
     const words = screen
       .getAllByRole("listitem")
-      .map((li) => li.querySelector("span.font-semibold") as HTMLElement);
+      .map((li) => li.querySelector("span.font-medium") as HTMLElement);
     expect(words.map((w) => w.textContent)).toEqual([
       "기기 등록",
       "기기 해제",
       "기기 초기화(관리자 직접)",
       "기기 초기화 요청 철회(등록된 기기)",
     ]);
-    expect(words.some((w) => w.className.includes("text-[var(--status-danger)]"))).toBe(false);
+    expect(words.some((w) => w.className.includes("text-destructive"))).toBe(false);
     expect(screen.getByText(/PC 분실/)).toBeTruthy();
   });
 
@@ -171,7 +171,7 @@ describe("DecisionTimeline", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(4);
     const title = (li: HTMLElement) =>
-      (li.querySelector("span.font-semibold") as HTMLElement).textContent;
+      (li.querySelector("span.font-medium") as HTMLElement).textContent;
     expect(rows.map(title)).toEqual(["가입 신청", "승인", "정보 변경", "정보 변경"]);
     // Only the names of what changed, in the console's words, and who did it.
     expect(rows[2].textContent).toContain("바뀐 항목 이메일, 전화번호");

@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import { Search } from "lucide-react";
+import { SearchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { Input } from "@/components/ui/input";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 
@@ -13,7 +16,7 @@ interface ToolbarSearchProps {
   lang?: ConsoleLanguage;
 }
 
-/** The search box and `조회` button every list toolbar ends with. */
+/** The search box every list toolbar ends with, joined to its magnifier button (`조회`). */
 export function ToolbarSearch({
   value,
   onChange,
@@ -24,32 +27,27 @@ export function ToolbarSearch({
 }: ToolbarSearchProps) {
   const t = getMessages(lang);
   return (
-    <>
-      <div className="relative w-full max-w-[340px]">
-        <Search
-          className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          aria-label={ariaLabel}
-          placeholder={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !isImeComposing(e)) onSubmit(value.trim());
-          }}
-          className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] py-1.5 pl-8 pr-3 text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
-        />
-      </div>
-      <button
-        type="button"
+    <ButtonGroup className="w-full max-w-[340px]">
+      <Input
+        type="search"
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !isImeComposing(e)) onSubmit(value.trim());
+        }}
+      />
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={t.common.query}
+        title={t.common.query}
         onClick={() => onSubmit(value.trim())}
-        className="btn-outline rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold"
       >
-        {t.common.query}
-      </button>
-    </>
+        <SearchIcon aria-hidden="true" />
+      </Button>
+    </ButtonGroup>
   );
 }
 

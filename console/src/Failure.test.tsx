@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { describeFailure, explainFailure } from "./lib/admin-errors";
 import { AdminApiClient, ApiClientError, type AdminMeResponse } from "./lib/api-client";
+import { chooseSeveral } from "./testing/approval";
 import { json, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -74,7 +75,7 @@ const person = (id: string, loginId: string, status: "ACTIVE" | "PENDING") => ({
   createdAt: "2026-12-01T00:00:00Z",
 });
 
-const lines = (alert: HTMLElement) => [...alert.querySelectorAll("p")].map((p) => p.textContent);
+const lines = (alert: HTMLElement) => [...alert.querySelectorAll("[data-slot=alert-title], [data-slot=alert-description] > div")].map((p) => p.textContent);
 
 describe("Failure banner", () => {
   const PENDING = [person("usr_a", "alice.kim", "PENDING"), person("usr_b", "bob.lee", "PENDING")];
@@ -166,6 +167,7 @@ describe("Failure banner", () => {
         ],
       },
     });
+    chooseSeveral();
     fireEvent.click(await screen.findByRole("checkbox", { name: "alice.kim 선택" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "bob.lee 선택" }));
     fireEvent.click(screen.getByRole("button", { name: "선택 승인 (2)" }));

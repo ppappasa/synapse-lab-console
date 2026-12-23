@@ -4,6 +4,7 @@ import type {
   ApiApprovalTargetType,
   ApiSkillRequestKind,
   ApiSkillVersionStatus,
+  AuditCategory,
 } from "./api-client";
 import type { DeletionWidening } from "./retention";
 
@@ -423,6 +424,19 @@ export interface ConsoleMessages {
     deleteSkillDesc: (name: string) => string;
     deleteSkillHistoryDesc: (name: string) => string;
   };
+  /** What both approval screens share. */
+  queue: {
+    listAria: string;
+    reviewAria: string;
+    loading: string;
+    failed: string;
+    multiStart: string;
+    multiEnd: string;
+    pickTitle: string;
+    pickBody: string;
+    noneTitle: string;
+    noneBody: string;
+  };
   reviews: {
     kindAria: string;
     kindAll: string;
@@ -430,15 +444,8 @@ export interface ConsoleMessages {
     periodLabel: string;
     periodAria: string;
     title: string;
-    subtitle: string;
-    inspectorResizeLabel: string;
     searchAria: string;
     searchPlaceholder: string;
-    colName: string;
-    colPublisher: string;
-    colKind: string;
-    colScripts: string;
-    colRequestedAt: string;
     empty: string;
     /** The "all" view, which lists deletion requests too. */
     emptyAll: string;
@@ -474,8 +481,6 @@ export interface ConsoleMessages {
     baseOutdatedWarning: (base: string, latest: string) => string;
     kindDeletion: string;
     deletionEmpty: string;
-    deletionColOwner: string;
-    deletionColReason: string;
     deletionOwnerLabel: string;
     deletionRequesterLabel: string;
     deletionReasonLabel: string;
@@ -502,7 +507,6 @@ export interface ConsoleMessages {
     loadFailed: string;
     detailLoadFailed: string;
     approveFailed: (name: string) => string;
-    colSelect: string;
     selectAria: (name: string) => string;
     bulkApprove: (count: number) => string;
     bulkRefused: (refused: number, total: number) => string;
@@ -719,13 +723,7 @@ export interface ConsoleMessages {
     searchAria: string;
     searchPlaceholder: string;
     title: string;
-    subtitle: string;
     bulkApprove: (count: number) => string;
-    inspectorResizeLabel: string;
-    colSelect: string;
-    colLoginId: string;
-    colName: string;
-    colRequestedAt: string;
     selectAria: (loginId: string) => string;
     empty: string;
     requestedAt: string;
@@ -733,6 +731,7 @@ export interface ConsoleMessages {
     purposeLabel: string;
     approveConfirm: string;
     rejectReasonBtn: string;
+    rejectFailed: (loginId: string) => string;
     approveFailed: (loginId: string) => string;
     bulkRefused: (refused: number, total: number) => string;
     bulkRefusedList: (loginIds: string[]) => string;
@@ -808,9 +807,6 @@ export interface ConsoleMessages {
     recoveryLoginIdDesc: (loginId: string) => string;
     recoveryLoginIdOnce: string;
     recoveryLoginIdClose: string;
-    colKind: string;
-    colTarget: string;
-    colInfo: string;
     requestedGroupLabel: string;
     requestedGroupNone: string;
     groupRequesterLabel: string;
@@ -837,7 +833,6 @@ export interface ConsoleMessages {
     groupRejectFailed: (name: string) => string;
     groupRequesterInactiveNote: string;
     deletionEmpty: string;
-    deletionColReason: string;
     deletionStatusLabel: string;
     deletionRolesLabel: string;
     deletionOwnedLabel: string;
@@ -939,10 +934,76 @@ export interface ConsoleMessages {
     rolesModalDesc: (loginId: string, nextRolesText: string) => string;
     rolesModalConfirm: string;
   };
+  /** 콘텐츠 > 스킬, the read side, and the reading screen (ADR-0061, ADR-0065). */
+  browse: {
+    title: string;
+    subtitle: string;
+    searchLabel: string;
+    sortLabel: string;
+    sortRecent: string;
+    sortPopular: string;
+    sortName: string;
+    loading: string;
+    more: string;
+    noDescription: string;
+    emptyTitle: string;
+    emptyBody: string;
+    noMatchTitle: string;
+    noMatchBody: string;
+    clear: string;
+    failedTitle: string;
+    failedBody: string;
+    retry: string;
+    deniedTitle: string;
+    deniedBody: string;
+    loadFailed: string;
+    readFailed: string;
+    goneTitle: string;
+    goneBody: string;
+    blockedTitle: string;
+    blockedBody: string;
+    backToList: string;
+    backToManage: string;
+    tabsLabel: string;
+    tabBody: string;
+    tabVersions: string;
+    viewRecorded: string;
+    viewMode: string;
+    modeRead: string;
+    modeRaw: string;
+    bundledLabel: string;
+    noBody: string;
+    info: string;
+    owner: string;
+    versionLabel: string;
+    published: string;
+    scope: string;
+    scopeOrg: string;
+    last30Days: string;
+    toc: string;
+    chooseFile: string;
+    fileFailed: string;
+    binaryFile: string;
+    executable: string;
+    noNotes: string;
+    blockedChip: string;
+    currentChip: string;
+    resultsFor: (q: string) => string;
+    version: (n: number) => string;
+    recentUsers: (count: number) => string;
+    sharedWith: (first: string, more: number) => string;
+    tabFiles: (count: number) => string;
+    scripts: (count: number) => string;
+  };
   skills: {
     statusFilterLabel: string;
     title: string;
     subtitle: string;
+    subtitleLeader: string;
+    modeLabel: string;
+    modeRead: string;
+    modeManage: string;
+    readText: string;
     inspectorResizeLabel: string;
     summaryTotalLabel: string;
     summaryTotalCount: (count: number) => string;
@@ -1182,17 +1243,31 @@ export interface ConsoleMessages {
     title: string;
     subtitle: string;
     inspectorResizeLabel: string;
+    categoryLabel: string;
+    categoryAria: string;
+    categoryAll: string;
+    categories: Record<AuditCategory, string>;
     colTime: string;
     colAction: string;
+    colCategory: string;
     colActor: string;
     colTarget: string;
-    colName: string;
     colResult: string;
     empty: string;
-    logIdLabel: string;
+    factsTitle: string;
     actorLabel: string;
     targetLabel: string;
-    resultLabel: string;
+    targetTypeLabel: string;
+    actionCodeLabel: string;
+    logIdLabel: string;
+    recordedTitle: string;
+    /** Names of the recorded values met most; any other key is shown as it is. */
+    recorded: Record<string, string>;
+    yes: string;
+    no: string;
+    onlyThisActor: string;
+    /** The toolbar button that lifts the actor filter. */
+    clearActor: string;
     appendOnlyNotice: string;
   };
   settings: {
@@ -1624,7 +1699,7 @@ const KO_MESSAGES: ConsoleMessages = {
     },
     tabs: {
       pending: "계정·그룹 결재",
-      reviews: "스킬 결재",
+      reviews: "콘텐츠 결재",
       history: "처리 이력",
       users: "사용자",
       groups: "그룹",
@@ -1706,22 +1781,27 @@ const KO_MESSAGES: ConsoleMessages = {
     deleteSkillHistoryDesc: (name) =>
       `${name}의 처리 이력과 반려되었거나 취소된 버전의 데이터를 삭제합니다. 스킬과 승인되었거나 차단된 버전은 유지됩니다. 삭제하면 되돌릴 수 없습니다.`,
   },
+  queue: {
+    listAria: "요청 목록",
+    reviewAria: "요청 검토",
+    loading: "요청을 불러오는 중입니다.",
+    failed: "목록을 불러오지 못했습니다. 아래의 새로고침을 눌러 다시 불러오세요.",
+    multiStart: "여러 개 선택",
+    multiEnd: "선택 끝내기",
+    pickTitle: "검토할 요청을 고르세요",
+    pickBody: "승인하거나 반려하면 다음 요청이 이어서 열립니다.",
+    noneTitle: "목록에 검토할 요청이 없습니다",
+    noneBody: "새 요청이 들어오면 왼쪽 목록에 나타납니다.",
+  },
   reviews: {
     kindAria: "구분 필터",
     kindAll: "전체",
     kindFilterLabel: "구분",
     periodLabel: "기간",
     periodAria: "기간 필터",
-    title: "스킬 결재",
-    subtitle: "게시자가 공유를 요청한 스킬 버전을 확인하고 승인하거나 반려합니다.",
-    inspectorResizeLabel: "스킬 결재 상세 패널 너비 조절",
+    title: "콘텐츠 결재",
     searchAria: "스킬 이름 또는 게시자 검색",
     searchPlaceholder: "스킬 이름 또는 게시자 아이디 검색",
-    colName: "스킬명",
-    colPublisher: "게시자",
-    colKind: "구분",
-    colScripts: "검토 결과",
-    colRequestedAt: "요청 시각",
     empty: "대기 중인 공유 요청이 없습니다.",
     emptyAll: "대기 중인 요청이 없습니다.",
     scriptsBadge: "스크립트 포함",
@@ -1759,8 +1839,6 @@ const KO_MESSAGES: ConsoleMessages = {
       `기준 버전(${base})이 최신 승인 버전(${latest})과 다릅니다. 최신 변경이 반영되지 않았을 수 있으니 내용을 비교해 확인하세요.`,
     kindDeletion: "폐기",
     deletionEmpty: "대기 중인 폐기 요청이 없습니다.",
-    deletionColOwner: "소유자",
-    deletionColReason: "사유",
     deletionOwnerLabel: "소유자",
     deletionRequesterLabel: "요청자",
     deletionReasonLabel: "폐기 사유",
@@ -1792,7 +1870,6 @@ const KO_MESSAGES: ConsoleMessages = {
     loadFailed: "대기 중인 공유 요청을 불러오지 못했습니다.",
     detailLoadFailed: "공유 요청 상세를 불러오지 못했습니다.",
     approveFailed: (name) => `${name} 공유 요청을 승인하지 못했습니다.`,
-    colSelect: "선택",
     selectAria: (name) => `${name} 선택`,
     bulkApprove: (count) => `선택 승인 (${count})`,
     bulkRefused: (refused, total) => `공유 요청 ${total}건 중 ${refused}건을 승인하지 못했습니다.`,
@@ -2067,14 +2144,7 @@ const KO_MESSAGES: ConsoleMessages = {
     searchAria: "신청자 아이디 또는 이름 검색",
     searchPlaceholder: "아이디, 이름 검색",
     title: "계정·그룹 결재",
-    subtitle:
-      "가입·폐기 신청과 그룹 생성·삭제 요청을 확인하고 승인하거나 사유를 적어 반려합니다.",
     bulkApprove: (count) => `선택 승인 (${count})`,
-    inspectorResizeLabel: "계정·그룹 결재 상세 패널 너비 조절",
-    colSelect: "선택",
-    colLoginId: "아이디",
-    colName: "이름",
-    colRequestedAt: "신청 시각",
     selectAria: (loginId) => `${loginId} 선택`,
     empty: "승인 대기 중인 신청이 없습니다.",
     requestedAt: "신청 시각",
@@ -2082,6 +2152,7 @@ const KO_MESSAGES: ConsoleMessages = {
     purposeLabel: "사용 목적",
     approveConfirm: "승인 확정",
     rejectReasonBtn: "반려 사유 입력",
+    rejectFailed: (id) => `${id} 가입 신청을 반려하지 못했습니다.`,
     approveFailed: (loginId) => `${loginId} 가입 신청을 승인하지 못했습니다.`,
     bulkRefused: (refused, total) => `가입 신청 ${total}건 중 ${refused}건을 승인하지 못했습니다.`,
     bulkRefusedList: (ids) =>
@@ -2173,9 +2244,6 @@ const KO_MESSAGES: ConsoleMessages = {
       `${loginId} 계정의 아이디입니다. 신청자에게 이 시스템 밖에서 직접 전달하세요.`,
     recoveryLoginIdOnce: "이 창을 닫으면 요청 목록에서 사라지며, 아이디는 계정 목록에서 다시 볼 수 있습니다.",
     recoveryLoginIdClose: "닫기",
-    colKind: "구분",
-    colTarget: "대상",
-    colInfo: "요청 정보",
     requestedGroupLabel: "희망 그룹",
     requestedGroupNone: "미지정",
     groupRequesterLabel: "요청자",
@@ -2205,7 +2273,6 @@ const KO_MESSAGES: ConsoleMessages = {
     groupRejectFailed: (name) => `그룹 요청 '${name}'을(를) 반려하지 못했습니다.`,
     groupRequesterInactiveNote: "요청자가 활성 상태가 아니어서 리더로 자동 지정할 수 없습니다.",
     deletionEmpty: "대기 중인 폐기 신청이 없습니다.",
-    deletionColReason: "사유",
     deletionStatusLabel: "계정 상태",
     deletionRolesLabel: "관리자 역할",
     deletionOwnedLabel: "소유",
@@ -2315,10 +2382,75 @@ const KO_MESSAGES: ConsoleMessages = {
       `${loginId}의 관리자 역할을 [${nextRolesText}](으)로 변경합니다.`,
     rolesModalConfirm: "역할 저장",
   },
+  browse: {
+    title: "스킬",
+    subtitle: "연결된 앱에서 설치해 쓰는 작업 도구입니다.",
+    searchLabel: "스킬 이름 검색",
+    sortLabel: "정렬",
+    sortRecent: "최신순",
+    sortPopular: "많이 받은 순",
+    sortName: "이름순",
+    loading: "불러오는 중...",
+    more: "더 보기",
+    noDescription: "설명이 없습니다.",
+    emptyTitle: "아직 공유된 스킬이 없습니다.",
+    emptyBody: "승인된 스킬이 생기면 여기에 나타납니다.",
+    noMatchTitle: "검색 결과가 없습니다.",
+    noMatchBody: "다른 이름으로 검색해 보세요.",
+    clear: "검색 지우기",
+    failedTitle: "내용을 불러오지 못했습니다.",
+    failedBody: "잠시 후 다시 시도해 주세요.",
+    retry: "다시 불러오기",
+    deniedTitle: "스킬을 볼 수 없는 계정입니다.",
+    deniedBody: "스킬 사용 권한이 꺼져 있습니다. 관리자에게 문의해 주세요.",
+    loadFailed: "스킬 목록을 불러오지 못했습니다.",
+    readFailed: "스킬 내용을 불러오지 못했습니다.",
+    goneTitle: "볼 수 없는 스킬입니다.",
+    goneBody: "삭제되었거나 공유 범위가 바뀌었을 수 있습니다.",
+    blockedTitle: "지금은 읽을 수 없는 스킬입니다.",
+    blockedBody: "승인된 버전이 없거나 관리자가 차단했습니다.",
+    backToList: "목록으로",
+    backToManage: "관리로 돌아가기",
+    tabsLabel: "스킬 내용",
+    tabBody: "본문",
+    tabVersions: "버전 이력",
+    viewRecorded: "본문이나 파일을 열면 열람 기록이 남습니다.",
+    viewMode: "본문 표시 방식",
+    modeRead: "읽기",
+    modeRaw: "원문",
+    bundledLabel: "읽을 스킬",
+    noBody: "이 스킬에는 본문 파일(SKILL.md)이 없습니다.",
+    info: "정보",
+    owner: "소유자",
+    versionLabel: "버전",
+    published: "등록일",
+    scope: "공유 범위",
+    scopeOrg: "전체 공유",
+    last30Days: "최근 30일",
+    toc: "목차",
+    chooseFile: "왼쪽에서 읽을 파일을 선택하세요.",
+    fileFailed: "이 파일을 열지 못했습니다.",
+    binaryFile: "바이너리",
+    executable: "실행",
+    noNotes: "변경 설명이 없습니다.",
+    blockedChip: "차단됨",
+    currentChip: "현재 버전",
+    resultsFor: (q) => `‘${q}’ 검색 결과`,
+    version: (n) => `버전 ${n}`,
+    recentUsers: (count) => `${count}명 설치`,
+    sharedWith: (first, more) => (more > 0 ? `${first} 외 ${more}` : first),
+    tabFiles: (count) => `파일 ${count}`,
+    scripts: (count) => `실행 파일 ${count}개 포함`,
+  },
   skills: {
     statusFilterLabel: "상태",
     title: "스킬",
     subtitle: "암호화 보관된 사내 스킬 번들을 감사 열람하고, 위험 버전을 차단하거나 소유자를 변경합니다.",
+    subtitleLeader: "내가 이끄는 그룹에 배포된 스킬을 확인하고, 배포에서 제외하거나 다시 포함합니다.",
+    modeLabel: "스킬 화면 전환",
+    modeRead: "읽기",
+    modeManage: "관리",
+    readText: "본문 읽기",
     inspectorResizeLabel: "스킬 상세 패널 너비 조절",
     summaryTotalLabel: "총",
     summaryTotalCount: (count) => `${count}개`,
@@ -2390,8 +2522,8 @@ const KO_MESSAGES: ConsoleMessages = {
     versionAria: (id) => `버전 ${id}`,
     pendingChip: (count) => `변경 대기 ${count}건`,
     pendingChipTip: (count) =>
-      `지금 쓰는 버전은 그대로입니다. 변경 ${count}건이 스킬 결재를 기다리고 있습니다.`,
-    pendingNotice: "결재 > 스킬 결재에서 처리합니다.",
+      `지금 쓰는 버전은 그대로입니다. 변경 ${count}건이 콘텐츠 결재를 기다리고 있습니다.`,
+    pendingNotice: "결재 > 콘텐츠 결재에서 처리합니다.",
     unapprovedChip: "미승인",
     rejectionReasonPrefix: (reason) => `반려 사유: ${reason}`,
     unblockVersion: "차단 해제",
@@ -2568,19 +2700,62 @@ const KO_MESSAGES: ConsoleMessages = {
     searchAria: "행위자 또는 대상의 아이디·이름 검색",
     searchPlaceholder: "아이디, 이름 검색",
     title: "감사 로그",
-    subtitle: "로그인, 승인, 키 발급, 평문 열람, 차단 및 폐기 이력을 시간 순으로 조회합니다.",
+    subtitle: "로그인, 승인, 본문 열람, 차단과 폐기 기록을 최신 순으로 조회합니다.",
     inspectorResizeLabel: "감사 로그 상세 패널 너비 조절",
+    categoryLabel: "구분",
+    categoryAria: "구분 필터",
+    categoryAll: "전체",
+    categories: {
+      login: "로그인",
+      account: "계정",
+      skill: "스킬",
+      group: "그룹",
+      settings: "설정",
+    },
     colTime: "시각",
     colAction: "행위",
+    colCategory: "구분",
     colActor: "행위자",
     colTarget: "대상",
-    colName: "이름",
     colResult: "결과",
     empty: "표시할 감사 로그가 없습니다.",
-    logIdLabel: "로그 ID",
+    factsTitle: "누가 무엇을",
     actorLabel: "행위자",
     targetLabel: "대상",
-    resultLabel: "결과",
+    targetTypeLabel: "대상 종류",
+    actionCodeLabel: "행위 코드",
+    logIdLabel: "로그 ID",
+    recordedTitle: "함께 기록된 값",
+    recorded: {
+      reason: "사유",
+      name: "이름",
+      kind: "종류",
+      scope: "범위",
+      method: "방법",
+      from: "이전",
+      to: "이후",
+      before: "변경 전",
+      after: "변경 후",
+      changed: "바뀐 항목",
+      attempts: "시도 횟수",
+      failedAttempts: "틀린 횟수",
+      locked: "잠금",
+      lockedUntil: "잠금 해제 시각",
+      expiresAt: "만료 시각",
+      version: "버전",
+      path: "파일",
+      requestId: "요청 ID",
+      skillId: "스킬 ID",
+      groupId: "그룹 ID",
+      userId: "사용자 ID",
+      skillName: "스킬 이름",
+      groupName: "그룹 이름",
+      roles: "역할",
+    },
+    yes: "예",
+    no: "아니요",
+    onlyThisActor: "이 행위자의 기록만 보기",
+    clearActor: "행위자 조건 지우기",
     appendOnlyNotice:
       "감사 로그는 추가만 가능하며, 비밀번호·토큰·복호화 키 원문은 저장되지 않습니다.",
   },
@@ -3122,6 +3297,11 @@ const KO_MESSAGES: ConsoleMessages = {
         "terms.publish": "약관 게시",
         "terms.delete": "약관 삭제",
         "approval_history.delete": "처리 이력 삭제",
+        "approval_history.auto_delete": "처리 이력 자동 삭제",
+        "notification.auto_delete": "알림 자동 삭제",
+        "skill.version_auto_reject": "스킬 버전 자동 반려",
+        "system.bootstrap_admin": "첫 관리자 계정 생성",
+        "system.init_keys": "서버 암호화 키 생성",
         "approval_delegate.grant": "대리 승인자 지정",
         "approval_delegate.revoke": "대리 승인자 해제",
         "user.signup": "가입 신청",
@@ -3244,7 +3424,7 @@ const EN_MESSAGES: ConsoleMessages = {
     },
     tabs: {
       pending: "Account & Group Approvals",
-      reviews: "Skill Approvals",
+      reviews: "Content Approvals",
       history: "Decision History",
       users: "Users",
       groups: "Groups",
@@ -3326,22 +3506,27 @@ const EN_MESSAGES: ConsoleMessages = {
     deleteSkillHistoryDesc: (name) =>
       `Deletes the decision history of ${name} and the data of its rejected or withdrawn versions. The skill and its approved or blocked versions are kept. This cannot be undone.`,
   },
+  queue: {
+    listAria: "Requests",
+    reviewAria: "Review",
+    loading: "Loading requests.",
+    failed: "The list could not be loaded. Press refresh below to try again.",
+    multiStart: "Select several",
+    multiEnd: "Stop selecting",
+    pickTitle: "Choose a request to review",
+    pickBody: "Once you approve or reject it, the next one opens.",
+    noneTitle: "There is no request to review in the list",
+    noneBody: "New requests appear in the list on the left.",
+  },
   reviews: {
     kindAria: "Kind filter",
     kindAll: "All",
     kindFilterLabel: "Kind",
     periodLabel: "Period",
     periodAria: "Period filter",
-    title: "Skill Approvals",
-    subtitle: "Review skill versions publishers asked to share, then approve or reject them.",
-    inspectorResizeLabel: "Resize skill approval detail panel",
+    title: "Content Approvals",
     searchAria: "Search skill name or publisher",
     searchPlaceholder: "Search skill name or publisher ID",
-    colName: "Skill name",
-    colPublisher: "Publisher",
-    colKind: "Kind",
-    colScripts: "Review",
-    colRequestedAt: "Requested At",
     empty: "No share requests are waiting.",
     emptyAll: "No requests are waiting.",
     scriptsBadge: "Has scripts",
@@ -3381,8 +3566,6 @@ const EN_MESSAGES: ConsoleMessages = {
       `The base version (${base}) is not the newest approved version (${latest}). Recent changes may be missing, so compare the contents before approving.`,
     kindDeletion: "Deletion",
     deletionEmpty: "No deletion requests are waiting.",
-    deletionColOwner: "Owner",
-    deletionColReason: "Reason",
     deletionOwnerLabel: "Owner",
     deletionRequesterLabel: "Requested by",
     deletionReasonLabel: "Reason for deletion",
@@ -3414,7 +3597,6 @@ const EN_MESSAGES: ConsoleMessages = {
     loadFailed: "Failed to load pending share requests.",
     detailLoadFailed: "Failed to load the share request.",
     approveFailed: (name) => `Could not approve the share request for ${name}.`,
-    colSelect: "Select",
     selectAria: (name) => `Select ${name}`,
     bulkApprove: (count) => `Approve Selected (${count})`,
     bulkRefused: (refused, total) => `Could not approve ${refused} of ${total} share requests.`,
@@ -3692,14 +3874,7 @@ const EN_MESSAGES: ConsoleMessages = {
     searchAria: "Search applicant ID or name",
     searchPlaceholder: "Search ID or name",
     title: "Account & Group Approvals",
-    subtitle:
-      "Review signup and deletion requests alongside group creation and deletion requests before approving or rejecting.",
     bulkApprove: (count) => `Approve Selected (${count})`,
-    inspectorResizeLabel: "Resize account & group approval detail panel",
-    colSelect: "Select",
-    colLoginId: "ID",
-    colName: "Name",
-    colRequestedAt: "Requested At",
     selectAria: (loginId) => `Select ${loginId}`,
     empty: "No pending signup requests.",
     requestedAt: "Requested At",
@@ -3707,6 +3882,7 @@ const EN_MESSAGES: ConsoleMessages = {
     purposeLabel: "Purpose",
     approveConfirm: "Confirm Approval",
     rejectReasonBtn: "Enter Rejection Reason",
+    rejectFailed: (id) => `Could not reject the signup of ${id}.`,
     approveFailed: (loginId) => `Could not approve the signup of ${loginId}.`,
     bulkRefused: (refused, total) => `Could not approve ${refused} of ${total} signups.`,
     bulkRefusedList: (ids) =>
@@ -3799,9 +3975,6 @@ const EN_MESSAGES: ConsoleMessages = {
       `The login ID of ${loginId}. Hand it to the applicant yourself, outside this system.`,
     recoveryLoginIdOnce: "Closing this removes the request from the list; the login ID stays in the account list.",
     recoveryLoginIdClose: "Close",
-    colKind: "Kind",
-    colTarget: "Target",
-    colInfo: "Details",
     requestedGroupLabel: "Requested Group",
     requestedGroupNone: "Unassigned",
     groupRequesterLabel: "Requester",
@@ -3832,7 +4005,6 @@ const EN_MESSAGES: ConsoleMessages = {
     groupRejectFailed: (name) => `Could not reject group request '${name}'.`,
     groupRequesterInactiveNote: "The requester is not active and cannot be assigned as leader automatically.",
     deletionEmpty: "No account deletion requests are waiting.",
-    deletionColReason: "Reason",
     deletionStatusLabel: "Account status",
     deletionRolesLabel: "Admin roles",
     deletionOwnedLabel: "Owns",
@@ -3943,10 +4115,75 @@ const EN_MESSAGES: ConsoleMessages = {
       `Change admin roles for ${loginId} to [${nextRolesText}].`,
     rolesModalConfirm: "Save Roles",
   },
+  browse: {
+    title: "Skills",
+    subtitle: "Working tools you install and use from the linked app.",
+    searchLabel: "Search skill names",
+    sortLabel: "Sort",
+    sortRecent: "Newest",
+    sortPopular: "Most installed",
+    sortName: "Name",
+    loading: "Loading...",
+    more: "Show more",
+    noDescription: "No description.",
+    emptyTitle: "No skills have been shared yet.",
+    emptyBody: "Approved skills will appear here.",
+    noMatchTitle: "No matching skills.",
+    noMatchBody: "Try a different name.",
+    clear: "Clear search",
+    failedTitle: "This could not be loaded.",
+    failedBody: "Please try again in a moment.",
+    retry: "Try again",
+    deniedTitle: "This account cannot view skills.",
+    deniedBody: "Skill access is switched off. Please contact an administrator.",
+    loadFailed: "Could not load the skills.",
+    readFailed: "Could not load the skill.",
+    goneTitle: "This skill is not available.",
+    goneBody: "It may have been deleted or is no longer shared with you.",
+    blockedTitle: "This skill cannot be read right now.",
+    blockedBody: "It has no approved version, or an administrator blocked it.",
+    backToList: "Back to the list",
+    backToManage: "Back to managing",
+    tabsLabel: "Skill content",
+    tabBody: "Text",
+    tabVersions: "Versions",
+    viewRecorded: "Opening the text or a file is recorded.",
+    viewMode: "How to show the text",
+    modeRead: "Read",
+    modeRaw: "Raw",
+    bundledLabel: "Skill to read",
+    noBody: "This skill has no text file (SKILL.md).",
+    info: "Details",
+    owner: "Owner",
+    versionLabel: "Version",
+    published: "Published",
+    scope: "Shared with",
+    scopeOrg: "Everyone",
+    last30Days: "Last 30 days",
+    toc: "Contents",
+    chooseFile: "Choose a file on the left to read it.",
+    fileFailed: "This file could not be opened.",
+    binaryFile: "Binary",
+    executable: "Script",
+    noNotes: "No release notes.",
+    blockedChip: "Blocked",
+    currentChip: "Current",
+    resultsFor: (q) => `Results for “${q}”`,
+    version: (n) => `Version ${n}`,
+    recentUsers: (count) => `${count} installed`,
+    sharedWith: (first, more) => (more > 0 ? `${first} +${more}` : first),
+    tabFiles: (count) => `Files ${count}`,
+    scripts: (count) => `Contains ${count} executable file${count === 1 ? "" : "s"}`,
+  },
   skills: {
     statusFilterLabel: "Status",
     title: "Skills",
     subtitle: "Audit encrypted skill bundles in plaintext, block unsafe versions, or transfer ownership.",
+    subtitleLeader: "See the skills deployed to the groups you lead, and exclude or include them again.",
+    modeLabel: "Skill screen side",
+    modeRead: "Read",
+    modeManage: "Manage",
+    readText: "Read text",
     inspectorResizeLabel: "Resize skill detail panel",
     summaryTotalLabel: "Total",
     summaryTotalCount: (count) => String(count),
@@ -4018,8 +4255,8 @@ const EN_MESSAGES: ConsoleMessages = {
     versionAria: (id) => `Version ${id}`,
     pendingChip: (count) => `${count} ${count === 1 ? "change" : "changes"} pending`,
     pendingChipTip: (count) =>
-      `The current version stays in use. ${count} ${count === 1 ? "change awaits" : "changes await"} review in Skill Approvals.`,
-    pendingNotice: "Decide it under Approvals, Skill Approvals.",
+      `The current version stays in use. ${count} ${count === 1 ? "change awaits" : "changes await"} review in Content Approvals.`,
+    pendingNotice: "Decide it under Approvals, Content Approvals.",
     unapprovedChip: "Unapproved",
     rejectionReasonPrefix: (reason) => `Rejection reason: ${reason}`,
     unblockVersion: "Unblock Version",
@@ -4196,19 +4433,62 @@ const EN_MESSAGES: ConsoleMessages = {
     searchAria: "Search actor or target ID or name",
     searchPlaceholder: "Search ID or name",
     title: "Audit Logs",
-    subtitle: "Chronological log of logins, approvals, key issuance, plaintext inspection, and revocations.",
+    subtitle: "Sign-ins, approvals, content views, blocks and disposals, newest first.",
     inspectorResizeLabel: "Resize audit log detail panel",
-    colTime: "Timestamp",
+    categoryLabel: "Category",
+    categoryAria: "Category filter",
+    categoryAll: "All",
+    categories: {
+      login: "Sign-in",
+      account: "Account",
+      skill: "Skill",
+      group: "Group",
+      settings: "Settings",
+    },
+    colTime: "Time",
     colAction: "Action",
+    colCategory: "Category",
     colActor: "Actor",
     colTarget: "Target",
-    colName: "Name",
     colResult: "Result",
     empty: "No audit logs found.",
-    logIdLabel: "Log ID",
+    factsTitle: "Who did what",
     actorLabel: "Actor",
     targetLabel: "Target",
-    resultLabel: "Result",
+    targetTypeLabel: "Target type",
+    actionCodeLabel: "Action code",
+    logIdLabel: "Log ID",
+    recordedTitle: "Recorded values",
+    recorded: {
+      reason: "Reason",
+      name: "Name",
+      kind: "Kind",
+      scope: "Scope",
+      method: "Method",
+      from: "From",
+      to: "To",
+      before: "Before",
+      after: "After",
+      changed: "Changed",
+      attempts: "Attempts",
+      failedAttempts: "Wrong attempts",
+      locked: "Locked",
+      lockedUntil: "Locked until",
+      expiresAt: "Expires",
+      version: "Version",
+      path: "File",
+      requestId: "Request ID",
+      skillId: "Skill ID",
+      groupId: "Group ID",
+      userId: "User ID",
+      skillName: "Skill name",
+      groupName: "Group name",
+      roles: "Roles",
+    },
+    yes: "Yes",
+    no: "No",
+    onlyThisActor: "Show only this actor",
+    clearActor: "Clear the actor filter",
     appendOnlyNotice:
       "Audit logs are append-only; passwords, tokens, and decryption keys are never recorded.",
   },
@@ -4751,6 +5031,11 @@ const EN_MESSAGES: ConsoleMessages = {
         "terms.publish": "Published terms",
         "terms.delete": "Deleted terms",
         "approval_history.delete": "Deleted decision history",
+        "approval_history.auto_delete": "Deleted decision history automatically",
+        "notification.auto_delete": "Deleted notifications automatically",
+        "skill.version_auto_reject": "Rejected a skill version automatically",
+        "system.bootstrap_admin": "Created the first administrator",
+        "system.init_keys": "Created the server encryption keys",
         "approval_delegate.grant": "Appointed a deputy approver",
         "approval_delegate.revoke": "Released a deputy approver",
         "user.signup": "Requested an account",

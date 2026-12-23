@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 
 /** Rows per page of every admin list; the server's `PAGE_SIZE`. */
@@ -108,19 +110,18 @@ interface PagerProps {
   /** Reloads the page on screen; the icon spins until the returned promise settles. */
   onRefresh: () => void | Promise<unknown>;
   lang?: ConsoleLanguage;
+  /** Page numbers shown at once; fewer fit a narrow list. */
+  pagesShown?: number;
 }
 
 /** Least time the refresh icon spins, so a quick reload is still seen. */
 export const REFRESH_SPIN_MS = 500;
 
-const ARROW =
-  "inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]";
-
 /**
  * The list footer, always at the bottom of the visible list: refresh on the left, page numbers
  * on the right. The numbers are hidden while the list is empty.
  */
-export function Pager({ pager, onPage, onRefresh, lang = "ko" }: PagerProps) {
+export function Pager({ pager, onPage, onRefresh, lang = "ko", pagesShown = PAGE_BLOCK }: PagerProps) {
   const t = getMessages(lang);
   const [spinning, setSpinning] = useState(false);
   const mounted = useRef(true);
@@ -147,72 +148,70 @@ export function Pager({ pager, onPage, onRefresh, lang = "ko" }: PagerProps) {
   }
 
   const count = Math.max(pager.pageCount, pager.page + 1);
-  const blockStart = Math.floor(pager.page / PAGE_BLOCK) * PAGE_BLOCK;
+  const blockStart = Math.floor(pager.page / pagesShown) * pagesShown;
   const numbers = Array.from(
-    { length: Math.min(PAGE_BLOCK, count - blockStart) },
+    { length: Math.min(pagesShown, count - blockStart) },
     (_, i) => blockStart + i
   );
   return (
     <nav
       aria-label={t.common.pagerAria}
-      className="ledger-pager z-10 flex items-center justify-between gap-3 border-t border-[var(--border-soft)] bg-[var(--surface-sheet)] px-4 py-2 text-[12px] text-[var(--text-muted)]"
+      className="ledger-pager z-10 flex items-center justify-between gap-3 border-t bg-background px-4 py-2 text-muted-foreground"
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         onClick={() => void refresh()}
         aria-busy={spinning}
         aria-label={t.common.refresh}
         title={t.common.refresh}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
       >
-        <RefreshCw
-          className={`h-4 w-4 ${spinning ? "animate-spin motion-reduce:animate-none" : ""}`}
+        <RefreshCwIcon
+          className={cn(spinning && "animate-spin motion-reduce:animate-none")}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       {pager.total > 0 && (
         <span className="flex items-center gap-0.5 tabular-nums">
           {pager.hasPrev && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               aria-label={t.common.pagerPrev}
               title={t.common.pagerPrev}
               onClick={() => onPage(pager.page - 1)}
-              className={ARROW}
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <ChevronLeftIcon aria-hidden="true" />
+            </Button>
           )}
           {numbers.map((index) => {
             const current = index === pager.page;
             return (
-              <button
+              <Button
                 key={index}
-                type="button"
+                variant={current ? "outline" : "ghost"}
+                size="sm"
                 aria-label={t.common.pagerPage(index + 1)}
                 aria-current={current ? "page" : undefined}
                 disabled={current}
                 onClick={() => onPage(index)}
-                className={`min-w-6 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[13px] ${
-                  current
-                    ? "font-bold text-[var(--text-primary)]"
-                    : "font-medium text-[var(--text-link)] hover:bg-[var(--surface-hover)] hover:underline"
-                }`}
+                // The page on screen cannot be pressed, but it is not a dimmed one.
+                className="min-w-7 px-1.5 disabled:opacity-100"
               >
                 {index + 1}
-              </button>
+              </Button>
             );
           })}
           {pager.hasNext && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
               aria-label={t.common.pagerNext}
               title={t.common.pagerNext}
               onClick={() => onPage(pager.page + 1)}
-              className={ARROW}
             >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <ChevronRightIcon aria-hidden="true" />
+            </Button>
           )}
         </span>
       )}

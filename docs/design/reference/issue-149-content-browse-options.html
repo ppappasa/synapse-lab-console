@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이슈 #149 시안: 역할별 결재와 콘텐츠 3안</title>
+<!--
+  Three look-and-feel options for the approval and content menus, for a user, a group administrator
+  and a system administrator (see /DESIGN.md). Sample data only; not shipped code. Colours are
+  copied from console/src/styles/tokens.css.
+  Direct links: ?plan=A|B|C&role=user|leader|system&theme=light|dark
+    &page=home|skill|rule|doc|acct|deploy|manage&mode=read|manage&open=0..12&sel=a0..a5|d0..d7
+-->
+<style>
+:root{
+  --canvas:#ececec;--rail:#f3f3f3;--sheet:#fff;--subtle:#f8f8f8;--hover:#ebebec;
+  --line:#e1e1e1;--line-strong:#c9c9c9;--line-soft:#ececec;
+  --ink:#171717;--ink2:#4a4a4a;--muted:#6e6e6e;
+  --accent-soft:#f0f0f0;--row-bar:#f37321;--btn-hover:#f3f3f3;
+  --nav:#e7e7e7;--nav-line:#dcdcdc;--count-bg:#171717;--count-fg:#fff;--link:#1d5ec4;
+  --ok-bg:#e5efea;--ok-line:#accfbd;--ok:#0c723e;
+  --warn-bg:#fff3e6;--warn-line:#ffd5a0;--warn:#b94b08;
+  --bad-bg:#fce5e8;--bad-line:#f5a4ab;--bad:#c8101f;
+  --mono-bg:#1a1f28;--mono-line:#2b3342;--mono-ink:#e8edf5;
+  --pop:0 8px 24px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.08);
+  --t1:#fde4d0;--t2:#dbe8fb;--t3:#dcf1e4;--t4:#fbeccd;--t5:#ece3f8;--t6:#d8eef0;--t7:#fbdede;--tile-ink:#1b2028;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+:root.dark{
+  --canvas:#181818;--rail:#252526;--sheet:#1e1e1e;--subtle:#252526;--hover:#2a2d2e;
+  --line:#303031;--line-strong:#4a4a4c;--line-soft:#2a2a2b;
+  --ink:#d4d4d4;--ink2:#ccc;--muted:#9a9a9a;
+  --accent-soft:#33261c;--row-bar:#f07b32;--btn-hover:#2a2d2e;
+  --nav:#37373d;--nav-line:#454547;--count-bg:#d4d4d4;--count-fg:#1e1e1e;--link:#6da3f8;
+  --ok-bg:#1a2b21;--ok-line:#2f6b47;--ok:#5bd18b;
+  --warn-bg:#2d2515;--warn-line:#6b5320;--warn:#f0b45a;
+  --bad-bg:#331c1d;--bad-line:#6b3a3c;--bad:#f27b72;
+  --mono-bg:#141414;--mono-line:#303031;--mono-ink:#d4d4d4;
+  --pop:0 10px 28px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--canvas);color:var(--ink);font:13px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;word-break:keep-all;overflow-wrap:break-word}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.94em}
+
+/* The bar that drives the mock-up; not part of the product */
+.mock{flex:none;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 16px;background:#2b2b2b;color:#eee;font-size:12px}
+.mock b{font-weight:600}
+.mock .seg{display:flex;border:1px solid #555;border-radius:6px;overflow:hidden}
+.mock .seg button{padding:4px 10px}
+.mock .seg button[aria-pressed=true]{background:#eee;color:#171717}
+.mock label{display:flex;gap:6px;align-items:center}
+
+/* Shell */
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr)}
+.rail{background:var(--rail);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;padding:16px 10px 12px}
+.brand{display:flex;gap:9px;align-items:center;padding:0 8px 14px;font-weight:700;font-size:13.5px}
+.brand i{width:20px;height:20px;border-radius:6px;background:var(--ink)}
+.rail nav{flex:1;overflow:auto}
+.rail h2{font-size:11.5px;font-weight:600;color:var(--muted);padding:12px 8px 4px}
+.rail nav button{display:flex;width:100%;gap:9px;align-items:center;padding:6px 8px;border:1px solid transparent;border-radius:6px;font-weight:500;margin-bottom:1px}
+.rail nav button:hover{background:var(--hover)}
+.rail nav button[aria-current]{background:var(--nav);border-color:var(--nav-line);font-weight:600}
+.count{margin-inline-start:auto;background:var(--count-bg);color:var(--count-fg);border-radius:99px;padding:0 7px;font-size:11px;font-weight:600}
+.me{display:flex;gap:9px;align-items:center;padding:8px}
+.me i{width:32px;height:32px;border-radius:50%;background:var(--t2);color:var(--tile-ink);display:grid;place-items:center;font-style:normal;font-weight:700}
+.me div{min-width:0;font-size:12.5px;font-weight:600;line-height:1.35}.me span{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+main{background:var(--sheet);min-width:0;min-height:0;display:flex;flex-direction:column}
+
+/* Shared controls */
+.btn{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--sheet);border-radius:6px;padding:5px 11px;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--btn-hover)}
+.btn svg{width:14px;height:14px;color:var(--muted)}
+.chip{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:0 9px;font-size:11.5px;font-weight:500;line-height:19px;white-space:nowrap;color:var(--ink2)}
+.chip svg{width:12px;height:12px}
+.chip.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+.menu{position:relative}
+.menu ul{position:absolute;z-index:20;inset-inline-start:0;top:calc(100% + 4px);min-width:150px;list-style:none;padding:4px;background:var(--sheet);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop)}
+.menu li button{width:100%;padding:6px 9px;border-radius:5px;white-space:nowrap}
+.menu li button:hover{background:var(--hover)}.menu li [aria-checked=true]{font-weight:700}
+
+/* Store: roomy */
+.store{overflow:auto;flex:1}
+.wrap{max-width:1160px;margin:0 auto;padding:44px 40px 72px}
+.store h1{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.lead{margin-top:8px;font-size:15px;color:var(--ink2)}
+.find{display:flex;align-items:center;gap:12px;margin-top:24px;height:52px;padding:0 16px;border:1px solid var(--line-strong);border-radius:12px;background:var(--sheet)}
+.find:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.find svg{width:20px;height:20px;color:var(--muted)}
+.find input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
+.find input::placeholder{color:var(--muted)}
+kbd{font:500 12px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px}
+.types{display:flex;gap:6px;margin-inline-end:auto}
+.types button{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-weight:500;font-size:13.5px}
+.types button:hover{background:var(--btn-hover)}
+.types button[aria-pressed=true]{background:var(--nav);border-color:var(--line-strong);font-weight:600}
+.sec{display:flex;align-items:baseline;gap:10px;margin:40px 0 14px}
+.sec h2{font-size:18px;font-weight:700;letter-spacing:-.01em}.sec span{color:var(--muted);font-size:13px}
+.top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:14px;background:var(--subtle)}
+.top button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:20px 22px;border-radius:14px}
+.top button:hover{background:var(--hover)}
+.top .tile{grid-row:span 2}
+.top b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top span:last-child{color:var(--ink2);font-size:13px}
+.tile{width:44px;height:44px;flex:none;border-radius:11px;display:grid;place-items:center;color:var(--tile-ink);font-weight:700;font-size:16px;letter-spacing:-.02em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;padding:20px;border:1px solid var(--line);border-radius:14px;min-height:208px;transition:background-color .12s,border-color .12s}
+.card:hover{background:var(--subtle);border-color:var(--line-strong)}
+.card .head{display:flex;gap:12px;align-items:center}
+.card .head div{min-width:0}
+.card h3{font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.card .by{color:var(--muted);font-size:12.5px}
+.card p{margin:14px 0 16px;font-size:14px;line-height:1.6;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .foot{margin-top:auto;display:flex;gap:12px;align-items:center;color:var(--muted);font-size:12.5px}
+.card .foot>:last-child{margin-inline-start:auto}
+.empty{padding:64px 0;text-align:center;color:var(--ink2);font-size:15px}.empty .btn{margin-top:14px}
+
+/* Reader */
+.reader{overflow:auto;flex:1;scroll-padding-top:20px}
+.rwrap{max-width:1080px;margin:0 auto;padding:24px 40px 96px}
+.back{display:inline-flex;gap:6px;align-items:center;color:var(--ink2);font-weight:500;padding:4px 8px 4px 0}
+.back:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.rhead{display:flex;gap:18px;align-items:flex-start;margin:20px 0 24px}
+.rhead .tile{width:60px;height:60px;border-radius:15px;font-size:21px}
+.rhead h1{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.rhead p{margin-top:6px;font-size:15.5px;line-height:1.6;color:var(--ink2);max-width:680px}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line)}
+.tabs button{padding:9px 0;font-size:14px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:650;border-color:var(--ink)}
+.rgrid{display:grid;grid-template-columns:minmax(0,680px) 240px;justify-content:space-between;gap:56px;margin-top:28px}
+.md{font-size:16px;line-height:1.8;overflow-wrap:break-word}
+.md>*+*{margin-top:16px}
+.md h2{font-size:22px;line-height:1.35;letter-spacing:-.015em;margin-top:44px;font-weight:700}
+.md h3{font-size:17.5px;line-height:1.4;margin-top:30px;font-weight:700}
+.md h2:first-child{margin-top:0}
+.md ul,.md ol{padding-inline-start:24px}.md li+li{margin-top:6px}
+.md code{font:.88em var(--mono);background:var(--subtle);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.code{background:var(--mono-bg);color:var(--mono-ink);border:1px solid var(--mono-line);border-radius:10px;padding:16px 18px;overflow:auto;font:13px/1.7 var(--mono);margin:0;white-space:pre}
+.md .code{margin-top:20px}
+.md table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.6}
+.md th,.md td{text-align:start;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+aside h2{font-size:13px;font-weight:650;margin-bottom:10px}
+aside dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:13px}
+aside dt{color:var(--muted)}aside section+section{margin-top:32px}
+.toc{list-style:none;padding:0;font-size:13.5px}.toc a{display:block;padding:4px 0;color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.rbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px;color:var(--muted);font-size:13px}
+.seg2{display:flex;flex:none;border:1px solid var(--line);border-radius:7px;padding:2px}
+.seg2 button{padding:3px 12px;border-radius:5px;color:var(--ink2)}.seg2 button[aria-pressed=true]{background:var(--nav);color:var(--ink);font-weight:600}
+.files{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:24px}
+.files ul{list-style:none;padding:0}.files li button{display:flex;width:100%;gap:8px;align-items:center;padding:8px 10px;border-radius:7px}
+.files li button:hover:enabled{background:var(--hover)}.files li button[aria-pressed=true]{background:var(--nav);font-weight:600}.files li button:disabled{color:var(--muted);cursor:not-allowed}
+.files li span{min-width:0;overflow:hidden;text-overflow:ellipsis}.files li .chip{margin-inline-start:auto}
+.vers{list-style:none;padding:0;margin-top:12px;max-width:680px}.vers li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:16px;padding:16px 0;border-bottom:1px solid var(--line-soft);font-size:14px}.vers span{color:var(--muted);font-size:13px}
+
+/* Admin: dense */
+.ahead{padding:16px 24px 12px}
+.ahead h1{font-size:19px;font-weight:700;letter-spacing:-.025em;line-height:1.25}.ahead p{margin-top:3px;font-size:12.5px;color:var(--ink2)}
+.tool{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 12px}
+.tool .btn{font-size:12.5px}
+.q{display:flex;gap:7px;align-items:center;width:300px;border:1px solid var(--line);border-radius:6px;padding:0 10px}.q svg{width:14px;height:14px;color:var(--muted)}.q input{border:0;outline:0;background:none;flex:1;min-width:0;height:28px;font-size:12.5px}.q:focus-within{border-color:var(--ink)}
+.split{flex:1;min-height:0;display:flex;border-top:1px solid var(--line);overflow:hidden}
+.ledger{flex:1;min-width:0;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto}
+.audit{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;table-layout:fixed}
+.audit th{position:sticky;top:0;z-index:2;height:34px;background:var(--subtle);border-bottom:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted);text-align:start;padding:0 12px}
+.audit td{height:34px;padding:0 12px;border-bottom:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audit th:first-child,.audit td:first-child{padding-inline-start:24px}
+.audit .day td{position:sticky;top:34px;z-index:1;height:28px;background:var(--sheet);font-size:11.5px;font-weight:650;color:var(--ink2)}
+.audit .row{cursor:pointer}.audit .row:hover td{background:var(--hover)}
+.audit .row[aria-selected=true] td{background:var(--accent-soft)}.audit .row[aria-selected=true] td:first-child{box-shadow:inset 3px 0 var(--row-bar)}
+.audit .time{color:var(--muted)}.audit .act{font-weight:550}.audit .dim{color:var(--muted)}
+.pager{flex:none;display:flex;align-items:center;justify-content:space-between;height:38px;padding:0 24px;border-top:1px solid var(--line-soft)}
+.pager div{display:flex;gap:12px;color:var(--link)}.pager b{color:var(--ink)}
+.sheet{flex:none;width:380px;border-inline-start:1px solid var(--line);background:var(--subtle);display:flex;flex-direction:column;animation:in .1s cubic-bezier(.2,0,0,1)}
+@keyframes in{from{opacity:0;transform:translateX(24px)}}
+.sheet header{position:relative;padding:16px 48px 14px 20px;border-bottom:1px solid var(--line)}
+.sheet header h2{font-size:15.5px;font-weight:700;letter-spacing:-.015em;margin-top:8px}.sheet header p{font-size:12px;color:var(--muted)}
+.sheet .x{position:absolute;inset-inline-end:12px;top:12px;padding:6px;border-radius:6px}.sheet .x:hover{background:var(--hover)}
+.sheet .body{flex:1;overflow:auto;padding:16px 20px}
+.sheet h3{font-size:12px;font-weight:650;margin:22px 0 8px}.sheet h3:first-child{margin-top:0}
+.sheet dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:7px 8px;font-size:12.5px}.sheet dt{color:var(--muted)}.sheet dd{overflow-wrap:anywhere}
+.sheet footer{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
+.none{margin:auto;padding:60px;text-align:center;color:var(--ink2);font-size:14px}
+/* Below 1200px the rail is a 40px strip that floats open (ADR-0031) */
+@media(max-width:1199px){
+ .shell{grid-template-columns:40px minmax(0,1fr);position:relative}main{grid-column:2}
+ .rail{position:absolute;z-index:30;inset-block:0;inset-inline-start:0;width:40px;overflow:hidden;transition:width .16s}
+ .rail>*{width:220px;opacity:0}.rail:is(:hover,:focus-within){width:240px;box-shadow:var(--pop)}.rail:is(:hover,:focus-within)>*{opacity:1}
+ .rail::before{content:"»";position:absolute;top:12px;inset-inline-start:14px;font-size:18px}.rail:is(:hover,:focus-within)::before{content:none}
+}
+@media(max-width:1199px){.rgrid{gap:32px;grid-template-columns:minmax(0,1fr) 210px}.sheet{width:330px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ---- Options for three content types ---- */
+.tile svg{width:21px;height:21px}
+.k-skill{background:var(--t2)}.k-rule{background:var(--t4)}.k-doc{background:var(--t3)}
+.types .num{color:var(--muted);font-weight:400;margin-inline-start:4px}
+.kind{font-weight:600;color:var(--ink2)}
+/* A */
+.card{min-height:196px}.card .head>div{flex:1}
+/* B */
+.sec{justify-content:space-between}.sec .btn{align-self:center}
+.sec p{font-size:13.5px;color:var(--ink2);margin-top:2px}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+.rules button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 10px;border-bottom:1px solid var(--line)}
+.rules button:hover{background:var(--subtle)}
+.rules b{font-size:15px;font-weight:650}.rules p{grid-column:1/-1;font-size:13.5px;line-height:1.55;color:var(--ink2)}
+.rules span{color:var(--muted);font-size:12.5px;align-self:center}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:24px}
+.doc .paper{display:flex;flex-direction:column;height:236px;padding:24px 22px 18px;background:var(--subtle);border:1px solid var(--line);border-radius:4px 22px 4px 4px;transition:background-color .12s,border-color .12s}
+.doc:hover .paper{background:var(--hover);border-color:var(--line-strong)}
+.doc h3{font-size:17px;line-height:1.4;font-weight:700;letter-spacing:-.01em}
+.doc p{margin-top:10px;font-size:13.5px;line-height:1.6;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.doc .rev{margin-top:auto;font-size:12.5px;font-weight:600}
+.doc .under{display:flex;justify-content:space-between;padding:9px 2px 0;color:var(--muted);font-size:12.5px}
+/* C */
+.desk{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
+.list{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--line);background:var(--subtle)}
+.list .top2{padding:18px 16px 12px;border-bottom:1px solid var(--line)}
+.list h1{font-size:19px;font-weight:700;letter-spacing:-.025em}
+.list .find{height:40px;margin-top:12px;padding:0 12px;border-radius:8px;gap:8px}.list .find svg{width:16px;height:16px}.list .find input{font-size:14px}
+.list .types{margin:10px 0 0;gap:4px}.list .types button{padding:3px 10px;font-size:12.5px}
+.items{flex:1;overflow:auto;padding-bottom:20px}
+.items h2{font-size:12px;font-weight:600;color:var(--muted);padding:16px 16px 6px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 11px;width:100%;padding:10px 16px;border-inline-start:3px solid transparent}
+.item:hover{background:var(--hover)}.item[aria-current]{background:var(--sheet);border-color:var(--row-bar)}
+.item .tile{width:30px;height:30px;border-radius:8px;grid-row:span 2;margin-top:2px}.item .tile svg{width:16px;height:16px}
+.item b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item p{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane{overflow:auto;min-width:0}.pane .rwrap{max-width:980px;padding:28px 40px 96px}
+.pane .rgrid{grid-template-columns:minmax(0,680px) 180px;gap:40px}
+.pane .rhead{margin-top:0}.facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:18px;font-size:13px}.facts span{color:var(--muted);margin-inline-end:6px}
+.hint{display:grid;place-content:center;justify-items:center;height:100%;padding:40px;text-align:center;color:var(--ink2);font-size:15px;gap:6px}.hint b{color:var(--ink);font-size:18px}
+/* Readers by type */
+.rule .md{max-width:680px}
+.apply{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px 12px;padding:18px 20px;margin-bottom:28px;background:var(--subtle);border-radius:12px;font-size:14px}.apply dt{color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:200px minmax(0,680px);gap:56px;margin-top:28px}.dgrid aside{position:sticky;top:24px;align-self:start}
+.toc.nested a{padding:6px 0 6px 12px;border-inline-start:2px solid var(--line)}.toc.nested a:hover{border-color:var(--ink);text-decoration:none}
+@media(max-width:1199px){.dgrid{grid-template-columns:170px minmax(0,1fr);gap:36px}.desk{grid-template-columns:300px minmax(0,1fr)}.pane .rgrid{grid-template-columns:minmax(0,1fr)}.pane aside{display:none}}
+
+/* ---- Approval and management screens ---- */
+.audit.tall td{height:44px}.audit input,.item input{width:15px;height:15px;margin:0;display:block;accent-color:var(--ink)}
+.audit td:has(input),.audit th:first-child{overflow:visible}
+.audit b{font-weight:600}.audit .row .chip{vertical-align:middle}
+.ahead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.ahead .btn{flex:none}
+.btn:disabled{opacity:.45;cursor:default}.btn:disabled:hover{background:var(--sheet)}
+.btn.danger{color:var(--bad);border-color:var(--bad-line)}.btn.solid{background:#c0392b;color:#fff;border-color:transparent}.btn.solid:hover:enabled{background:#a93226}
+.tabs.wide{padding:0 24px}.tabs .num{color:var(--muted);font-weight:400;margin-inline-start:5px}
+.tabs.wide+.tool{padding-top:12px}
+.sheet{width:400px}.chips{display:flex;flex-wrap:wrap;gap:5px}.audit th{white-space:nowrap}
+.sheet header .btn{margin-top:10px;font-size:12.5px}
+textarea,.txt{width:100%;font:inherit;font-size:13px;color:inherit;background:var(--sheet);border:1px solid var(--line-strong);border-radius:6px;padding:8px 10px;resize:vertical}
+.reject{width:100%}.reject label{display:block;font-weight:600;margin-bottom:6px;font-size:12.5px}.reject div{display:flex;gap:8px;margin-top:8px}
+.warnbox{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-top:14px}.warnbox b{color:var(--warn)}
+.scope{display:grid;gap:7px;font-size:13px}.scope label{display:flex;gap:8px;align-items:center}.scope input{margin:0;accent-color:var(--ink)}.scope p{color:var(--ink2);font-size:12.5px;line-height:1.5}
+.chg{margin-top:14px}.chg:first-of-type{margin-top:0}.chg>div:first-child{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:12.5px;font-weight:600}
+.diff{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sheet);font-size:13px;line-height:1.6}
+.diff.codey{font:12px/1.7 var(--mono)}
+.diff p{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;padding:3px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.diff .add{background:var(--ok-bg)}.diff .del{background:var(--bad-bg)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pair h4{margin:0 0 8px;font-size:13px;color:var(--ink2)}
+.same{color:var(--muted);font-size:12.5px;margin-top:12px}
+.vlist{list-style:none;padding:0;font-size:12.5px}.vlist li{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px solid var(--line-soft)}.vlist .btn{margin-inline-start:auto;padding:2px 9px;font-size:12px}
+/* B: a whole page for one review */
+.review{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.review .left{overflow:auto;padding:22px 32px 60px}.review .left h1{font-size:24px;letter-spacing:-.02em;line-height:1.3;margin-top:10px}.review .left>.lead{font-size:14px;margin:6px 0 26px;max-width:680px}
+.review .left h2{font-size:16px;margin:28px 0 12px}.review .diff{font-size:14px}.review .diff.codey{font-size:12.5px}
+.review .left .inner{max-width:860px}
+.review .side{border-inline-start:1px solid var(--line);background:var(--subtle);display:flex;flex-direction:column;min-height:0}
+.side .body{flex:1;overflow:auto;padding:22px 20px}.side footer,.pane2 footer{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}
+.side h3,.pane2 h3{font-size:12.5px;font-weight:650;margin:22px 0 8px}.side h3:first-child{margin-top:0}
+.side dl,.pane2 dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:7px 8px;font-size:12.5px}.side dt,.pane2 dt{color:var(--muted)}
+/* C: queue and review pane */
+.pane2{display:flex;flex-direction:column;min-width:0;min-height:0}.pane2 .body{flex:1;overflow:auto;padding:26px 36px 48px}.pane2 .inner{max-width:780px}
+.pane2 h1{font-size:23px;letter-spacing:-.02em;line-height:1.3;margin:8px 0 18px}.pane2 dl{font-size:13px;grid-template-columns:96px minmax(0,1fr)}.pane2 h3{font-size:14px;margin:30px 0 10px}
+.pane2 footer{padding:14px 36px;background:var(--sheet)}.pane2 footer .btn{padding:7px 16px}
+.item .chip{font-size:11px;line-height:17px;padding:0 7px}.item .meta{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:3px;grid-column:2;white-space:nowrap;overflow:hidden}
+.list .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}.list .row1 .btn{padding:3px 9px;font-size:12px}
+.list .menu{margin-top:10px}.list .menu .btn{font-size:12.5px}
+.item.pick{grid-template-columns:auto auto minmax(0,1fr)}.item.pick .meta{grid-column:3}.item.pick input{grid-row:span 3;align-self:center}
+.titleline{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.dlg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(17,20,26,.56)}
+.dlg>div{width:min(440px,calc(100vw - 40px));background:var(--sheet);border-radius:12px;padding:22px;box-shadow:var(--pop)}
+.dlg h2{font-size:17px}.dlg p{margin:8px 0 14px;color:var(--ink2);line-height:1.6}.dlg label{font-weight:600;display:block;margin-bottom:6px}.dlg .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.dlg .re{font-size:12.5px;background:var(--subtle);border-radius:8px;padding:10px 12px;margin:12px 0 0}
+@media(max-width:1199px){.sheet{width:340px}.review{grid-template-columns:minmax(0,1fr) 300px}.pane2 .body{padding-inline:24px}.pane2 footer{padding-inline:24px}}
+
+.k-acc{background:var(--t5)}.sheet .dim,.pane2 .dim,h1 .dim{color:var(--muted);font-weight:400}
+</style>
+</head>
+<body>
+<div class="mock">
+  <b>시안 조작</b>
+  <div class="seg" id="plans" role="group" aria-label="시안"><button data-v="A">A안 한 목록</button><button data-v="B">B안 유형별 서가</button><button data-v="C">C안 목록과 본문</button></div>
+  <div class="seg" id="roles" role="group" aria-label="로그인한 사람"><button data-v="user">일반 사용자</button><button data-v="leader">그룹 관리자</button><button data-v="system">시스템 관리자</button></div>
+  <div class="seg" id="themes" role="group" aria-label="테마"><button data-v="light">라이트</button><button data-v="dark">다크</button></div>
+  <button id="reset" style="text-decoration:underline;text-underline-offset:3px">처음 상태로</button>
+  <span>모두 예시입니다. 규칙과 설계 문서는 아직 서버에 없습니다.</span>
+</div>
+<div class="shell">
+  <div class="rail">
+    <div class="brand"><i></i>Synapse Lab Console</div>
+    <nav id="nav" aria-label="메뉴"></nav>
+    <div class="me" id="me"></div>
+  </div>
+  <main id="main"></main>
+</div>
+<script>
+{
+const I={
+ book:'<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+ skill:'<path d="m7.5 4.3 9 5.1M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7l8.7 5 8.7-5M12 22V12"/>',
+ rule:'<path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+ doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5"/>',
+ user:'<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',ucheck:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 11l2 2 4-4"/><circle cx="9" cy="7" r="4"/>',send:'<path d="M12 22V12M3.3 7 12 12l8.7-5M21 13V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4M16 19l2 2 4-4"/>',gear:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',hist:'<path d="M3 12a9 9 0 1 0 9-9 9.7 9.7 0 0 0-6.7 2.7L3 8M3 3v5h5M12 7v5l4 2"/>',
+ users:'<path d="M18 21a8 8 0 0 0-16 0M22 20c0-3.4-2-6.5-4-8a5 5 0 0 0-.5-8.3"/><circle cx="10" cy="8" r="5"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',down:'<path d="m6 9 6 6 6-6"/>',back:'<path d="m15 18-6-6 6-6"/>',term:'<path d="m4 17 6-6-6-6M12 19h8"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const T={skill:'스킬',rule:'규칙',doc:'설계 문서'};
+// type, name, owner, description, version, date, scope, people (skills) | applies to (rules), sections
+const C=[
+['skill','pr-review','한지우','변경된 코드를 읽고 버그, 빠진 테스트, 보안 문제를 심각한 순서로 정리합니다.',7,'2026-12-21','전체 공유',24,[['언제 쓰나요','PR을 올리기 전이나 다른 사람의 PR을 검토할 때 씁니다. 바뀐 함수를 부르는 코드까지 따라가 실제로 문제가 되는 것만 남깁니다.'],['검토 순서',['변경된 파일과 PR 설명을 읽고 의도를 한 문장으로 적습니다.','바뀐 함수의 호출부를 모읍니다.','어떤 입력에서 어떤 잘못된 결과가 나오는지 함께 적습니다.']],['결과 형식','심각한 문제부터 파일과 줄 번호, 재현 조건, 고치는 방법을 적습니다.']]],
+['rule','커밋 메시지 규칙','한지우','제목은 50자 안에서 무엇을 바꿨는지 쓰고, 본문에는 이유를 씁니다.',4,'2026-12-20','전체 공유','모든 저장소',[['제목',['feat, fix, docs, refactor 중 하나로 시작합니다.','50자를 넘기지 않고 마침표를 찍지 않습니다.','이슈가 있으면 끝에 번호를 붙입니다.']],['본문','무엇을 바꿨는지보다 왜 바꿨는지를 씁니다. 코드를 보면 알 수 있는 내용은 반복하지 않습니다.'],['예외','자동으로 만들어진 병합 커밋에는 적용하지 않습니다.']]],
+['doc','결제 서비스 분리 설계','문도현','주문 서버에서 결제를 떼어 내는 이유, 새 경계, 데이터 이전 순서와 되돌리는 방법을 정리했습니다.',3,'2026-12-19','플랫폼팀',null,[['배경','주문 배포가 결제 장애로 이어진 일이 올해 세 번 있었습니다. 결제만 따로 배포하고 되돌릴 수 있어야 합니다.'],['목표와 범위',['결제 승인과 취소를 별도 서비스로 옮깁니다.','정산은 이번 범위에 넣지 않습니다.']],['구조','주문 서버는 결제 요청을 이벤트로 남기고, 결제 서비스가 처리한 뒤 결과 이벤트를 돌려줍니다. 두 서비스는 데이터베이스를 공유하지 않습니다.'],['데이터 이전',['두 저장소에 함께 씁니다.','읽기를 새 저장소로 옮깁니다.','2주 동안 차이가 없으면 옛 쓰기를 멈춥니다.']],['되돌리기','읽기 전환 뒤 오류율이 기준을 넘으면 설정 하나로 옛 저장소를 읽습니다.']]],
+['skill','drawing-checklist','배수현','설계 도면을 제출하기 전에 표제란, 개정 번호, 치수 누락을 확인하는 점검표를 만듭니다.',2,'2026-12-18','설계팀',9,[['언제 쓰나요','도면을 검도자에게 넘기기 직전에 씁니다.'],['확인 항목',['표제란과 개정 번호','기준 치수와 공차','레이어 이름']],['결과 형식','빠진 항목만 도면 번호와 함께 표로 정리합니다.']]],
+['rule','고객 정보 취급 규칙','오세린','프롬프트, 로그, 시험 데이터에 고객 이름과 연락처를 넣지 않습니다.',2,'2026-12-17','전체 공유','AI 도구를 쓰는 모든 작업',[['하지 않는 것',['고객 이름, 연락처, 계좌번호를 프롬프트에 붙여 넣지 않습니다.','오류 로그를 그대로 공유하지 않습니다.']],['대신 하는 것','값을 가짜 값으로 바꾼 뒤 사용합니다. 바꾼 값과 원래 값을 잇는 표는 만들지 않습니다.'],['실수했을 때','지운 뒤 바로 보안 담당자에게 알립니다. 늦게 알리는 것이 더 큰 문제입니다.']]],
+['doc','사내 검색 색인 설계','노은재','문서, 이슈, 코드 검색을 한 색인으로 합치는 구조와 권한에 맞게 결과를 거르는 방법입니다.',5,'2026-12-16','전체 공유',null,[['배경','검색 창이 세 곳으로 나뉘어 있어 같은 단어를 세 번 찾습니다.'],['색인 구조','문서마다 볼 수 있는 그룹을 함께 색인하고, 검색할 때 사용자의 그룹으로 거릅니다.'],['권한이 바뀔 때','그룹이 바뀌면 5분 안에 반영합니다. 그 전에는 원본을 열 때 다시 검사합니다.'],['남은 문제',['첨부 파일의 본문은 아직 찾지 못합니다.','삭제된 문서의 미리보기가 잠시 남습니다.']]]],
+['skill','meeting-minutes','오세린','회의 녹취나 메모에서 결정 사항, 담당자, 기한을 뽑아 사내 회의록 양식으로 옮깁니다.',4,'2026-12-14','전체 공유',19,[['언제 쓰나요','회의가 끝나고 녹취나 메모가 있을 때 씁니다.'],['순서',['결정 사항과 논의를 나눕니다.','담당자와 기한이 없는 항목을 되묻습니다.','양식에 맞춰 옮깁니다.']],['주의','말하지 않은 내용을 채워 넣지 않습니다.']]],
+['rule','CAD 레이어 이름 규칙','배수현','레이어 이름은 분야, 종류, 상태 순서로 쓰고 임의의 색을 쓰지 않습니다.',6,'2026-12-11','설계팀','신규 도면과 개정 도면',[['이름 형식','분야, 종류, 상태를 밑줄로 잇습니다. 예: `M_PIPE_NEW`'],['색과 선',['색은 레이어 기본값을 따릅니다.','굵은 선은 단면에만 씁니다.']],['예외','협력사가 준 도면은 원래 이름을 유지하고 앞에 `X_`를 붙입니다.']]],
+['skill','sql-explain','문도현','느린 쿼리의 실행 계획을 풀어 설명하고 인덱스 후보를 제안합니다.',3,'2026-12-10','전체 공유',16,[['언제 쓰나요','쿼리가 느린데 이유를 모를 때 실행 계획과 함께 넣습니다.'],['하지 않는 것','운영 데이터베이스에 접속하지 않고 인덱스를 직접 만들지 않습니다.'],['결과 형식','가장 오래 걸린 단계와 이유, 인덱스 후보, 확인 방법을 적습니다.']]],
+['doc','알림 재시도 설계','한지우','메일과 문자 발송이 실패했을 때 다시 보내는 간격, 포기하는 기준, 중복을 막는 방법입니다.',2,'2026-12-08','플랫폼팀',null,[['배경','발송 업체가 잠시 멈추면 알림이 사라졌습니다.'],['재시도 간격','1분, 5분, 30분, 2시간 뒤에 다시 보냅니다. 네 번 실패하면 멈추고 관리자에게 보입니다.'],['중복 방지','알림마다 고유 번호를 두고 같은 번호는 한 번만 성공으로 기록합니다.']]],
+['rule','API 오류 응답 규칙','노은재','모든 오류는 코드, 메시지, 세부 정보의 같은 형식으로 답하고 내부 정보를 넣지 않습니다.',3,'2026-12-05','플랫폼팀','서버 API',[['형식','`code`, `message`, `details` 세 가지만 씁니다.'],['넣지 않는 것',['스택 추적과 쿼리','요청에 들어 있던 값','내부 서버 이름']],['상태 코드','입력이 잘못되면 422, 권한이 없으면 403, 다른 사람이 먼저 바꿨으면 409입니다.']]],
+['doc','도면 보관소 이전 설계','배수현','파일 서버의 도면을 새 보관소로 옮기는 순서와 기존 링크를 유지하는 방법입니다.',1,'2026-12-02','설계팀',null,[['배경','파일 서버의 지원이 내년에 끝납니다.'],['이전 순서',['최근 1년 도면부터 옮깁니다.','옮긴 도면은 옛 위치에서 읽기만 허용합니다.','나머지를 분기별로 옮깁니다.']],['링크 유지','옛 경로를 새 위치로 이어 주는 표를 3년 동안 유지합니다.']]],
+['skill','deploy-helper','노은재','배포 전에 확인할 항목을 차례로 묻습니다.',2,'2026-11-18','전체 공유',2,[['언제 쓰나요','배포 직전에 씁니다.']]]
+].map((a,i)=>({i,k:a[0],n:a[1],by:a[2],d:a[3],v:a[4],on:a[5],s:a[6],x:a[7],b:a[8]}));
+const p=new URLSearchParams(location.search);
+const S={plan:'ABC'.includes(p.get('plan')||'A')?(p.get('plan')||'A'):'A',theme:p.get('theme')==='dark'?'dark':'light',role:['user','leader','system'].includes(p.get('role'))?p.get('role'):'user',page:p.get('page')||'home',sel:p.get('sel'),mode:p.get('mode')||'read',kind:'all',atab:'계정',st:'all',aq:'',rej:p.has('rej'),why:'',multi:p.has('multi'),dlg:p.get('dlg'),open:p.has('open')?+p.get('open'):null,q:'',type:'all',scope:'all',sort:'recent',tab:'body'};
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const code=s=>s.replace(/`([^`]+)`/g,'<code>$1</code>');
+const tile=c=>`<span class="tile k-${c.k}" aria-hidden="true">${ic(c.k)}</span>`;
+const ver=c=>c.k==='doc'?`${c.v}차 개정`:`버전 ${c.v}`;
+const chipS=c=>c.s==='전체 공유'?'':`<span class="chip">${ic('users')}${c.s}</span>`;
+const menu=(key,label,o)=>`<div class="menu"><button class="btn" data-menu aria-haspopup="menu" aria-expanded="false">${label}: ${o.find(x=>x[0]===S[key])[1]}${ic('down')}</button><ul role="menu" hidden>${o.map(x=>`<li><button role="menuitemradio" aria-checked="${x[0]===S[key]}" data-set="${key}" data-v="${x[0]}">${x[1]}</button></li>`).join('')}</ul></div>`;
+const menus=()=>menu('scope','공유 범위',[['all','전체'],['org','전체 공유'],['group','내 그룹']])+menu('sort','정렬',[['recent','최신순'],['name','이름순']]);
+const find=ph=>`<label class="find">${ic('search')}<input id="q" type="search" aria-label="${ph}" placeholder="${ph}" value="${esc(S.q)}"><kbd>/</kbd></label>`;
+const mine=c=>(c.s==='전체 공유'||c.s===me().g)&&!off(c)&&!out(c)&&!mstate[c.i]?.gone;
+const hit=k=>C.filter(c=>mine(c)&&(k==='all'||c.k===k)&&(S.scope==='all'||(S.scope==='org')===(c.s==='전체 공유'))&&c.n.toLowerCase().includes(S.q.trim().toLowerCase())).sort((a,b)=>S.sort==='name'?a.n.localeCompare(b.n,'ko'):a.on<b.on?1:-1);
+const pills=()=>`<div class="types" role="group" aria-label="콘텐츠 유형"><button data-set="type" data-v="all" aria-pressed="${S.type==='all'}">전체</button>${Object.keys(T).map(k=>`<button data-set="type" data-v="${k}" aria-pressed="${S.type===k}">${T[k]}<span class="num">${C.filter(c=>c.k===k&&(S.plan==='C'&&S.mode==='manage'?manageable().includes(c):mine(c))).length}</span></button>`).join('')}</div>`;
+const empty='<div class="empty">조건에 맞는 콘텐츠가 없습니다. 이름을 줄여서 검색하거나 필터를 지워 보세요.<br><button class="btn" data-clear>검색과 필터 지우기</button></div>';
+
+const card=(c,kind)=>`<button class="card" data-open="${c.i}"><span class="head">${tile(c)}<div><h3>${c.n}</h3><span class="by">${kind?`<span class="kind">${T[c.k]}</span>, `:''}${c.by}</span></div></span><p>${c.d}</p><span class="foot"><span class="num">${ver(c)}</span><span class="num">${c.on}</span>${chipS(c)||'<span></span>'}</span></button>`;
+const grid=(l,kind)=>`<div class="grid">${l.map(c=>card(c,kind)).join('')}</div>`;
+const rules=l=>`<div class="rules">${l.map(c=>`<button data-open="${c.i}"><b>${c.n}</b>${chipS(c)||`<span>${c.s}</span>`}<p>${c.d}</p></button>`).join('')}</div>`;
+const docs=l=>`<div class="docs">${l.map(c=>`<button class="doc" data-open="${c.i}"><span class="paper"><h3>${c.n}</h3><p>${c.d}</p><span class="rev num">${ver(c)}</span></span><span class="under"><span>${c.by}, ${c.s}</span><span class="num">${c.on}</span></span></button>`).join('')}</div>`;
+const show={skill:l=>grid(l),rule:rules,doc:docs};
+const about={skill:'에이전트가 실행하는 작업 방법',rule:'일할 때 지켜야 하는 기준',doc:'무엇을 왜 그렇게 만들었는지에 대한 기록'};
+const wrap=(h,l,b,x='')=>`<div class="store"><div class="wrap"><div class="titleline"><h1>${h}</h1>${x}</div><p class="lead">${l}</p>${b}</div></div>`;
+
+/* ---------- people, requests and management ---------- */
+const RO={user:{n:'오세린',id:'serin.oh',r:'일반 사용자',g:'플랫폼팀'},leader:{n:'배수현',id:'suhyeon.bae',r:'그룹 관리자(설계팀)',g:'설계팀'},system:{n:'문도현',id:'dohyun.moon',r:'시스템 관리자',g:'플랫폼팀'}};
+const me=()=>RO[S.role],boss=()=>S.role!=='user',sys=()=>S.role==='system';
+// Account and group requests. Group administrators see only sign-ups to their own group.
+const ACC=[
+ {k:'신규',t:'계정',n:'차지호',id:'jiho.cha',g:'설계팀',at:'2026-12-23 09:41',dept:'기계설계',why:'도면 점검 스킬과 레이어 규칙을 업무에 쓰려고 합니다.'},
+ {k:'재신청',t:'계정',n:'고민서',id:'minseo.ko',g:'설계팀',at:'2026-12-22 16:08',dept:'배관설계',why:'협력사 도면을 검토할 때 쓰려고 합니다.',prev:'사용 목적이 비어 있어 반려했습니다.'},
+ {k:'신규',t:'계정',n:'서태윤',id:'taeyun.seo',g:'플랫폼팀',at:'2026-12-22 14:30',dept:'플랫폼개발',why:'PR 검토와 릴리스 노트 작성에 씁니다.'},
+ {k:'기기 초기화',t:'계정',n:'임가온',id:'gaon.lim',at:'2026-12-22 11:17',dept:'품질',why:'업무용 PC를 교체해 기존 기기를 쓸 수 없습니다.',sys:1},
+ {k:'그룹 생성',t:'그룹',n:'데이터분석팀',by:'노은재(eunjae.noh)',at:'2026-12-21 17:25',why:'분석용 쿼리와 규칙을 팀 안에서만 공유하려고 합니다.',sys:1},
+ {k:'폐기',t:'계정',n:'유하준',id:'hajun.yoo',at:'2026-12-20 10:02',dept:'구매',why:'퇴사로 계정을 정리합니다.',own:'스킬 2개',sys:1}
+].map((r,i)=>({...r,key:'a'+i}));
+const DEP=[
+ {k:'변경',t:'skill',n:'drawing-checklist',by:'정하린(harin.jung)',own:'배수현',g:'설계팀',at:'2026-12-23 10:55',v:'버전 3',base:'버전 2',note:'공차 표기 누락을 함께 확인합니다.',scr:1,contrib:1,ch:[['SKILL.md','변경',[' ','- 표제란과 개정 번호'],[' ','- 기준 치수'],['+','- 공차 표기']],['scripts/check.sh','변경',['-','grep -c "DIM" "$1"'],['+','grep -cE "DIM|TOL" "$1"']]]},
+ {k:'신규',t:'skill',n:'bolt-torque-table',by:'서도윤(doyun.seo)',own:'서도윤',g:'설계팀',at:'2026-12-22 15:12',v:'첫 버전',note:'볼트 규격별 조임 토크를 표로 찾아 줍니다.',ch:[['SKILL.md','추가',['+','볼트 규격과 재질을 묻고 표에서 조임 토크를 찾습니다.'],['+','표에 없는 규격은 추정하지 않고 없다고 답합니다.']],['references/torque.csv','추가',['+','규격,재질,토크(N·m)'],['+','M8,SCM435,30']]]},
+ {k:'신규',t:'skill',n:'log-summarizer',by:'노은재(eunjae.noh)',own:'노은재',g:'전체 공유',at:'2026-12-22 13:40',v:'첫 버전',note:'긴 서버 로그를 시간대별로 요약합니다.',scr:1,warn:'내부 주소 형식 (scripts/fetch.sh 6번째 줄)',ch:[['SKILL.md','추가',['+','로그 파일을 시간대별로 나누고 오류를 묶어 요약합니다.']],['scripts/fetch.sh','추가',['+','#!/usr/bin/env bash'],['+','curl -s "$LOG_HOST/today.log"']]]},
+ {k:'변경',t:'rule',n:'고객 정보 취급 규칙',by:'오세린(serin.oh)',own:'오세린',g:'전체 공유',at:'2026-12-22 09:20',v:'버전 3',base:'버전 2',to:'AI 도구를 쓰는 모든 작업',note:'화면 캡처도 금지 대상에 넣었습니다.',ch:[['하지 않는 것','변경',[' ','고객 이름, 연락처, 계좌번호를 프롬프트에 붙여 넣지 않습니다.'],['-','오류 로그를 그대로 공유하지 않습니다.'],['+','오류 로그와 화면 캡처를 그대로 공유하지 않습니다.']],['실수했을 때','변경',['-','지운 뒤 바로 보안 담당자에게 알립니다.'],['+','지운 뒤 1시간 안에 보안 담당자에게 알립니다.']]],same:1},
+ {k:'신규',t:'rule',n:'도면 번호 규칙',by:'정하린(harin.jung)',own:'정하린',g:'설계팀',at:'2026-12-21 14:48',v:'첫 버전',to:'신규 도면',note:'프로젝트마다 다르던 번호 형식을 하나로 맞춥니다.',ch:[['번호 형식','추가',['+','프로젝트, 분야, 일련번호를 붙임표로 잇습니다.'],['+','일련번호는 네 자리로 씁니다.']],['예외','추가',['+','협력사 도면은 원래 번호를 유지합니다.']]]},
+ {k:'변경',t:'doc',n:'도면 보관소 이전 설계',by:'배수현(suhyeon.bae)',own:'배수현',g:'설계팀',at:'2026-12-21 11:03',v:'2차 개정',base:'1차 개정',note:'이전 기간을 분기에서 월 단위로 줄였습니다.',ch:[['이전 순서','변경',[' ','최근 1년 도면부터 옮깁니다.'],['-','나머지를 분기별로 옮깁니다.'],['+','나머지를 매월 마지막 주에 옮깁니다.']]],same:2},
+ {k:'변경',t:'doc',n:'결제 서비스 분리 설계',by:'문도현(dohyun.moon)',own:'문도현',g:'플랫폼팀',at:'2026-12-20 18:22',v:'4차 개정',base:'3차 개정',note:'되돌리기 기준을 수치로 적었습니다.',ch:[['되돌리기','변경',['-','오류율이 기준을 넘으면 설정 하나로 옛 저장소를 읽습니다.'],['+','오류율이 5분 동안 1%를 넘으면 설정 하나로 옛 저장소를 읽습니다.']],['남은 문제','추가',['+','정산 배치가 옛 저장소를 읽는 시점을 정해야 합니다.']]],same:4},
+ {k:'폐기',t:'skill',n:'commit-helper',by:'한지우(jiwoo.han)',own:'한지우',g:'전체 공유',at:'2026-12-19 16:35',v:'버전 4',note:'커밋 메시지 규칙으로 대체되어 더 쓰지 않습니다.',sys:1,ch:[]}
+].map((r,i)=>({...r,key:'d'+i}));
+const done=new Set(),picks=new Set();
+const accs=()=>ACC.filter(r=>!done.has(r.key)&&(sys()||(!r.sys&&r.g===me().g)));
+const deps=()=>DEP.filter(r=>!done.has(r.key)&&(sys()||(!r.sys&&r.g===me().g)));
+const KC={'신규':'ok','재신청':'warn','변경':'warn','기기 초기화':'warn','그룹 생성':'ok','폐기':'bad','추가':'ok','삭제':'bad'};
+const kc=k=>`<span class="chip ${KC[k]}">${k}</span>`;
+const canPick=r=>r.k!=='기기 초기화';
+const box=r=>canPick(r)?`<input type="checkbox" data-pick="${r.key}" aria-label="${r.n} 선택" ${picks.has(r.key)?'checked':''}>`:'';
+const signs=r=>[r.warn?'<span class="chip warn">경고 1건</span>':'',r.scr?`<span class="chip">${ic('term')}스크립트</span>`:''].filter(Boolean).join(' ')||'<span class="dim">-</span>';
+const dl=a=>`<dl>${a.filter(x=>x&&x[1]).map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl>`;
+const mask=r=>dl([['신청 시각',r.at],['부서',r.dept],['신청 그룹',r.g],['이메일',r.id[0]+'***@***.kr'],['전화번호','+82 10-****-**'+(20+r.id.length)],['사용 목적',r.why],['약관 동의','2026-12-21-v1']]);
+const accBody=r=>r.t==='그룹'?dl([['요청자',r.by],['요청 시각',r.at],['요청 이유',r.why],['그룹 관리자','요청자로 지정 희망']])
+ :(r.prev?`<div class="warnbox" style="margin:0 0 16px"><b>이전 반려 사유</b><br>${r.prev}</div>`:'')+(r.k==='폐기'?dl([['신청 시각',r.at],['부서',r.dept],['폐기 사유',r.why],['소유 콘텐츠',r.own]])+'<h3>소유 콘텐츠 처리</h3><div class="scope"><label><input type="radio" name="own" checked> 함께 폐기</label><label><input type="radio" name="own"> 다른 사용자에게 이관</label></div>':r.k==='기기 초기화'?dl([['요청 시각',r.at],['부서',r.dept],['등록 기기','업무용 PC (Windows)'],['요청 이유',r.why]]):mask(r));
+const lines=(l,code)=>`<div class="diff ${code?'codey':''}">${l.map(x=>`<p class="${x[0]==='+'?'add':x[0]==='-'?'del':''}"><span>${x[0]}</span><span>${esc(x[1])}</span></p>`).join('')}</div>`;
+const what=r=>r.t==='skill'?'바뀐 파일':r.t==='rule'?'바뀐 조항':'바뀐 절';
+const changes=(r,side)=>!r.ch.length?'':r.ch.map(([f,st,...l])=>`<div class="chg"><div>${kc(st)}<span class="${r.t==='skill'?'mono':''}">${f}</span></div>${side&&r.t==='rule'&&r.base?`<div class="pair"><div><h4>지금 (${r.base})</h4>${lines(l.filter(x=>x[0]!=='+'))}</div><div><h4>요청 (${r.v})</h4>${lines(l.filter(x=>x[0]!=='-'))}</div></div>`:lines(l,r.t==='skill')}</div>`).join('')+(r.same?`<p class="same">바뀌지 않은 ${r.t==='doc'?'절':'조항'} ${r.same}개는 표시하지 않았습니다.</p>`:'');
+const depInfo=r=>dl([['게시자',r.by],['소유자',r.own],[r.t==='doc'?'개정':'버전',r.v+(r.base?`, 비교 기준 ${r.base}`:'')],['적용 대상',r.to],['요청 시각',r.at],[r.k==='폐기'?'폐기 사유':'변경 내용',r.note]]);
+const depWarn=r=>(r.contrib?'<div class="warnbox"><b>소유자가 아닌 사용자의 버전</b><br>소유자의 별도 승인 없이 결재자가 결정합니다.</div>':'')+(r.warn?`<div class="warnbox"><b>비밀 정보 검사 경고 1건</b><br>${r.warn}. 발견된 값은 저장하지 않습니다.</div>`:'');
+const depScope=r=>r.k==='폐기'?'':`<h3>공유 범위</h3><div class="scope">${sys()?`<label><input type="radio" name="sc" ${r.g==='전체 공유'?'checked':''}> 전체 공유</label><label><input type="radio" name="sc" ${r.g!=='전체 공유'?'checked':''}> 지정 그룹${r.g!=='전체 공유'?`: ${r.g}`:''}</label>`:`<p><b>${r.g}</b>에만 배포합니다. 다른 그룹의 결재와는 따로 처리됩니다.</p>`}</div>`;
+const foot=r=>S.rej?`<div class="reject"><label for="why">반려 사유</label><textarea id="why" rows="3" placeholder="신청자에게 그대로 보입니다">${esc(S.why)}</textarea><div><button class="btn danger" id="rejok" data-act="reject" ${S.why.trim()?'':'disabled'}>반려 확정</button><button class="btn" data-act="unrej">취소</button></div></div>`
+ :r.k==='폐기'?'<button class="btn danger" data-act="del">폐기 승인</button><button class="btn" data-act="rej">반려 사유 입력</button>':'<button class="btn" data-act="ok">승인 확정</button><button class="btn" data-act="rej">반려 사유 입력</button>';
+const chipsOf=r=>`<div class="chips">${kc(r.k)}${r.ch?`<span class="chip">${T[r.t]}</span>`:''}</div>`;
+const title=r=>r.id?`${r.n} <span class="dim">(${r.id})</span>`:r.n;
+const X=`<button class="x" data-act="close" aria-label="상세 닫기"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+const reqs=()=>S.page==='acct'?accs():deps();
+const cur=()=>reqs().find(r=>r.key===S.sel);
+const none='이 시안의 요청을 모두 처리했습니다. 위쪽의 처음 상태로를 누르면 되돌립니다.';
+const filt=l=>l.filter(r=>S.kind==='all'||r.k===S.kind).filter(r=>(S.plan==='C'||S.page==='deploy')&&S.page==='deploy'&&S.type!=='all'?r.t===S.type:true).filter(r=>!S.aq||(r.n+(r.id||'')+(r.by||'')).includes(S.aq));
+const kinds=l=>menu('kind','구분',[['all','전체'],...[...new Set([...l.map(r=>r.k),...(S.kind!=='all'?[S.kind]:[])])].map(k=>[k,k])]);
+const q=ph=>`<label class="q">${ic('search')}<input id="aq" aria-label="${ph}" placeholder="${ph}" value="${esc(S.aq)}"></label>`;
+const bulk=()=>`<button class="btn" data-act="bulk" ${picks.size?'':'disabled'}>선택 승인 (${picks.size})</button>`;
+// columns: [heading, width, cell]
+const tbl=(cols,l,sel,attr,empty)=>`<div class="scroll"><table class="audit tall"><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${l.length?l.map(r=>`<tr class="row" tabindex="0" ${attr}="${r.key??r.i}" aria-selected="${(r.key??r.i)===sel}">${cols.map(c=>`<td>${c[2](r)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}" style="text-align:center;white-space:normal;height:120px">${empty}</td></tr>`}</tbody></table></div><div class="pager"><span></span><div class="num"><b>1</b></div></div>`;
+const pickCol=['선택','62px',box];
+const accCols=()=>[pickCol,['이름','30%',r=>`<b>${title(r)}</b>`],['구분','110px',r=>kc(r.k)],['신청 그룹','18%',r=>r.g||'<span class="dim">-</span>'],['내용','',r=>`<span class="dim">${r.why}</span>`],['신청 시각','136px',r=>`<span class="dim num">${r.at}</span>`]];
+const dn=['이름','26%',r=>`<b>${r.n}</b>`],dk=['구분','84px',r=>kc(r.k)],db=h=>[h,'20%',r=>r.by],ds=['공유 범위','14%',r=>r.g],dt=['요청 시각','136px',r=>`<span class="dim num">${r.at}</span>`];
+const depCols={all:()=>[pickCol,dn,['유형','84px',r=>T[r.t]],['구분','74px',r=>kc(r.k)],['게시자','11%',r=>r.by.split('(')[0]],['검토 결과','',signs],dt],skill:()=>[pickCol,dn,dk,db('게시자'),ds,['검토 결과','',signs],dt],rule:()=>[pickCol,dn,dk,db('게시자'),ds,['적용 대상','',r=>r.to],dt],doc:()=>[pickCol,dn,dk,db('작성자'),ds,['바뀐 절','',r=>r.ch.map(c=>c[0]).join(', ')],dt]};
+const sheet=(h,b,f,l)=>`<section class="sheet" aria-label="${l}"><header>${h}${X}</header><div class="body">${b}</div>${f?`<footer>${f}</footer>`:''}</section>`;
+const page=(h,p,tool,left,right,tabs='')=>`<div class="ahead"><div><h1>${h}</h1><p>${p}</p></div>${tool[0]}</div>${tabs}<div class="tool">${tool[1]}</div><div class="split"><div class="ledger" id="led">${left}</div>${right}</div>`;
+const T1={acct:['계정·그룹 결재',()=>sys()?'가입, 재신청, 기기 초기화, 폐기와 그룹 요청을 결정합니다.':`${me().g}에 들어온 가입 신청을 결정합니다.`],deploy:['배포 결재',()=>sys()?'스킬, 규칙, 설계 문서의 새 버전과 폐기 요청을 결정합니다.':`${me().g}에 배포할 스킬, 규칙, 설계 문서를 결정합니다.`]};
+const tabBar=(key,o)=>`<div class="tabs wide" role="tablist">${o.map(x=>`<button role="tab" data-set="${key}" data-v="${x[0]}" aria-selected="${S[key]===x[0]}">${x[1]}<span class="num">${x[2]}</span></button>`).join('')}</div>`;
+const accList=()=>filt(accs()).filter(r=>S.plan!=='B'||!sys()||r.t===S.atab);
+const ledAcct=()=>tbl(accCols(),accList(),S.sel,'data-req',accs().length?'조건에 맞는 요청이 없습니다.':none);
+const ledDep=()=>tbl(depCols[S.plan==='B'?S.type:'all'](),filt(deps()),S.sel,'data-req',deps().length?'처리할 요청이 없습니다.':none);
+function approve(){
+ const [h,p]=T1[S.page],r=cur(),acct=S.page==='acct';
+ if(S.plan==='C')return deskReq(h,r);
+ if(S.plan==='B'&&!acct&&r)return `<div class="review"><div class="left"><div class="inner"><button class="back" data-act="close">${ic('back')}배포 결재</button><div class="chips" style="margin-top:14px">${chipsOf(r)}</div><h1>${r.n}</h1><p class="lead">${r.note}</p>${r.ch.length?`<h2>${what(r)} ${r.ch.length}개</h2>${changes(r,true)}<p class="same">검토할 때 본문을 연 기록이 감사 로그에 남습니다.</p>`:'<p>폐기하면 둘러보기에서 사라지고 새로 받을 수 없습니다. 이미 받은 파일은 회수되지 않습니다.</p>'}</div></div><section class="side" aria-label="결정"><div class="body"><h3>요청 정보</h3>${depInfo({...r,note:''})}${depWarn(r)}${depScope(r)}</div><footer>${foot(r)}</footer></section></div>`;
+ const tabs=S.plan!=='B'?'':acct?(sys()?tabBar('atab',['계정','그룹'].map(k=>[k,k,accs().filter(r=>r.t===k).length])):''):tabBar('type',Object.keys(T).map(k=>[k,T[k],deps().filter(r=>r.t===k).length]));
+ const tool=S.plan==='A'&&!acct?menu('type','유형',[['all','전체'],...Object.entries(T)]):'';
+ return page(h,p(),[bulk(),tool+kinds(acct?accs():deps())+q(acct?'아이디, 이름 검색':'이름, 게시자 검색')],acct?ledAcct():ledDep(),
+  !r?'':acct?sheet(chipsOf(r)+`<h2>${title(r)}</h2>`,accBody(r),foot(r),'요청 상세'):sheet(chipsOf(r)+`<h2>${r.n}</h2>`,depInfo(r)+depWarn(r)+depScope(r)+(r.ch.length?`<h3>${what(r)}</h3>${changes(r)}`:''),foot(r),'요청 상세'),tabs);
+}
+const reqItems=()=>{const l=filt(reqs());return l.length?l.map(r=>`<button class="item ${S.multi?'pick':''}" data-req="${r.key}" ${r.key===S.sel?'aria-current="true"':''}>${S.multi?(box(r)||'<span></span>'):''}<span class="tile ${r.ch?'k-'+r.t:'k-acc'}">${ic(r.ch?r.t:r.t==='그룹'?'users':'user')}</span><b>${r.n}</b><p>${r.ch?r.note:r.why}</p><span class="meta">${kc(r.k)}${r.warn?'<span class="chip warn">경고 1건</span>':''}<span class="num">${r.at.slice(5)}</span></span></button>`).join(''):`<div class="empty" style="padding:40px 20px;font-size:13.5px">${reqs().length?'조건에 맞는 요청이 없습니다.':none}</div>`};
+function deskReq(h,r){
+ const acct=S.page==='acct';
+ return `<div class="desk"><section class="list" aria-label="요청 목록"><div class="top2"><div class="row1"><h1>${h}</h1>${S.multi?bulk():''}<button class="btn" data-act="multi">${S.multi?'선택 끝내기':'여러 개 선택'}</button></div><label class="find">${ic('search')}<input id="aq" aria-label="요청 검색" placeholder="이름으로 찾기" value="${esc(S.aq)}"></label><div style="display:flex;gap:8px">${acct?'':menu('type','유형',[['all','전체'],...Object.entries(T)])}${kinds(reqs())}</div></div><div class="items">${reqItems()}</div></section>
+ ${r?`<section class="pane2" aria-label="요청 검토"><div class="body"><div class="inner">${chipsOf(r)}<h1>${title(r)}</h1>${acct?accBody(r):depInfo(r)+depWarn(r)+(r.ch.length?`<h3>${what(r)} ${r.ch.length}개</h3>${changes(r)}`:'')+depScope(r)}</div></div><footer>${foot(r)}</footer></section>`:`<div class="hint"><b>검토할 요청을 고르세요</b>승인하거나 반려하면 다음 요청이 이어서 열립니다.</div>`}</div>`;
+}
+// Management: a group administrator sees the content of their own group only.
+const M={1:{},3:{pend:1},5:{},6:{blk:1},2:{pend:1},4:{pend:1},11:{pend:1},12:{off:1}};
+const mstate={};const off=c=>mstate[c.i]?.off??!!M[c.i]?.off,blk=c=>mstate[c.i]?.blk??(M[c.i]?.blk||0),out=c=>!!mstate[c.i]?.out;
+const manageable=()=>C.filter(c=>!mstate[c.i]?.gone&&(sys()||c.s===me().g));
+const mlist=()=>manageable().filter(c=>(S.plan==='B'?c.k===S.page:S.type==='all'||c.k===S.type)&&(S.st==='all'||(S.st==='off')===off(c))&&(!S.aq||(c.n+c.by).includes(S.aq))&&(S.plan!=='C'||c.n.toLowerCase().includes(S.q.trim().toLowerCase())));
+const stChip=c=>off(c)?'<span class="chip">비활성화</span>':out(c)?`<span class="chip warn">${me().g} 제외</span>`:'<span class="chip ok">활성화</span>';
+const mchips=c=>(blk(c)?` <span class="chip bad">차단 ${blk(c)}</span>`:'')+(M[c.i]?.pend?' <span class="chip">변경 대기 1건</span>':'');
+const mcols=()=>[['이름','28%',c=>`<b>${c.n}</b>`],...(S.plan==='B'?[]:[['유형','92px',c=>T[c.k]]]),['소유자','14%',c=>c.by],[S.page==='doc'?'개정':'버전','',c=>`<span class="num">${c.v}</span>${mchips(c)}`],...(S.page==='rule'?[['적용 대상','18%',c=>c.x]]:[]),['공유 범위','14%',c=>c.s],['상태','110px',stChip]];
+const mbody=c=>dl([['유형',T[c.k]],['소유자',c.by],['공유 범위',out(c)?'없음':c.s],['적용 대상',c.k==='rule'?c.x:''],['상태',off(c)?'비활성화':'활성화'],['다운로드',c.k==='skill'&&c.x?`최근 30일 ${c.x}명`:'']])+`<h3>${c.k==='doc'?'개정':'버전'}</h3><ul class="vlist">${Array.from({length:Math.min(c.v,3)},(_,j)=>{const b=j===1&&blk(c);return `<li><b class="num">${c.k==='doc'?`${c.v-j}차`:`버전 ${c.v-j}`}</b>${j===0?'<span class="dim">사용 중</span>':''}${b?'<span class="chip bad">차단됨</span>':''}${sys()?`<button class="btn" data-act="${b?'unblock':'block'}">${b?'차단 해제':'버전 차단'}</button>`:''}</li>`}).join('')}</ul>${M[c.i]?.pend?'<p class="same">변경 1건이 배포 결재를 기다립니다. 지금 쓰는 버전은 그대로입니다.</p>':''}`;
+const mfoot=c=>sys()?`<button class="btn" data-act="owner">소유자 변경</button><button class="btn" data-act="toggle">${off(c)?'활성화':'비활성화'}</button><button class="btn danger" data-act="gone">폐기</button>`:`<button class="btn" data-act="out">${out(c)?`${me().g} 배포 포함`:`${me().g} 배포 제외`}</button>`;
+const ledMan=()=>tbl(mcols(),mlist(),S.open,'data-man','조건에 맞는 콘텐츠가 없습니다.');
+const rw=()=>`<div class="seg2" role="group" aria-label="보기"><button data-set="mode" data-v="read" aria-pressed="${S.mode==='read'}">읽기</button><button data-set="mode" data-v="manage" aria-pressed="${S.mode==='manage'}">관리</button></div>`;
+function manage(){
+ const c=manageable().find(x=>x.i===S.open);
+ const h=S.plan==='B'?T[S.page]:'콘텐츠 관리',p=sys()?'버전을 차단하거나 소유자를 바꾸고, 쓰지 않는 콘텐츠를 폐기합니다.':`${me().g}에 배포된 콘텐츠를 확인하고 배포에서 제외하거나 포함합니다.`;
+ return page(h,p,[S.plan==='B'?rw():'',(S.plan==='A'?menu('type','유형',[['all','전체'],...Object.entries(T)]):'')+menu('st','상태',[['all','전체'],['on','활성화'],['off','비활성화']])+q('이름, 소유자 검색')],ledMan(),c?sheet(`<div class="chips">${stChip(c)}</div><h2>${c.n}</h2><button class="btn" data-act="read">본문 읽기</button>`,mbody(c),mfoot(c),'콘텐츠 상세'):'');
+}
+const ask={
+ del:()=>[S.page==='acct'?'계정 폐기 승인':'콘텐츠 폐기 승인',`${cur().n}을(를) 폐기합니다. 복구할 수 없습니다.`,0,1,'폐기 확정',decide],
+ bulk:()=>{const l=reqs().filter(r=>picks.has(r.key)),d=l.filter(r=>r.k==='폐기').length;return [`선택한 ${l.length}건 승인`,d?`폐기 요청 ${d}건이 들어 있습니다. 폐기는 복구할 수 없습니다.`:'요청한 공유 범위 그대로 승인합니다.',0,d,'승인 확정',()=>{l.forEach(r=>done.add(r.key));picks.clear();S.sel=null;S.multi=false}]},
+ block:()=>['버전 차단','새로 받는 것을 즉시 막습니다. 이미 받은 파일은 회수되지 않습니다.',1,0,'차단 확정',()=>mset({blk:1})],
+ unblock:()=>['버전 차단 해제','이 버전을 다시 받을 수 있게 합니다.',0,0,'해제 확정',()=>mset({blk:0})],
+ toggle:()=>{const o=off(C[S.open]);return o?['활성화',`${C[S.open].n}을(를) 다시 받을 수 있게 합니다.`,0,0,'활성화 확정',()=>mset({off:false})]:['비활성화',`${C[S.open].n}을(를) 새로 받거나 새 버전을 승인하지 못하게 합니다.`,1,0,'비활성화 확정',()=>mset({off:true})]},
+ owner:()=>['소유자 변경',`지금 소유자는 ${C[S.open].by}입니다.`,2,0,'변경 확정',()=>{C[S.open].by=S.why.trim()}],
+ gone:()=>['콘텐츠 폐기',`${C[S.open].n}을(를) 폐기합니다. 복구할 수 없습니다.`,1,1,'폐기 확정',()=>{mset({gone:1});S.open=null}],
+ out:()=>out(C[S.open])?[`${me().g} 배포 포함`,`${me().g} 구성원이 다시 보고 받을 수 있습니다.`,0,0,'포함 확정',()=>mset({out:0})]:[`${me().g} 배포 제외`,`${me().g} 구성원에게 더 이상 보이지 않습니다. 이미 받은 파일은 회수되지 않습니다.`,0,0,'제외 확정',()=>mset({out:1})]};
+const mset=o=>{mstate[S.open]={...mstate[S.open],...o}};
+function decide(){const l=filt(reqs()),i=l.findIndex(r=>r.key===S.sel);done.add(S.sel);picks.delete(S.sel);const n=l[i+1]||l[i-1];S.sel=S.plan==='C'&&n?n.key:null;S.rej=false;S.why=''}
+function dialog(){
+ if(!S.dlg)return '';const [t,d,f,re,okl]=ask[S.dlg]();const bad=/폐기|차단 확정/.test(okl)||(S.dlg==='bulk'&&re);
+ return `<div class="dlg"><div role="dialog" aria-modal="true" aria-label="${t}"><h2>${t}</h2><p>${d}</p>${f?`<label for="why">${f===2?'새 소유자 아이디':'사유'}</label>${f===2?`<input class="txt" id="why" value="${esc(S.why)}">`:`<textarea id="why" rows="3">${esc(S.why)}</textarea>`}`:''}${re?'<p class="re">실제 화면에서는 여기서 비밀번호를 다시 확인합니다.</p>':''}<div class="end"><button class="btn" data-act="cancel">취소</button><button class="btn ${bad?'solid':''}" id="rejok" data-act="go" ${f&&!S.why.trim()?'disabled':''}>${okl}</button></div></div></div>`;
+}
+function act(a){
+ if(a==='close')S.sel=null,S.open=null,S.rej=false;
+ else if(a==='rej')S.rej=true,S.why='';
+ else if(a==='unrej')S.rej=false;
+ else if(a==='ok'){if(cur().k==='기기 초기화')return S.dlg='del2',draw(true);decide()}
+ else if(a==='reject')decide();
+ else if(a==='multi'){S.multi=!S.multi;picks.clear()}
+ else if(a==='read'){S.mode='read';S.tab='body';if(S.plan==='A')S.page='home'}
+ else if(a==='cancel')S.dlg=null;
+ else if(a==='go'){const f=ask[S.dlg]()[5];f();S.dlg=null;S.why=''}
+ else S.dlg=a,S.why='';
+ draw(true);
+}
+ask.del2=()=>['기기 초기화 승인',`${cur().n}의 등록 기기를 지웁니다. 다음 로그인 때 새 기기를 등록합니다.`,0,1,'승인 확정',decide];
+const listA=()=>{const l=hit(S.type);return `<div class="sec"><div><h2>${S.type==='all'?'전체':T[S.type]} <span class="num">${l.length}개</span></h2></div></div>`+(l.length?grid(l,true):empty)};
+const listB=()=>{
+ if(S.page!=='home'){const l=hit(S.page);return `<div style="margin-top:32px">${l.length?show[S.page](l):empty}</div>`}
+ const g=Object.keys(T).map(k=>[k,hit(k)]).filter(x=>x[1].length);
+ return g.length?g.map(([k,l])=>`<div class="sec"><div><h2>${T[k]}</h2><p>${about[k]}</p></div><button class="btn" data-page="${k}">${T[k]} ${l.length}개 모두 보기</button></div>${show[k](S.q?l:l.slice(0,k==='rule'?4:k==='doc'?4:3))}`).join(''):empty};
+const listC=()=>{const l=S.mode==='manage'?mlist():hit(S.type);return l.length?(S.type==='all'?Object.keys(T):[S.type]).map(k=>{const m=l.filter(c=>c.k===k);return m.length?`<h2>${T[k]}</h2>`+m.map(c=>`<button class="item" data-open="${c.i}" ${c.i===S.open?'aria-current="true"':''}>${tile(c)}<b>${c.n}</b><p>${c.d}</p>${S.mode==='manage'?`<span class="meta">${stChip(c)}${mchips(c)}</span>`:''}</button>`).join(''):''}).join(''):empty};
+
+const md=c=>`<article class="md">${c.b.map((x,i)=>`<h2 id="s${i}">${x[0]}</h2>`+(Array.isArray(x[1])?`<${/순서|이전/.test(x[0])?'ol':'ul'}>${x[1].map(t=>`<li>${code(t)}</li>`).join('')}</${/순서|이전/.test(x[0])?'ol':'ul'}>`:`<p>${code(x[1])}</p>`)).join('')}</article>`;
+const toc=(c,n)=>`<section><h2>목차</h2><ul class="toc ${n?'nested':''}">${c.b.map((x,i)=>`<li><a href="#s${i}">${x[0]}</a></li>`).join('')}</ul></section>`;
+const note='<p style="color:var(--muted);font-size:13px;margin-bottom:20px">본문을 열면 열람 기록이 남습니다.</p>';
+const tabs=c=>`<div class="tabs" role="tablist">${[['body','본문'],...(c.k==='skill'?[['files','파일 2개']]:[]),['vers',c.k==='doc'?'개정 이력':'버전 이력']].map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-set="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+const other=c=>S.tab==='files'?`<div class="files"><ul><li><button>${ic('doc')}<span class="mono">SKILL.md</span></button></li><li><button aria-pressed="true">${ic('term')}<span class="mono">scripts/run.sh</span><b class="chip warn">실행</b></button></li></ul><pre class="code">#!/usr/bin/env bash
+set -euo pipefail
+
+git diff --name-only "\${1:-origin/main}"...HEAD</pre></div>`
+ :`<ol class="vers">${Array.from({length:Math.min(c.v,3)},(_,i)=>`<li><b class="num">${c.k==='doc'?`${c.v-i}차`:`버전 ${c.v-i}`}</b><div>${i?'이전에 승인된 내용입니다.':'지금 보고 있는 내용입니다.'}</div><span class="num">${i?`2026-${String(12-i).padStart(2,'0')}-04`:c.on}</span></li>`).join('')}</ol>`;
+const head=c=>`<div class="rhead">${tile(c)}<div><h1>${c.n}</h1><p>${c.d}</p></div></div>`;
+const info=c=>`<section><h2>정보</h2><dl><dt>유형</dt><dd>${T[c.k]}</dd><dt>${c.k==='doc'?'작성자':'소유자'}</dt><dd>${c.by}</dd><dt>${c.k==='doc'?'개정':'버전'}</dt><dd class="num">${c.v}</dd><dt>승인일</dt><dd class="num">${c.on}</dd><dt>공유 범위</dt><dd>${c.s}</dd>${c.k==='skill'?`<dt>최근 30일</dt><dd class="num">${c.x}명이 내려받음</dd><dt>스크립트</dt><dd><span class="chip warn">${ic('term')}1개 포함</span></dd>`:''}</dl></section>`;
+const generic=c=>`<div class="rgrid"><div>${note}${md(c)}</div><aside>${info(c)}${toc(c)}</aside></div>`;
+const byType={skill:generic,
+ rule:c=>`<div class="rule" style="margin-top:28px">${note}<dl class="apply"><dt>적용 대상</dt><dd><b>${c.x}</b></dd><dt>공유 범위</dt><dd>${c.s}</dd><dt>소유자</dt><dd>${c.by}</dd><dt>승인</dt><dd class="num">버전 ${c.v}, ${c.on}</dd></dl>${md(c)}</div>`,
+ doc:c=>`<div class="dgrid"><aside>${toc(c,true)}${info(c)}</aside><div>${note}${md(c)}</div></div>`};
+function reader(c){
+ const body=S.tab==='body'?(S.plan==='B'?byType[c.k]:generic)(c):other(c);
+ const from=S.plan==='B'&&S.page!=='home'?T[S.page]:'둘러보기';
+ return `<div class="reader"><div class="rwrap"><button class="back" data-back>${ic('back')}${from}</button>${head(c)}${tabs(c)}${body}</div></div>`;
+}
+function paneC(c){
+ if(S.mode==='manage')return 'MANAGE'+(c&&manageable().includes(c)?`<div class="body"><div class="inner"><div class="chips">${stChip(c)}</div><h1>${c.n}</h1>${mbody(c)}</div></div><footer>${mfoot(c)}<button class="btn" data-act="read" style="margin-inline-start:auto">본문 읽기</button></footer>`:`<div class="hint"><b>관리할 콘텐츠를 고르세요</b>${sys()?'모든 그룹의 콘텐츠가 보입니다.':me().g+'에 배포된 콘텐츠만 보입니다.'}</div>`);
+ if(!c)return '<div class="hint"><b>읽을 콘텐츠를 고르세요</b>왼쪽 목록에서 고르면 여기에 본문이 열립니다.<br>본문을 열면 열람 기록이 남습니다.</div>';
+ const f=[[c.k==='doc'?'작성자':'소유자',c.by],['유형',T[c.k]],[c.k==='doc'?'개정':'버전',c.v],['승인일',c.on],['공유 범위',c.s],...(c.k==='rule'?[['적용 대상',c.x]]:[])];
+ return `<div class="rwrap">${head(c)}<div class="facts">${f.map(x=>`<div><span>${x[0]}</span><b class="num">${x[1]}</b></div>`).join('')}${c.k==='skill'?`<b class="chip warn">${ic('term')}스크립트 1개 포함</b>`:''}</div>${tabs(c)}${S.tab==='body'?`<div class="rgrid"><div>${note}${md(c)}</div><aside>${toc(c)}</aside></div>`:other(c)}</div>`;
+}
+const lists={A:()=>['#cards',listA()],B:()=>['#cards',listB()],C:()=>['.items',listC()]};
+function main(){
+ const c=C[S.open];
+ if(S.page==='acct'||S.page==='deploy')return approve();
+ if(S.page==='etc')return '<div class="none">이 시안에는 없는 화면입니다.<br>감사 로그는 issue-149-store-and-audit.html에서 볼 수 있습니다.</div>';
+ if(S.page==='manage'||(S.plan==='B'&&S.mode==='manage'&&S.page!=='home'))return manage();
+ if(S.plan==='C')return `<div class="desk"><section class="list" aria-label="콘텐츠 목록"><div class="top2"><div class="row1"><h1>둘러보기</h1>${boss()?rw():''}</div>${find('이름으로 찾기')}${pills()}</div><div class="items">${listC()}</div></section><section class="pane" aria-label="본문">${paneC(c)}</section></div>`.replace('<section class="pane" aria-label="본문">MANAGE','<section class="pane2" aria-label="관리">');
+ if(c)return reader(c);
+ if(S.plan==='A')return wrap('둘러보기','승인된 스킬, 규칙, 설계 문서를 한곳에서 찾고 읽습니다.',find('스킬, 규칙, 설계 문서 이름으로 찾기')+`<div class="filters">${pills()}${menus()}</div><div id="cards">${listA()}</div>`);
+ return S.page==='home'?wrap('둘러보기','일하는 데 필요한 방법, 기준, 기록을 찾아 읽습니다.',find('스킬, 규칙, 설계 문서 이름으로 찾기')+`<div id="cards">${listB()}</div>`)
+  :wrap(T[S.page],about[S.page]+'입니다.',find(`${T[S.page]} 이름으로 찾기`)+`<div class="filters">${menus()}</div><div id="cards">${listB()}</div>`,boss()?rw():'');
+}
+function draw(keep){
+ document.documentElement.classList.toggle('dark',S.theme==='dark');
+ for(const [id,k] of [['plans','plan'],['roles','role'],['themes','theme']])for(const b of $('#'+id).children)b.setAttribute('aria-pressed',b.dataset.v===S[k]);
+ const nav=[...(boss()?[['결재',[['acct','ucheck','계정·그룹 결재',accs().length],['deploy','send','배포 결재',deps().length]]]]:[]),
+  ['콘텐츠',[['home','book','둘러보기'],...(S.plan==='B'?Object.keys(T).map(k=>[k,k,T[k]]):[]),...(S.plan==='A'&&boss()?[['manage','gear','콘텐츠 관리']]:[])]],
+  ['운영',[...(sys()?[['etc','user','사용자']]:[]),['etc','users','그룹']]],...(boss()?[['기록',[['etc','hist','처리 이력'],...(sys()?[['etc','doc','감사 로그']]:[])]]]:[])];
+ $('#nav').innerHTML=nav.map(g=>`<h2>${g[0]}</h2>`+g[1].map(n=>`<button data-page="${n[0]}" ${n[0]===S.page&&n[0]!=='etc'?'aria-current="page"':''}>${ic(n[1])}${n[2]}${n[3]?`<span class="count num">${n[3]}</span>`:''}</button>`).join('')).join('');
+ $('#me').innerHTML=`<i>${me().n[0]}</i><div>${me().n}(${me().id})<span>${me().r}</span></div>`;
+ const y=keep&&$('.items')?.scrollTop;$('#main').innerHTML=main()+dialog();if(S.dlg||S.rej)$('#why')?.focus();if(y)$('.items').scrollTop=y;
+}
+addEventListener('click',e=>{
+ const b=e.target.closest('button,.toc a,[data-pick],tr.row,.audit td:has(input)'),o=$('.menu ul:not([hidden])');
+ if(o&&!e.target.closest('.menu'))o.hidden=true;
+ if(!b)return;const d=b.dataset;
+ if(b.matches('.toc a')){e.preventDefault();$(b.getAttribute('href')).scrollIntoView();return}
+ if('menu' in d){const u=b.nextElementSibling;if(o&&o!==u)o.hidden=true;u.hidden=!u.hidden;b.setAttribute('aria-expanded',!u.hidden);return}
+ if(d.pick){e.preventDefault&&0;picks.has(d.pick)?picks.delete(d.pick):picks.add(d.pick);return setTimeout(()=>draw(true))}
+ if(b.matches('td'))return;
+ if(d.act)return act(d.act);
+ if(d.req){S.sel=d.req;S.rej=false;return draw(true)}
+ if(d.man){S.open=+d.man;return draw(true)}
+ if(d.open){S.open=+d.open;S.tab='body';return draw(true)}
+ if('back' in d){S.open=null;return draw()}
+ if(d.page){const w=S.page;S.page=d.page;clean();if(!T[w]||!T[d.page])S.mode='read';return draw()}
+ if(d.set){S[d.set]=d.v;if(['type','kind','atab','mode','st'].includes(d.set)&&(S.page!=='home'||d.set==='mode')){S.sel=S.open=null;picks.clear()}if(d.set==='mode')S.tab='body';return draw(true)}
+ if('clear' in d){S.q='';S.type=S.scope='all';return draw()}
+ if(b.parentElement.id==='plans'){const keep=['acct','deploy'].includes(S.page)?S.page:S.page==='manage'||S.mode==='manage'?'M':'home';S.plan=d.v;clean();S.mode=keep==='M'?'manage':'read';S.page=keep!=='M'?keep:d.v==='A'?'manage':d.v==='B'?'skill':'home';if(d.v==='A')S.mode='read';fixType();return draw()}
+ if(b.parentElement.id==='roles'){S.role=d.v;clean();S.mode='read';S.page=boss()?'acct':'home';return draw()}
+ if(b.id==='reset'){done.clear();for(const k in mstate)delete mstate[k];clean();fixType();return draw()}
+ if(b.parentElement.id==='themes'){S.theme=d.v;return draw(true)}
+});
+const fixType=()=>{if(S.plan==='B'&&S.page==='deploy'&&S.type==='all')S.type='skill'};
+const clean=()=>{S.sel=S.open=S.dlg=null;S.rej=S.multi=false;S.why=S.q=S.aq='';S.type=S.scope=S.kind=S.st='all';S.atab='계정';S.tab='body';picks.clear();fixType()};
+addEventListener('input',e=>{if(e.target.id==='why'){S.why=e.target.value;$('#rejok').disabled=!S.why.trim();return}
+ if(e.target.id==='aq'){S.aq=e.target.value;if(S.plan==='C'&&$('.items'))$('.items').innerHTML=reqItems();else $('#led').innerHTML=S.page==='acct'?ledAcct():S.page==='deploy'?ledDep():ledMan();return}
+ if(e.target.id==='q'){S.q=e.target.value;const [s,h]=lists[S.plan]();$(s).innerHTML=h}});
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.row'))e.target.click();if(e.key==='Escape'&&(S.dlg||S.sel||S.rej)){if(S.dlg)S.dlg=null;else if(S.rej)S.rej=false;else S.sel=null;draw(true)}
+ if(e.key==='/'&&!e.target.matches('input')&&$('#q')){e.preventDefault();$('#q').focus()}});
+fixType();draw();
+}
+</script>
+</body>
+</html>

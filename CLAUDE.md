@@ -5,7 +5,7 @@
 `synapse-lab-console` is the on-premises admin server and embedded web console for the future **Synapse Lab server-linked edition** ("연계 버전"). It provides user signup/approval, session management, encrypted skill & artifact sharing, audit logging, and admin governance.
 
 - **Backend**: Rust (`axum`, `tokio`, `serde`, `utoipa`, `sqlx` + SQLite WAL)
-- **Console**: React 19 + TypeScript + Vite + Tailwind CSS 4, embedded as static assets in the single Rust binary. Design is finalized as Proposal 1 (`docs/design-console.md`).
+- **Console**: React 19 + TypeScript + Vite + Tailwind CSS 4 + shadcn/ui (Base UI, ADR-0064), embedded as static assets in the single Rust binary. Design is finalized as Proposal 1 (`docs/design-console.md`).
 - **Skill Package Format**: Orca bundle format (`schemaVersion 1`), verified in memory by Rust
 
 ## Authoritative Documentation
@@ -15,6 +15,7 @@ Read these before designing or implementing features:
 - `docs/skill-registry-design.md` — Skill registry (`Synapse Lab 스킬`): server, console and **client** scope, API, flows, tests. Client development baseline.
 - `docs/architecture.md` — Architecture, Orca bundle spec (§4.5), console rules (§4.6), data model, stages 0–6, D1–D22
 - `docs/design-console.md` — Console design spec (layout, tokens, status icons, security checklist)
+- `DESIGN.md` — Approved direction for issue #149 (content store + dense admin screens), step 6 still to build; `docs/design-console.md` stays the baseline for what is built
 - `docs/user-approval.md` — User lifecycle, auth/signup API, `/admin/api/*`, RBAC, acceptance criteria (§12)
 - `docs/content-sharing.md` — Artifact API, encryption at rest, plaintext delivery, skill share approval and skill access rules (its skill API section summarizes `skill-registry-design.md`)
 - `docs/client-integration-auth.md` — Linked-client login and session rules and the signup API (signup itself is a server web form, ADR-0035), known server gaps (§10)
@@ -40,14 +41,14 @@ Read these before designing or implementing features:
 - **Secret scan**: A version matching a filter rule set to block is rejected by the system at finalization and never enters the approval queue; a rule set to warn leaves it pending with warnings for its publisher and the approver. The matched value is never stored or logged. Only `SystemAdmin` changes rules, with a reason and recent reauth (ADR-0021, design §5.13).
 - **Skill deletion**: Owners request deletion and an administrator decides; there is no direct owner deletion (ADR-0018).
 - **Skill access permission**: A user whose skill access is switched off gets `403 skill_access_denied` on every `/v1/synapse-lab/skills*` request, independent of account status; the flag survives revoke/reinstate/password reset and changes only with a reason and an audit record in one transaction (ADR-0011).
-- **Deputy approvers**: A deputy (ADR-0009) decides only pending requests of its kind, never deletion requests; it is not an admin role, every other `/admin/api/*` endpoint refuses it, and accounts holding one are protected from `UserAdmin` like admin accounts.
+- **Deputy approvers**: A deputy (ADR-0009) decides only pending requests of its kind, never deletion requests; it is not an admin role, every other `/admin/api/*` endpoint refuses it except reading shared content as the user it is (`/admin/api/content/*`, ADR-0061), and accounts holding one are protected from `UserAdmin` like admin accounts.
 - **Retention**: Only `SystemAdmin` deletes decision history by hand (reason + recent reauth); automatic deletion never removes approved users or approved/blocked versions; `audit_logs` is never deleted (ADR-0008, `docs/user-approval.md` §9).
 - **Atomic audit**: Every admin action and plaintext view is recorded in `audit_logs` within the same DB transaction.
 - **No plaintext on disk**: The server validates skill archives in memory (bounded at 40 MiB compressed/uncompressed, concurrency-limited) and persists ciphertext only. Plaintext is decrypted in memory solely to deliver it to an approved user over TLS or for an audited admin view, each audited (ADR-0011). Zeroize secret keys/buffers after use.
 - **Unified API errors**: All `/v1/synapse-lab/*` and `/admin/api/*` errors return `{ "code", "message", "details?" }` with no internal details or secrets leaked, and never echo the request (unreadable bodies included, `ApiJson`). Every API response carries `Cache-Control: no-store`.
 - **Contact details**: Email and phone are stored only sealed (`contact_sealed`, per-value key wrapped by the master key, row-bound AAD), never logged or audited as values, sent to administrators masked, and revealed in full only through the audited `.../contact` endpoints (`user.contact_view` in the same transaction); the account holder reads their own via `/me` (ADR-0026).
 - **Console layout**: Desktop browser only. 3-pane horizontal layout; the console rail folds to a `40px` strip (by the `<<`/`>>` button, always below `1200px`) and floats over the page on hover or focus (ADR-0031), the settings rail ignores the fold, and the layout never collapses to a mobile stack.
-- **Console safety**: CSS tokens only, Korean IME support, no CDN/external fonts or styles, `script-src 'self'`, plain-text rendering of untrusted data, no optimistic completion copy before server confirmation, reason-gated destructive actions.
+- **Console safety**: CSS tokens only, Korean IME support, no CDN/external fonts or styles, `script-src 'self'`, plain-text rendering of untrusted data (only the content reading page draws Markdown, as React elements without HTML, images or unsafe links, ADR-0062), no optimistic completion copy before server confirmation, reason-gated destructive actions.
 
 ## Skills Map (`.claude/skills/`)
 
@@ -58,10 +59,12 @@ Read these before designing or implementing features:
 | Auth, sessions, RBAC, crypto, archive parsing | `be-security-custom` |
 | Admin console React/TS/Tailwind/CSP UI | `ui-admin-custom` |
 | Visual design direction, typography, UI copy | `ui-design-anthropic` (selected for Proposal 1; `docs/design-console.md`) |
+| Layout, typography, colour, motion, accessibility and copy checks | `better-layout`, `better-typography` and the other `better-*` skills |
+| shadcn/ui components in `console/src/components/ui/` (ADR-0064): adding, composing | `shadcn` |
 | OpenAPI boundary & client/server sync | `be-api-ecc` |
 | Test registry, coverage & stage sign-off | `test-registry-ecc` |
 | Architectural trade-offs & D1–D22 decisions | `doc-adr-ecc` |
 | Scoping new capabilities / Phase 2 specs | `doc-capability-ecc` |
 
-> Skill folders are named `{area}-{topic}-{source}` (`.claude/skills/README.md`). `ui-admin-custom` and `docs/architecture.md` §4.6 win over any `ui-design-anthropic` guidance.
-> Do not edit the `*-ecc`, `*-anthropic` or `*-google` skills (see the `*-NOTICE.md` files in `.claude/skills/`); put project rules in the `*-custom` skills or this file.
+> Skill folders are named `{area}-{topic}-{source}` (`.claude/skills/README.md`). `ui-admin-custom` and `docs/architecture.md` §4.6 win over any `ui-design-anthropic`, `better-*` or `shadcn` guidance.
+> Do not edit the `*-ecc`, `*-anthropic` or `*-google` skills, or the ones kept under their upstream names (`better-*`, `shadcn` and others; see the `*-NOTICE.md` files in `.claude/skills/`); put project rules in the `*-custom` skills or this file.

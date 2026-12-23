@@ -16,6 +16,11 @@
 | `google` | [google-gemini/demolab](https://github.com/google-gemini/demolab)에서 가져옴. 내용은 수정하지 않는다 ([GOOGLE-NOTICE.md](GOOGLE-NOTICE.md)) |
 | `custom` | 이 프로젝트에서 작성하거나 수정·병합한 것 |
 
+**이름 규칙의 예외**: 아래 두 출처는 원본 폴더 이름을 그대로 쓴다. 내용은 수정하지 않는다.
+
+- [jakubkrehel/skills](https://github.com/jakubkrehel/skills): 스킬끼리 이름으로 서로를 부르므로 이름을 바꾸면 연결이 끊긴다 ([JAKUBKREHEL-NOTICE.md](JAKUBKREHEL-NOTICE.md))
+- [shadcn/ui](https://github.com/shadcn-ui/ui)의 `shadcn`: 불러올 때 `npx shadcn@latest`를 실행하므로 네트워크가 필요하다 ([SHADCN-NOTICE.md](SHADCN-NOTICE.md))
+
 새 출처의 스킬을 추가할 때는 출처 이름을 그대로 붙인다(예: `be-api-superpowers`). 외부 스킬은 라이선스와 원본 커밋을 `ECC-NOTICE.md`처럼 기록한다.
 
 ## 현재 스킬
@@ -33,3 +38,8 @@
 | `test-registry-ecc` | 테스트 자산 목록과 `TEST-*` 관리 | `test-collaboration` |
 | `doc-adr-ecc` | 아키텍처 결정 기록 | `architecture-decision-records` |
 | `doc-capability-ecc` | 기능 범위·명세 정리 | `product-capability` |
+| `better-layout`, `better-typography`, `better-colors`, `better-ui`, `better-motion`, `better-accessibility`, `better-writing` | 화면 품질을 영역별로 만들고 점검. 관리 콘솔에서는 `ui-admin-custom`이 우선 | 같음 |
+| `better-interface` | 위 일곱 영역을 한 번에 검토 | 같음 |
+| `build-design` | Figma 파일이나 시안 이미지를 화면으로 구현 | 같음 |
+| `interface-review`, `explain-interface`, `break`, `state-machine`, `variant`, `viewport-audit`, `afk`, `upskill` | 사용자가 `/이름`으로 부를 때만 실행 | 같음 |
+| `shadcn` | shadcn/ui 부품 조합 규칙과 CLI 사용법 | 같음 |

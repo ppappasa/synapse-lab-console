@@ -5,6 +5,7 @@ pub mod admin_terms;
 pub mod admin_user_deletions;
 pub mod approvals;
 pub mod artifacts;
+pub mod content;
 pub mod delegates;
 pub mod device_reset;
 pub mod email_verification;

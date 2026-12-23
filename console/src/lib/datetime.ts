@@ -39,10 +39,28 @@ export function localDayOf(value: string): string | null {
   return date ? localToday(date) : null;
 }
 
+/** The local day of a server timestamp, for screens where the time does not matter. */
+export function formatDate(value: string): string {
+  return localDayOf(value) ?? value;
+}
+
+/** A waiting request's time in a narrow list: `MM-DD HH:mm`, or the full day in another year. */
+export function formatQueueTime(value: string, now: Date = new Date()): string {
+  const date = parse(value);
+  if (!date) return value;
+  return date.getFullYear() === now.getFullYear() ? minutes(date).slice(5) : localToday(date);
+}
+
 /** The local time of day of a server timestamp (`HH:mm`); other values are returned unchanged. */
 export function formatTimeOfDay(value: string): string {
   const date = parse(value);
   return date ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : value;
+}
+
+/** The same with seconds (`HH:mm:ss`), for the audit log, where several entries share a minute. */
+export function formatTimeWithSeconds(value: string): string {
+  const date = parse(value);
+  return date ? `${formatTimeOfDay(value)}:${pad(date.getSeconds())}` : value;
 }
 
 /** Today as a local calendar day (`YYYY-MM-DD`), for date inputs. */

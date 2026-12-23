@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Search, UserCheck, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { AdminApiClient, GroupCandidateDto } from "../lib/api-client";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
@@ -92,27 +94,27 @@ export function CandidateSearchInput({
 
   if (selected) {
     return (
-      <span className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[12.5px]">
+      <span className="flex min-w-0 flex-1 h-8 items-center gap-2 rounded-lg border pr-1 pl-2.5 text-sm">
         <UserCheck
-          className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]"
+          className="size-4 shrink-0 text-muted-foreground"
           strokeWidth={2.1}
           aria-hidden="true"
         />
-        <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
+        <span className="min-w-0 flex-1 truncate text-foreground">
           {selected.name}{" "}
-          <span className="font-mono text-[var(--text-muted)]">({selected.loginId})</span>
+          <span className="font-mono text-muted-foreground">({selected.loginId})</span>
         </span>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={t.userSearch.clearAria(label)}
           onClick={() => {
             refocus.current = true;
             onSelect(null);
           }}
-          className="rounded-[var(--radius-sm)] p-0.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+          <X aria-hidden="true" />
+        </Button>
       </span>
     );
   }
@@ -122,10 +124,10 @@ export function CandidateSearchInput({
   return (
     <div className="relative min-w-0 flex-1">
       <Search
-        className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]"
+        className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
         aria-hidden="true"
       />
-      <input
+      <Input
         ref={inputRef}
         type="text"
         role="combobox"
@@ -155,30 +157,32 @@ export function CandidateSearchInput({
             choose(items[active]!);
           } else if (e.key === "Escape" && open) {
             e.preventDefault();
+            // Only the list closes, not the dialog the input may sit in.
+            e.stopPropagation();
             setOpen(false);
           }
         }}
-        className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] py-1.5 pl-8 pr-2.5 text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+        className="pl-8"
       />
       {open && (
         <div
           id={listId}
           role="listbox"
           aria-label={t.userSearch.listAria(label)}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] py-1 shadow-md"
+          className="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10"
         >
           {results.state === "loading" && (
-            <div className="px-3 py-2 text-[12px] text-[var(--text-muted)]">
+            <div className="px-2 py-1.5 text-sm text-muted-foreground">
               {t.groups.candidateSearching}
             </div>
           )}
           {results.state === "failed" && (
-            <div className="px-3 py-2 text-[12px] text-[var(--status-danger)]">
+            <div className="px-2 py-1.5 text-sm text-destructive">
               {t.groups.candidateFailed}
             </div>
           )}
           {results.state === "done" && items.length === 0 && (
-            <div className="px-3 py-2 text-[12px] text-[var(--text-muted)]">
+            <div className="px-2 py-1.5 text-sm text-muted-foreground">
               {t.groups.candidateEmpty}
             </div>
           )}
@@ -198,19 +202,19 @@ export function CandidateSearchInput({
                     e.preventDefault();
                     if (!reason) choose(c);
                   }}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12px] ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm ${
                     reason
-                      ? "cursor-not-allowed text-[var(--text-muted)] opacity-60"
+                      ? "cursor-not-allowed text-muted-foreground opacity-60"
                       : isHighlighted
-                        ? "bg-[var(--surface-hover)] text-[var(--text-primary)]"
-                        : "text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                        ? "bg-accent text-foreground"
+                        : "text-foreground hover:bg-accent"
                   }`}
                 >
                   <span className="min-w-0 truncate">
                     {c.name}{" "}
-                    <span className="font-mono text-[var(--text-muted)]">({c.loginId})</span>
+                    <span className="font-mono text-muted-foreground">({c.loginId})</span>
                   </span>
-                  {reason && <span className="shrink-0 text-[11px]">{reason}</span>}
+                  {reason && <span className="shrink-0 text-xs">{reason}</span>}
                 </button>
               );
             })}

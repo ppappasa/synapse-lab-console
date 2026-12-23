@@ -1,8 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/cn";
 import { periodRange, type Period, type PeriodPreset } from "../lib/datetime";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
-import { FILTER_POPUP, filterButtonClass } from "./FilterMenu";
 
 const PRESETS: PeriodPreset[] = ["all", "today", "7d", "30d", "90d"];
 
@@ -17,9 +22,6 @@ interface PeriodFilterProps {
   onChange: (period: Period) => void;
   lang?: ConsoleLanguage;
 }
-
-const DATE_INPUT =
-  "rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2 py-1 text-[12.5px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none";
 
 /**
  * The history period as one toolbar button. A preset applies at once; picked days apply only
@@ -36,10 +38,8 @@ export function PeriodFilter({
   const t = getMessages(lang);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ from: "", to: "" });
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const presetRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const popupId = useId();
+  const id = useId();
 
   const presetLabel = (preset: PeriodPreset) =>
     preset === "all"
@@ -53,28 +53,9 @@ export function PeriodFilter({
       ? `${value.from}${value.from || value.to ? " ~ " : ""}${value.to}`.trim()
       : presetLabel(value.kind);
 
-  useEffect(() => {
-    if (!open) return;
-    // Picked days start from what is shown now, so a preset is easy to adjust.
-    setDraft(periodRange(value));
-    const onPointer = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    const index = value.kind === "custom" ? -1 : PRESETS.indexOf(value.kind);
-    presetRefs.current[Math.max(0, index)]?.focus();
-    return () => document.removeEventListener("mousedown", onPointer);
-    // Start over only when the popup opens.
-  }, [open]);
-
-  function close() {
-    setOpen(false);
-    buttonRef.current?.focus();
-  }
-
   function choose(period: Period) {
     onChange(period);
-    close();
+    setOpen(false);
   }
 
   const misordered = Boolean(draft.from && draft.to && draft.from > draft.to);
@@ -97,128 +78,115 @@ export function PeriodFilter({
       (initial.kind === "custom" && value.from === initial.from && value.to === initial.to));
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? popupId : undefined}
-        onClick={() => setOpen((v) => !v)}
-        className={filterButtonClass(!isInitial || open)}
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // Picked days start from what is shown now, so a preset is easy to adjust.
+        if (next) setDraft(periodRange(value));
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger
+        render={<Button variant="outline" className={cn("font-normal", !isInitial && "bg-muted")} />}
       >
-        <span className="text-[var(--text-muted)]">{label}:</span>
-        <span className="font-semibold tabular-nums">{shown}</span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 text-[var(--text-muted)] ${open ? "rotate-180" : ""}`}
+        <span className="text-muted-foreground">{label}:</span>
+        <span className="font-medium tabular-nums">{shown}</span>
+        <ChevronDownIcon
+          data-icon="inline-end"
+          className="text-muted-foreground"
           aria-hidden="true"
         />
-      </button>
-      {open && (
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={menuLabel}
+        className="w-64 gap-2 p-1"
+        initialFocus={() =>
+          presetRefs.current[Math.max(0, value.kind === "custom" ? 0 : PRESETS.indexOf(value.kind))]
+        }
+      >
         <div
-          id={popupId}
-          role="dialog"
-          aria-label={menuLabel}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              close();
-            }
-          }}
-          className={`${FILTER_POPUP} left-0 w-[248px]`}
+          role="group"
+          aria-label={t.common.periodPresetsAria}
+          onKeyDown={onPresetKey}
+          className="flex flex-col"
         >
-          <div role="group" aria-label={t.common.periodPresetsAria} onKeyDown={onPresetKey}>
-            {PRESETS.map((preset, index) => {
-              const checked = value.kind === preset;
-              return (
-                <button
-                  key={preset}
-                  ref={(el) => {
-                    presetRefs.current[index] = el;
-                  }}
-                  type="button"
-                  aria-pressed={checked}
-                  onClick={() => choose({ kind: preset })}
-                  className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-[var(--surface-hover)] focus:bg-[var(--surface-hover)] focus:outline-none ${
-                    checked
-                      ? "font-semibold text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                    {checked && (
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-                    )}
-                  </span>
-                  {presetLabel(preset)}
-                </button>
-              );
-            })}
-          </div>
-
-          <form
-            className="mt-1 border-t border-[var(--border-default)] px-3 pb-2 pt-2.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (canApply) choose({ kind: "custom", from: draft.from, to: draft.to });
-            }}
-          >
-            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
-              <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                {value.kind === "custom" && (
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-                )}
-              </span>
+          {PRESETS.map((preset, index) => {
+            const checked = value.kind === preset;
+            return (
+              <Button
+                key={preset}
+                ref={(el: HTMLElement | null) => {
+                  presetRefs.current[index] = el as HTMLButtonElement | null;
+                }}
+                variant="ghost"
+                size="sm"
+                aria-pressed={checked}
+                onClick={() => choose({ kind: preset })}
+                className="justify-between px-1.5 font-normal"
+              >
+                {presetLabel(preset)}
+                {checked && <CheckIcon data-icon="inline-end" aria-hidden="true" />}
+              </Button>
+            );
+          })}
+        </div>
+        <Separator />
+        <form
+          className="px-1.5 pb-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canApply) choose({ kind: "custom", from: draft.from, to: draft.to });
+          }}
+        >
+          <FieldGroup className="gap-2">
+            <div className="flex items-center justify-between font-medium">
               {t.common.periodCustom}
+              {value.kind === "custom" && <CheckIcon className="size-4" aria-hidden="true" />}
             </div>
-            <div className="mt-2 grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-[12px]">
-              <label htmlFor={`${popupId}-from`} className="text-[var(--text-muted)]">
+            <Field orientation="horizontal" data-invalid={misordered || undefined}>
+              <FieldLabel htmlFor={`${id}-from`} className="font-normal">
                 {t.common.periodFrom}
-              </label>
-              <input
-                id={`${popupId}-from`}
+              </FieldLabel>
+              <Input
+                id={`${id}-from`}
                 type="date"
                 value={draft.from}
                 max={draft.to || undefined}
+                aria-invalid={misordered || undefined}
                 onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
-                className={DATE_INPUT}
+                className="w-40"
               />
-              <label htmlFor={`${popupId}-to`} className="text-[var(--text-muted)]">
+            </Field>
+            <Field orientation="horizontal" data-invalid={misordered || undefined}>
+              <FieldLabel htmlFor={`${id}-to`} className="font-normal">
                 {t.common.periodTo}
-              </label>
-              <input
-                id={`${popupId}-to`}
+              </FieldLabel>
+              <Input
+                id={`${id}-to`}
                 type="date"
                 value={draft.to}
                 min={draft.from || undefined}
+                aria-invalid={misordered || undefined}
                 onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
-                className={DATE_INPUT}
+                className="w-40"
               />
-            </div>
+            </Field>
             {misordered && (
-              <p aria-live="polite" className="mt-1.5 text-[11.5px] text-[var(--status-danger)]">
-                {t.common.periodOrderError}
-              </p>
+              // Said politely: the date is still being typed.
+              <FieldError role="status">{t.common.periodOrderError}</FieldError>
             )}
-            <div className="mt-2.5 flex justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setDraft({ from: "", to: "" })}
-                className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1 text-[12px] font-medium"
-              >
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setDraft({ from: "", to: "" })}>
                 {t.common.periodClear}
-              </button>
-              <button
-                type="submit"
-                disabled={!canApply}
-                className="btn-outline rounded-[var(--radius-md)] px-2.5 py-1 text-[12px] font-semibold disabled:opacity-40"
-              >
+              </Button>
+              <Button type="submit" size="sm" disabled={!canApply}>
                 {t.common.periodApply}
-              </button>
+              </Button>
             </div>
-          </form>
-        </div>
-      )}
-    </div>
+          </FieldGroup>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }

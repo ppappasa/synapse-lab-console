@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse, type ApiAdminRole } from "./lib/api-client";
 import { localDayBoundary, periodRange } from "./lib/datetime";
+import { chooseSeveral } from "./testing/approval";
 import { json, skillQueue, signupsAsUserQueue } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -265,7 +266,7 @@ function menuLabels() {
 }
 
 describe("Approval inbox navigation", () => {
-  const DECIDE = ["계정·그룹 결재", "스킬 결재"];
+  const DECIDE = ["계정·그룹 결재", "콘텐츠 결재"];
   const RECORDS = ["처리 이력", "감사 로그"];
 
   it.each<[string, Partial<AdminMeResponse>, [string, string[]][]]>([
@@ -277,14 +278,14 @@ describe("Approval inbox navigation", () => {
     [
       "a user administrator",
       { roles: ["USER_ADMIN"] },
-      [["결재", ["계정·그룹 결재"]], ["운영", ["사용자", "그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["계정·그룹 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["사용자", "그룹"]], ["기록", ["처리 이력"]]],
     ],
     [
       "a skill administrator",
       { roles: ["SKILL_ADMIN"] },
-      [["결재", ["스킬 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["콘텐츠 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
-    ["an auditor", { roles: ["AUDITOR"] }, [["운영", ["그룹"]], ["기록", RECORDS]]],
+    ["an auditor", { roles: ["AUDITOR"] }, [["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", RECORDS]]],
     [
       "a group leader",
       { leaderGroups: [{ id: "grp_1", name: "프론트엔드팀", isLeader: true }] },
@@ -293,14 +294,14 @@ describe("Approval inbox navigation", () => {
     [
       "a user deputy",
       { delegations: ["user"] },
-      [["결재", ["계정·그룹 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["계정·그룹 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
     [
       "a skill deputy",
       { delegations: ["skill"] },
-      [["결재", ["스킬 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+      [["결재", ["콘텐츠 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
     ],
-    ["a user with no permission", {}, [["운영", ["그룹"]]]],
+    ["a user with no permission", {}, [["콘텐츠", ["스킬"]], ["운영", ["그룹"]]]],
   ])("shows %s only the menu groups holding a permitted screen, in order", (_who, account, groups) => {
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={{ ...adminWith(), ...account }} />);
@@ -339,11 +340,9 @@ describe("Approval inbox navigation", () => {
     // The ledger page is empty here: the badge must come from the count endpoint.
     expect((await screen.findByTestId("pending-badge")).textContent).toBe("73");
     expect(screen.getByRole("button", { name: "계정·그룹 결재, 대기 73건" })).toBeTruthy();
-    // The badge is ink black with white digits (tokens), not a white pill with an edge.
-    const badgeClass = screen.getByTestId("pending-badge").className;
-    expect(badgeClass).toContain("bg-[var(--count-bg)]");
-    expect(badgeClass).toContain("text-[var(--count-fg)]");
-    expect(badgeClass).not.toContain("border");
+    // The badge is the filled default badge, not an outlined one.
+    const countBadge = screen.getByTestId("pending-badge");
+    expect(countBadge.dataset.variant).toBe("default");
 
     // A narrow desktop window folds the rail to a strip: no menu shows until it floats open.
     view.unmount();
@@ -375,7 +374,7 @@ describe("Approval inbox navigation", () => {
     const { client, calls } = fakeApi({ pending: 5 });
     render(<App client={client} initialAdmin={adminWith("AUDITOR")} />);
 
-    expect(menuLabels()).toEqual(["그룹", "처리 이력", "감사 로그"]);
+    expect(menuLabels()).toEqual(["스킬", "그룹", "처리 이력", "감사 로그"]);
     fireEvent.click(screen.getByRole("button", { name: "처리 이력" }));
     fireEvent.click(await screen.findByText("(alice.kim)"));
     // Without access to the user screen, the flow stays here.
@@ -389,22 +388,16 @@ describe("Approval inbox navigation", () => {
     expect(steps[1]?.innerHTML).not.toContain("--accent-soft");
     // Every dot is the same quiet gray; the status color is on the result's words.
     const dots = screen.getAllByTestId("timeline-dot").map((d) => d.className);
-    expect(dots[0]).toContain("bg-[var(--border-strong)]");
+    expect(dots[0]).toContain("bg-ring");
     expect(dots[1]).toBe(dots[0]);
     // Auditors read the submission too (ADR-0016), as inert text, outlined on the panel's
     // background, every submitted value in the same color (the reveal button row is not a value).
     expect(within(steps[0]!).getByText(HOSTILE_PURPOSE)).toBeTruthy();
     const submitted = within(steps[0]!).getByTestId("signup-application");
-    expect(submitted.className).toContain("bg-[var(--surface-subtle)]");
-    expect(submitted.className).toContain("border-[var(--border-soft)]");
+    expect(submitted.className.split(" ")).toContain("border");
     const values = Array.from(submitted.querySelectorAll("dd:not(.col-start-2)"));
-    expect(values.map((dd) => dd.className.includes("text-[var(--text-primary)]"))).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(values).toHaveLength(5);
+    for (const dd of values) expect(dd.className).not.toMatch(/muted|destructive/);
     expect(screen.queryByRole("button", { name: "사용자 상세로 이동" })).toBeNull();
     expect(calls.some((u) => u.includes("/approvals/summary"))).toBe(false);
   });
@@ -412,8 +405,8 @@ describe("Approval inbox navigation", () => {
   it("offers skill administrators the skill queue and history, never the user queue", () => {
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={adminWith("SKILL_ADMIN")} />);
-    expect(menuLabels()).toEqual(["스킬 결재", "스킬", "그룹", "처리 이력"]);
-    expect(screen.getByRole("heading", { name: "스킬 결재" })).toBeTruthy();
+    expect(menuLabels()).toEqual(["콘텐츠 결재", "스킬", "그룹", "처리 이력"]);
+    expect(screen.getByRole("heading", { name: "콘텐츠 결재" })).toBeTruthy();
   });
 });
 
@@ -436,14 +429,14 @@ describe("History filter menus", () => {
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items[0]?.textContent).toBe("전체");
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(items[0]);
+    await waitFor(() => expect(document.activeElement).toBe(items[0]));
     // Each decision reads with its status icon, as in the ledger.
     expect(items[1]?.querySelector("svg")).toBeTruthy();
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[0]!, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(items[1]));
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(document.activeElement).toBe(action);
+    await waitFor(() => expect(document.activeElement).toBe(action));
 
     fireEvent.click(target);
     expect(
@@ -492,7 +485,7 @@ describe("History period filter", () => {
       "최근 90일",
     ]);
     expect(presets[3]?.getAttribute("aria-pressed")).toBe("true");
-    expect(document.activeElement).toBe(presets[3]);
+    await waitFor(() => expect(document.activeElement).toBe(presets[3]));
 
     fireEvent.click(presets[0]!);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -619,6 +612,7 @@ describe("List pages", () => {
     expect(page()).toBe("1");
     // The footer shows no total count.
     expect(screen.getByRole("navigation", { name: "목록 페이지" }).textContent).not.toContain("총");
+    chooseSeveral();
     fireEvent.click(screen.getByRole("checkbox", { name: "pending.1 선택" }));
     // Page numbers for every page; the current one is marked and cannot be clicked.
     const current = screen.getByRole("button", { name: "1페이지" });
@@ -636,8 +630,7 @@ describe("List pages", () => {
     expect(await screen.findByText("pending.1")).toBeTruthy();
     expect(page()).toBe("1");
     expect(
-      (screen.getByRole("checkbox", { name: "pending.1 선택" }) as HTMLInputElement).checked
-    ).toBe(false);
+      screen.getByRole("checkbox", { name: "pending.1 선택" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("keep refresh in the footer of an empty list, with no page numbers", async () => {
@@ -782,7 +775,7 @@ describe("Decision history screen", () => {
     const stub = within(flow).getByTestId("timeline-continues");
     expect(stub.closest("li")).toBe(within(flow).getByRole("listitem"));
     // A plain segment of the same line, without a gradient.
-    expect(stub.className).toContain("bg-[var(--border-default)]");
+    expect(stub.className).toContain("bg-border");
     expect(stub.className).not.toMatch(/gradient|bg-linear|from-|to-\[/);
 
     const toggle = within(flow).getByRole("button", { name: "전체 보기 (2건)" });
@@ -827,7 +820,7 @@ describe("Decision history screen", () => {
     expect(steps[3]?.textContent).toContain("스킬 사용 허용");
     const dots = screen.getAllByTestId("timeline-dot").map((d) => d.className);
     expect(dots[2]).toBe(dots[3]);
-    expect(dots[3]).toContain("bg-[var(--border-strong)]");
+    expect(dots[3]).toContain("bg-ring");
     expect(container.querySelector("img")).toBeNull();
   });
 
@@ -910,35 +903,34 @@ describe("Open queues follow the polled count (issue #13)", () => {
   it("reloads the open user queue when a poll finds a new request, keeping checked rows", async () => {
     const { state, client } = queueApi();
     render(<App client={client} initialAdmin={adminWith("USER_ADMIN")} />);
-    const alice = (await screen.findByRole("checkbox", { name: "alice.kim 선택" })) as HTMLInputElement;
+    chooseSeveral();
+    const alice = await screen.findByRole("checkbox", { name: "alice.kim 선택" });
     fireEvent.click(alice);
-    expect(alice.checked).toBe(true);
+    expect(alice.getAttribute("aria-checked")).toBe("true");
 
     state.users = [...state.users, applicant("usr_b", "bob.lee")];
     fireEvent.focus(window);
 
     expect(await screen.findByRole("checkbox", { name: "bob.lee 선택" })).toBeTruthy();
-    expect((screen.getByRole("checkbox", { name: "alice.kim 선택" }) as HTMLInputElement).checked).toBe(
-      true
-    );
+    expect(screen.getByRole("checkbox", { name: "alice.kim 선택" }).getAttribute("aria-checked")).toBe("true");
     expect((await screen.findByTestId("pending-badge")).textContent).toBe("2");
   });
 
   it("leaves the queue alone when the count is unchanged, and stays quiet if a reload fails", async () => {
     const { state, calls, client } = queueApi();
     render(<App client={client} initialAdmin={adminWith("USER_ADMIN")} />);
-    await screen.findByRole("checkbox", { name: "alice.kim 선택" });
+    await screen.findByRole("button", { name: /^alice\.kim/ });
     await waitFor(() => expect(listLoads(calls)).toBe(1));
 
     fireEvent.focus(window);
-    await waitFor(() => expect(calls.filter((u) => u.includes("/approvals/summary")).length).toBe(3));
+    await waitFor(() => expect(calls.filter((u) => u.includes("/approvals/summary")).length).toBe(2));
     expect(listLoads(calls)).toBe(1);
 
     state.listFails = true;
     state.users = [...state.users, applicant("usr_b", "bob.lee")];
     fireEvent.focus(window);
     await waitFor(() => expect(listLoads(calls)).toBe(2));
-    expect(screen.getByRole("checkbox", { name: "alice.kim 선택" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^alice\.kim/ })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

@@ -8,7 +8,9 @@ import {
   Smartphone,
   Trash2,
   Undo2,
+  type LucideIcon,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type {
   ApiApprovalAction,
   ApiApprovalTargetType,
@@ -21,97 +23,37 @@ import {
   userStatusLabel,
   type ConsoleLanguage,
 } from "../lib/i18n";
-import { CHIP_BY_TONE, type ChipTone } from "./chips";
+import { cn } from "../lib/cn";
+import type { BadgeVariant } from "./badge-variant";
 
-const ICON_CLASS = "h-3.5 w-3.5 shrink-0";
+const ICON_CLASS = "size-3.5 shrink-0";
 
-export function UserStatusIcon({
-  status,
-  locked,
-}: {
-  status: ApiUserStatus | string;
-  locked?: boolean;
-}) {
-  if (locked) {
-    return (
-      <Lock
-        className={`${ICON_CLASS} text-[var(--status-danger)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  switch (status) {
-    case "ACTIVE":
-      return (
-        <CheckCircle2
-          className={`${ICON_CLASS} text-[var(--status-ok)]`}
-          strokeWidth={2.1}
-          aria-hidden="true"
-        />
-      );
-    case "PENDING":
-      return (
-        <Clock
-          className={`${ICON_CLASS} text-[var(--status-warn)]`}
-          strokeWidth={2.1}
-          aria-hidden="true"
-        />
-      );
-    case "REVOKED":
-    case "REJECTED":
-      return (
-        <Ban
-          className={`${ICON_CLASS} text-[var(--status-danger)]`}
-          strokeWidth={2.1}
-          aria-hidden="true"
-        />
-      );
-    default:
-      return (
-        <Ban
-          className={`${ICON_CLASS} text-[var(--text-muted)]`}
-          strokeWidth={2.1}
-          aria-hidden="true"
-        />
-      );
-  }
+/** An icon beside plain text: grey, or red with the text when the state is a negative one. */
+function StatusIcon({ Icon, negative = false }: { Icon: LucideIcon; negative?: boolean }) {
+  return (
+    <Icon
+      className={cn(ICON_CLASS, negative ? "text-destructive" : "text-muted-foreground")}
+      strokeWidth={2.1}
+      aria-hidden="true"
+    />
+  );
 }
 
-export function userStatusMeta(
-  status: ApiUserStatus | string,
-  locked?: boolean,
-  lang: ConsoleLanguage = "ko"
-) {
-  const label = userStatusLabel(status, locked, lang);
-  if (locked) {
-    return { label, toneClass: "text-[var(--status-danger)]" };
-  }
-  switch (status) {
-    case "ACTIVE":
-      return { label, toneClass: "text-[var(--status-ok)]" };
-    case "PENDING":
-      return { label, toneClass: "text-[var(--status-warn)]" };
-    case "REVOKED":
-    case "REJECTED":
-      return { label, toneClass: "text-[var(--status-danger)]" };
-    default:
-      return { label, toneClass: "text-[var(--text-muted)]" };
-  }
-}
+const USER_STATUS_ICON: Record<string, LucideIcon> = {
+  ACTIVE: CheckCircle2,
+  PENDING: Clock,
+};
 
-function userStatusTone(status: ApiUserStatus | string, locked?: boolean): ChipTone {
-  if (locked) return "danger";
+function userStatusVariant(status: ApiUserStatus | string, locked?: boolean): BadgeVariant {
+  if (locked) return "destructive";
   switch (status) {
     case "ACTIVE":
-      return "ok";
-    case "PENDING":
-      return "warn";
+      return "secondary";
     case "REVOKED":
     case "REJECTED":
-      return "danger";
+      return "destructive";
     default:
-      return "neutral";
+      return "outline";
   }
 }
 
@@ -119,29 +61,30 @@ export function UserStatusInline({
   status,
   locked,
   lang = "ko",
-  pill = false,
+  badge = false,
 }: {
   status: ApiUserStatus | string;
   locked?: boolean;
   lang?: ConsoleLanguage;
-  /** Draw the status as a pill (detail panel headers) instead of coloured text. */
-  pill?: boolean;
+  /** Draw the status as a badge (detail panel headers) instead of plain text. */
+  badge?: boolean;
 }) {
-  const meta = userStatusMeta(status, locked, lang);
-  if (pill) {
+  const label = userStatusLabel(status, locked, lang);
+  const variant = userStatusVariant(status, locked);
+  const Icon = locked ? Lock : (USER_STATUS_ICON[status] ?? Ban);
+  if (badge) {
     return (
-      <span className={CHIP_BY_TONE[userStatusTone(status, locked)]}>
-        <span className="[&>svg]:h-3 [&>svg]:w-3 flex">
-          <UserStatusIcon status={status} locked={locked} />
-        </span>
-        <span>{meta.label}</span>
-      </span>
+      <Badge variant={variant}>
+        <Icon strokeWidth={2.1} aria-hidden="true" />
+        <span>{label}</span>
+      </Badge>
     );
   }
+  const negative = variant === "destructive";
   return (
-    <span className={`inline-flex items-center gap-1.5 font-medium ${meta.toneClass}`}>
-      <UserStatusIcon status={status} locked={locked} />
-      <span>{meta.label}</span>
+    <span className={cn("inline-flex items-center gap-1.5", negative && "text-destructive")}>
+      <StatusIcon Icon={Icon} negative={negative} />
+      <span>{label}</span>
     </span>
   );
 }
@@ -153,136 +96,100 @@ export function SkillBundleIcon({
   status: string;
   blockedVersionCount: number;
 }) {
-  if (status === "DISABLED") {
-    return (
-      <Ban
-        className={`${ICON_CLASS} text-[var(--status-warn)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (status === "DELETED") {
-    return (
-      <Ban
-        className={`${ICON_CLASS} text-[var(--text-muted)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (blockedVersionCount > 0) {
-    return (
-      <OctagonAlert
-        className={`${ICON_CLASS} text-[var(--status-danger)]`}
-        strokeWidth={2.1}
-        aria-hidden="true"
-      />
-    );
-  }
-  return (
-    <Lock
-      className={`${ICON_CLASS} text-[var(--status-info)]`}
-      strokeWidth={2.1}
-      aria-hidden="true"
-    />
-  );
+  if (status === "DISABLED" || status === "DELETED") return <StatusIcon Icon={Ban} />;
+  if (blockedVersionCount > 0) return <StatusIcon Icon={OctagonAlert} negative />;
+  return <StatusIcon Icon={Lock} />;
 }
 
-const OK_TONE = { tone: "text-[var(--status-ok)]", dot: "bg-[var(--status-ok)]" };
-const WARN_TONE = { tone: "text-[var(--status-warn)]", dot: "bg-[var(--status-warn)]" };
-const DANGER_TONE = { tone: "text-[var(--status-danger)]", dot: "bg-[var(--status-danger)]" };
-const MUTED_TONE = { tone: "text-[var(--text-muted)]", dot: "bg-[var(--text-muted)]" };
-
-const APPROVAL_ACTION_STYLE: Record<
-  ApiApprovalAction,
-  { Icon: typeof Ban; tone: string; dot: string }
-> = {
-  REQUESTED: { Icon: Clock, ...WARN_TONE },
-  RESUBMITTED: { Icon: Clock, ...WARN_TONE },
-  CREATED: { Icon: CheckCircle2, ...OK_TONE },
-  APPROVED: { Icon: CheckCircle2, ...OK_TONE },
-  REINSTATED: { Icon: RotateCcw, ...OK_TONE },
-  REJECTED: { Icon: Ban, ...DANGER_TONE },
-  REVOKED: { Icon: Ban, ...DANGER_TONE },
-  DELETED: { Icon: Trash2, ...MUTED_TONE },
-  BLOCKED: { Icon: OctagonAlert, ...DANGER_TONE },
-  UNBLOCKED: { Icon: RotateCcw, ...OK_TONE },
-  WITHDRAWN: { Icon: Undo2, ...MUTED_TONE },
-  OWNER_DELETED: { Icon: Trash2, ...MUTED_TONE },
-  AUTO_REJECTED: { Icon: Ban, ...DANGER_TONE },
-  DELETE_REQUESTED: { Icon: Clock, ...WARN_TONE },
-  DELETE_REQUEST_REJECTED: { Icon: Ban, ...DANGER_TONE },
-  DELETE_REQUEST_WITHDRAWN: { Icon: Undo2, ...MUTED_TONE },
-  SKILL_ACCESS_REVOKED: { Icon: OctagonAlert, ...DANGER_TONE },
-  SKILL_ACCESS_GRANTED: { Icon: RotateCcw, ...OK_TONE },
-  DISABLED: { Icon: Ban, ...DANGER_TONE },
-  ENABLED: { Icon: RotateCcw, ...OK_TONE },
-  AUTO_DEACTIVATED: { Icon: Ban, ...DANGER_TONE },
-  REACTIVATION_REQUESTED: { Icon: Clock, ...WARN_TONE },
-  REACTIVATION_REJECTED: { Icon: Ban, ...DANGER_TONE },
-  DEVICE_RESET_REQUESTED: { Icon: Clock, ...WARN_TONE },
-  DEVICE_RESET_APPROVED: { Icon: RotateCcw, ...OK_TONE },
-  DEVICE_RESET_REJECTED: { Icon: Ban, ...DANGER_TONE },
-  DEVICE_REGISTERED: { Icon: Smartphone, ...OK_TONE },
-  DEVICE_RELEASED: { Icon: Smartphone, ...MUTED_TONE },
-  DEVICE_RESET_DIRECT: { Icon: RotateCcw, ...OK_TONE },
-  DEVICE_RESET_WITHDRAWN: { Icon: Undo2, ...MUTED_TONE },
-  PASSWORD_RECOVERY_REQUESTED: { Icon: Clock, ...WARN_TONE },
-  PASSWORD_RECOVERY_APPROVED: { Icon: RotateCcw, ...OK_TONE },
-  PASSWORD_RECOVERY_REJECTED: { Icon: Ban, ...DANGER_TONE },
-  LOGIN_ID_RECOVERY_REQUESTED: { Icon: Clock, ...WARN_TONE },
-  LOGIN_ID_RECOVERY_APPROVED: { Icon: RotateCcw, ...OK_TONE },
-  LOGIN_ID_RECOVERY_REJECTED: { Icon: Ban, ...DANGER_TONE },
+/** Red marks a negative decision (a rejection, revocation or block) and nothing else (ADR-0064). */
+const APPROVAL_ACTION_STYLE: Record<ApiApprovalAction, { Icon: LucideIcon; negative?: true }> = {
+  REQUESTED: { Icon: Clock },
+  RESUBMITTED: { Icon: Clock },
+  CREATED: { Icon: CheckCircle2 },
+  APPROVED: { Icon: CheckCircle2 },
+  REINSTATED: { Icon: RotateCcw },
+  REJECTED: { Icon: Ban, negative: true },
+  REVOKED: { Icon: Ban, negative: true },
+  DELETED: { Icon: Trash2 },
+  BLOCKED: { Icon: OctagonAlert, negative: true },
+  UNBLOCKED: { Icon: RotateCcw },
+  WITHDRAWN: { Icon: Undo2 },
+  OWNER_DELETED: { Icon: Trash2 },
+  AUTO_REJECTED: { Icon: Ban, negative: true },
+  DELETE_REQUESTED: { Icon: Clock },
+  DELETE_REQUEST_REJECTED: { Icon: Ban, negative: true },
+  DELETE_REQUEST_WITHDRAWN: { Icon: Undo2 },
+  SKILL_ACCESS_REVOKED: { Icon: OctagonAlert, negative: true },
+  SKILL_ACCESS_GRANTED: { Icon: RotateCcw },
+  DISABLED: { Icon: Ban, negative: true },
+  ENABLED: { Icon: RotateCcw },
+  AUTO_DEACTIVATED: { Icon: Ban, negative: true },
+  REACTIVATION_REQUESTED: { Icon: Clock },
+  REACTIVATION_REJECTED: { Icon: Ban, negative: true },
+  DEVICE_RESET_REQUESTED: { Icon: Clock },
+  DEVICE_RESET_APPROVED: { Icon: RotateCcw },
+  DEVICE_RESET_REJECTED: { Icon: Ban, negative: true },
+  DEVICE_REGISTERED: { Icon: Smartphone },
+  DEVICE_RELEASED: { Icon: Smartphone },
+  DEVICE_RESET_DIRECT: { Icon: RotateCcw },
+  DEVICE_RESET_WITHDRAWN: { Icon: Undo2 },
+  PASSWORD_RECOVERY_REQUESTED: { Icon: Clock },
+  PASSWORD_RECOVERY_APPROVED: { Icon: RotateCcw },
+  PASSWORD_RECOVERY_REJECTED: { Icon: Ban, negative: true },
+  LOGIN_ID_RECOVERY_REQUESTED: { Icon: Clock },
+  LOGIN_ID_RECOVERY_APPROVED: { Icon: RotateCcw },
+  LOGIN_ID_RECOVERY_REJECTED: { Icon: Ban, negative: true },
 };
 
-const SKILL_VERSION_STYLE: Record<ApiSkillVersionStatus, { Icon: typeof Ban; tone: string }> = {
-  PENDING: { Icon: Clock, tone: WARN_TONE.tone },
-  ACTIVE: { Icon: CheckCircle2, tone: OK_TONE.tone },
-  REJECTED: { Icon: Ban, tone: DANGER_TONE.tone },
-  WITHDRAWN: { Icon: Undo2, tone: MUTED_TONE.tone },
-  BLOCKED: { Icon: OctagonAlert, tone: DANGER_TONE.tone },
+const SKILL_VERSION_ICON: Record<ApiSkillVersionStatus, LucideIcon> = {
+  PENDING: Clock,
+  ACTIVE: CheckCircle2,
+  REJECTED: Ban,
+  WITHDRAWN: Undo2,
+  BLOCKED: OctagonAlert,
 };
 
-const SKILL_VERSION_PILL_TONE: Record<ApiSkillVersionStatus, ChipTone> = {
-  PENDING: "warn",
-  ACTIVE: "ok",
-  REJECTED: "danger",
-  WITHDRAWN: "neutral",
-  BLOCKED: "danger",
+const SKILL_VERSION_BADGE: Record<ApiSkillVersionStatus, BadgeVariant> = {
+  PENDING: "outline",
+  ACTIVE: "secondary",
+  REJECTED: "destructive",
+  WITHDRAWN: "outline",
+  BLOCKED: "destructive",
 };
 
 export function SkillVersionStatusInline({
   status,
   lang = "ko",
-  pill = false,
+  badge = false,
 }: {
   status: ApiSkillVersionStatus;
   lang?: ConsoleLanguage;
-  /** Draw the status as a pill (detail panel headers) instead of coloured text. */
-  pill?: boolean;
+  /** Draw the status as a badge (detail panel headers) instead of plain text. */
+  badge?: boolean;
 }) {
-  const { Icon, tone } = SKILL_VERSION_STYLE[status];
-  if (pill) {
+  const Icon = SKILL_VERSION_ICON[status];
+  const variant = SKILL_VERSION_BADGE[status];
+  const label = skillVersionStatusLabel(status, lang);
+  if (badge) {
     return (
-      <span className={CHIP_BY_TONE[SKILL_VERSION_PILL_TONE[status]]}>
-        <Icon className="h-3 w-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
-        <span>{skillVersionStatusLabel(status, lang)}</span>
-      </span>
+      <Badge variant={variant}>
+        <Icon strokeWidth={2.1} aria-hidden="true" />
+        <span>{label}</span>
+      </Badge>
     );
   }
+  const negative = variant === "destructive";
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-medium ${tone}`}>
-      <Icon className={ICON_CLASS} strokeWidth={2.1} aria-hidden="true" />
-      <span>{skillVersionStatusLabel(status, lang)}</span>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap",
+        negative && "text-destructive"
+      )}
+    >
+      <StatusIcon Icon={Icon} negative={negative} />
+      <span>{label}</span>
     </span>
   );
-}
-
-/** Text and fill classes of a decision, for views that mark it without the inline icon. */
-export function approvalActionTone(action: ApiApprovalAction) {
-  const { tone, dot } = APPROVAL_ACTION_STYLE[action];
-  return { tone, dot };
 }
 
 /**
@@ -290,7 +197,7 @@ export function approvalActionTone(action: ApiApprovalAction) {
  * colors only these; every other step keeps the plain text color.
  */
 export function approvalActionNegative(action: ApiApprovalAction): boolean {
-  return APPROVAL_ACTION_STYLE[action].tone === DANGER_TONE.tone;
+  return APPROVAL_ACTION_STYLE[action].negative === true;
 }
 
 export function ApprovalActionInline({
@@ -302,12 +209,15 @@ export function ApprovalActionInline({
   targetType?: ApiApprovalTargetType;
   lang?: ConsoleLanguage;
 }) {
-  const { Icon, tone } = APPROVAL_ACTION_STYLE[action];
+  const { Icon, negative } = APPROVAL_ACTION_STYLE[action];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap align-middle font-medium ${tone}`}
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap align-middle",
+        negative && "text-destructive"
+      )}
     >
-      <Icon className={ICON_CLASS} strokeWidth={2.1} aria-hidden="true" />
+      <StatusIcon Icon={Icon} negative={negative} />
       <span>{approvalActionLabel(action, lang, targetType)}</span>
     </span>
   );

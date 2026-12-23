@@ -26,32 +26,32 @@ export function SignupApplicationFacts({
   onError,
 }: SignupApplicationFactsProps) {
   const t = getMessages(lang);
-  const label = "text-[var(--text-muted)]";
+  const label = "text-muted-foreground";
   return (
     <dl
       data-testid="signup-application"
-      className={`grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 gap-y-1 text-[11.5px] ${
+      className={`grid grid-cols-[72px_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm ${
         compact
-          ? "mt-1.5 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--surface-subtle)] px-2 py-1.5"
+          ? "mt-1.5 rounded-lg border px-2.5 py-2"
           : ""
       }`}
     >
       {!compact && (
         <>
           <dt className={label}>{t.history.submittedAtLabel}</dt>
-          <dd className="tabular-nums text-[var(--text-secondary)]">
+          <dd className="tabular-nums">
             <Timestamp value={application.submittedAt} />
           </dd>
         </>
       )}
       <dt className={label}>{t.history.nameLabel}</dt>
-      <dd className="break-words text-[var(--text-primary)]">{application.name}</dd>
+      <dd className="break-words">{application.name}</dd>
       <dt className={label}>{t.history.departmentLabel}</dt>
-      <dd className="break-words text-[var(--text-primary)]">{application.department ?? "-"}</dd>
+      <dd className="break-words">{application.department ?? "-"}</dd>
       {application.requestedGroupName && (
         <>
           <dt className={label}>{t.pending.requestedGroupLabel}</dt>
-          <dd className="break-words text-[var(--text-primary)]">
+          <dd className="break-words">
             {application.requestedGroupName}
           </dd>
         </>
@@ -70,13 +70,13 @@ export function SignupApplicationFacts({
       ) : (
         <>
           <dt className={label}>{t.history.emailLabel}</dt>
-          <dd className="break-all text-[var(--text-primary)]">{application.emailMasked ?? "-"}</dd>
+          <dd className="break-all">{application.emailMasked ?? "-"}</dd>
           <dt className={label}>{t.history.phoneLabel}</dt>
-          <dd className="break-all text-[var(--text-primary)]">{application.phoneMasked ?? "-"}</dd>
+          <dd className="break-all">{application.phoneMasked ?? "-"}</dd>
         </>
       )}
       <dt className={label}>{t.history.purposeLabel}</dt>
-      <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
+      <dd className="whitespace-pre-wrap break-words">
         {application.purpose || "-"}
       </dd>
     </dl>

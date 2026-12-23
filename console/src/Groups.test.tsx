@@ -40,7 +40,7 @@ function menuLabels() {
 }
 
 describe("Groups & Scoped Approvals UI (#96)", () => {
-  it("lands a regular active user on Groups and lets them submit a group creation request", async () => {
+  it("shows a regular active user the store and Groups, and lets them submit a group creation request", async () => {
     const calls: { method: string; url: string; body?: unknown }[] = [];
     let requests: unknown[] = [];
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
@@ -91,7 +91,8 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     const client = new AdminApiClient({ fetchImpl: withSession(fetchImpl) });
     render(<App client={client} initialAdmin={userOf()} />);
 
-    expect(menuLabels()).toEqual(["그룹"]);
+    expect(menuLabels()).toEqual(["스킬", "그룹"]);
+    fireEvent.click(screen.getByRole("button", { name: "그룹" }));
     expect(screen.getByRole("heading", { name: "그룹" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "그룹 생성" })).toBeNull();
 
@@ -297,6 +298,12 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     const dialog = await screen.findByRole("dialog");
     const initLeaderInput = within(dialog).getByRole("combobox", { name: "그룹 리더 (선택)" });
     fireEvent.focus(initLeaderInput);
+    // Escape closes the suggestions first; the dialog and what was typed stay.
+    expect(initLeaderInput.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(initLeaderInput, { key: "Escape" });
+    expect(initLeaderInput.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    fireEvent.keyDown(initLeaderInput, { key: "ArrowDown" });
     expect(await within(dialog).findByRole("option", { name: /김리더/ })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
 
@@ -702,10 +709,10 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     render(<App client={client} initialAdmin={leader} />);
 
     // Leader sees scoped menus, never Users or Audit Logs.
-    expect(menuLabels()).toEqual(["계정·그룹 결재", "스킬 결재", "스킬", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["계정·그룹 결재", "콘텐츠 결재", "스킬", "그룹", "처리 이력"]);
 
     // Skill review approval sends groupId and groupReviewVersion.
-    fireEvent.click(screen.getByRole("button", { name: /^스킬 결재/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^콘텐츠 결재/ }));
     fireEvent.click(await screen.findByRole("button", { name: "fe.lint" }));
     expect(await screen.findByText("결재 대상 그룹")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "승인 확정" }));
@@ -720,6 +727,7 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
 
     // On Skills tab, leader only sees scope toggle for their group (no delete/owner/block).
     fireEvent.click(screen.getByRole("button", { name: "스킬" }));
+    fireEvent.click(screen.getByRole("button", { name: "관리" }));
     fireEvent.click(await screen.findByRole("button", { name: "fe.lint" }));
     expect(await screen.findByRole("button", { name: "프론트엔드팀 배포 제외" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "스킬 삭제" })).toBeNull();

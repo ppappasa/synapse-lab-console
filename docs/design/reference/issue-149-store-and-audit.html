@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이슈 #149 시안: 스토어와 감사 로그</title>
+<!--
+  Look-and-feel mock-up for issue #149 (see /DESIGN.md). Sample data only; not shipped code.
+  Colours are copied from console/src/styles/tokens.css.
+  Direct links: ?role=user|leader|system&theme=light|dark&types=1#store|#reader|#audit
+-->
+<style>
+:root{
+  --canvas:#ececec;--rail:#f3f3f3;--sheet:#fff;--subtle:#f8f8f8;--hover:#ebebec;
+  --line:#e1e1e1;--line-strong:#c9c9c9;--line-soft:#ececec;
+  --ink:#171717;--ink2:#4a4a4a;--muted:#6e6e6e;
+  --accent-soft:#f0f0f0;--row-bar:#f37321;--btn-hover:#f3f3f3;
+  --nav:#e7e7e7;--nav-line:#dcdcdc;--count-bg:#171717;--count-fg:#fff;--link:#1d5ec4;
+  --ok-bg:#e5efea;--ok-line:#accfbd;--ok:#0c723e;
+  --warn-bg:#fff3e6;--warn-line:#ffd5a0;--warn:#b94b08;
+  --bad-bg:#fce5e8;--bad-line:#f5a4ab;--bad:#c8101f;
+  --mono-bg:#1a1f28;--mono-line:#2b3342;--mono-ink:#e8edf5;
+  --pop:0 8px 24px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.08);
+  --t1:#fde4d0;--t2:#dbe8fb;--t3:#dcf1e4;--t4:#fbeccd;--t5:#ece3f8;--t6:#d8eef0;--t7:#fbdede;--tile-ink:#1b2028;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+:root.dark{
+  --canvas:#181818;--rail:#252526;--sheet:#1e1e1e;--subtle:#252526;--hover:#2a2d2e;
+  --line:#303031;--line-strong:#4a4a4c;--line-soft:#2a2a2b;
+  --ink:#d4d4d4;--ink2:#ccc;--muted:#9a9a9a;
+  --accent-soft:#33261c;--row-bar:#f07b32;--btn-hover:#2a2d2e;
+  --nav:#37373d;--nav-line:#454547;--count-bg:#d4d4d4;--count-fg:#1e1e1e;--link:#6da3f8;
+  --ok-bg:#1a2b21;--ok-line:#2f6b47;--ok:#5bd18b;
+  --warn-bg:#2d2515;--warn-line:#6b5320;--warn:#f0b45a;
+  --bad-bg:#331c1d;--bad-line:#6b3a3c;--bad:#f27b72;
+  --mono-bg:#141414;--mono-line:#303031;--mono-ink:#d4d4d4;
+  --pop:0 10px 28px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--canvas);color:var(--ink);font:13px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;word-break:keep-all;overflow-wrap:break-word}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.94em}
+
+/* The bar that drives the mock-up; not part of the product */
+.mock{flex:none;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 16px;background:#2b2b2b;color:#eee;font-size:12px}
+.mock b{font-weight:600}
+.mock .seg{display:flex;border:1px solid #555;border-radius:6px;overflow:hidden}
+.mock .seg button{padding:4px 10px}
+.mock .seg button[aria-pressed=true]{background:#eee;color:#171717}
+.mock label{display:flex;gap:6px;align-items:center}
+
+/* Shell */
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr)}
+.rail{background:var(--rail);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;padding:16px 10px 12px}
+.brand{display:flex;gap:9px;align-items:center;padding:0 8px 14px;font-weight:700;font-size:13.5px}
+.brand i{width:20px;height:20px;border-radius:6px;background:var(--ink)}
+.rail nav{flex:1;overflow:auto}
+.rail h2{font-size:11.5px;font-weight:600;color:var(--muted);padding:12px 8px 4px}
+.rail nav button{display:flex;width:100%;gap:9px;align-items:center;padding:6px 8px;border:1px solid transparent;border-radius:6px;font-weight:500;margin-bottom:1px}
+.rail nav button:hover{background:var(--hover)}
+.rail nav button[aria-current]{background:var(--nav);border-color:var(--nav-line);font-weight:600}
+.count{margin-inline-start:auto;background:var(--count-bg);color:var(--count-fg);border-radius:99px;padding:0 7px;font-size:11px;font-weight:600}
+.me{display:flex;gap:9px;align-items:center;padding:8px}
+.me i{width:32px;height:32px;border-radius:50%;background:var(--t2);color:var(--tile-ink);display:grid;place-items:center;font-style:normal;font-weight:700}
+.me div{min-width:0;font-size:12.5px;font-weight:600;line-height:1.35}.me span{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+main{background:var(--sheet);min-width:0;min-height:0;display:flex;flex-direction:column}
+
+/* Shared controls */
+.btn{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--sheet);border-radius:6px;padding:5px 11px;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--btn-hover)}
+.btn svg{width:14px;height:14px;color:var(--muted)}
+.chip{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:0 9px;font-size:11.5px;font-weight:500;line-height:19px;white-space:nowrap;color:var(--ink2)}
+.chip svg{width:12px;height:12px}
+.chip.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+.menu{position:relative}
+.menu ul{position:absolute;z-index:20;inset-inline-start:0;top:calc(100% + 4px);min-width:150px;list-style:none;padding:4px;background:var(--sheet);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pop)}
+.menu li button{width:100%;padding:6px 9px;border-radius:5px;white-space:nowrap}
+.menu li button:hover{background:var(--hover)}.menu li [aria-checked=true]{font-weight:700}
+
+/* Store: roomy */
+.store{overflow:auto;flex:1}
+.wrap{max-width:1160px;margin:0 auto;padding:44px 40px 72px}
+.store h1{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.lead{margin-top:8px;font-size:15px;color:var(--ink2)}
+.find{display:flex;align-items:center;gap:12px;margin-top:24px;height:52px;padding:0 16px;border:1px solid var(--line-strong);border-radius:12px;background:var(--sheet)}
+.find:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.find svg{width:20px;height:20px;color:var(--muted)}
+.find input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
+.find input::placeholder{color:var(--muted)}
+kbd{font:500 12px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px}
+.types{display:flex;gap:6px;margin-inline-end:auto}
+.types button{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-weight:500;font-size:13.5px}
+.types button:hover{background:var(--btn-hover)}
+.types button[aria-pressed=true]{background:var(--nav);border-color:var(--line-strong);font-weight:600}
+.sec{display:flex;align-items:baseline;gap:10px;margin:40px 0 14px}
+.sec h2{font-size:18px;font-weight:700;letter-spacing:-.01em}.sec span{color:var(--muted);font-size:13px}
+.top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:14px;background:var(--subtle)}
+.top button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:20px 22px;border-radius:14px}
+.top button:hover{background:var(--hover)}
+.top .tile{grid-row:span 2}
+.top b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top span:last-child{color:var(--ink2);font-size:13px}
+.tile{width:44px;height:44px;flex:none;border-radius:11px;display:grid;place-items:center;color:var(--tile-ink);font-weight:700;font-size:16px;letter-spacing:-.02em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;padding:20px;border:1px solid var(--line);border-radius:14px;min-height:208px;transition:background-color .12s,border-color .12s}
+.card:hover{background:var(--subtle);border-color:var(--line-strong)}
+.card .head{display:flex;gap:12px;align-items:center}
+.card .head div{min-width:0}
+.card h3{font-size:16px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.card .by{color:var(--muted);font-size:12.5px}
+.card p{margin:14px 0 16px;font-size:14px;line-height:1.6;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .foot{margin-top:auto;display:flex;gap:12px;align-items:center;color:var(--muted);font-size:12.5px}
+.card .foot>:last-child{margin-inline-start:auto}
+.empty{padding:64px 0;text-align:center;color:var(--ink2);font-size:15px}.empty .btn{margin-top:14px}
+
+/* Reader */
+.reader{overflow:auto;flex:1;scroll-padding-top:20px}
+.rwrap{max-width:1080px;margin:0 auto;padding:24px 40px 96px}
+.back{display:inline-flex;gap:6px;align-items:center;color:var(--ink2);font-weight:500;padding:4px 8px 4px 0}
+.back:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.rhead{display:flex;gap:18px;align-items:flex-start;margin:20px 0 24px}
+.rhead .tile{width:60px;height:60px;border-radius:15px;font-size:21px}
+.rhead h1{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.rhead p{margin-top:6px;font-size:15.5px;line-height:1.6;color:var(--ink2);max-width:680px}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line)}
+.tabs button{padding:9px 0;font-size:14px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:650;border-color:var(--ink)}
+.rgrid{display:grid;grid-template-columns:minmax(0,680px) 240px;justify-content:space-between;gap:56px;margin-top:28px}
+.md{font-size:16px;line-height:1.8;overflow-wrap:break-word}
+.md>*+*{margin-top:16px}
+.md h2{font-size:22px;line-height:1.35;letter-spacing:-.015em;margin-top:44px;font-weight:700}
+.md h3{font-size:17.5px;line-height:1.4;margin-top:30px;font-weight:700}
+.md h2:first-child{margin-top:0}
+.md ul,.md ol{padding-inline-start:24px}.md li+li{margin-top:6px}
+.md code{font:.88em var(--mono);background:var(--subtle);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.code{background:var(--mono-bg);color:var(--mono-ink);border:1px solid var(--mono-line);border-radius:10px;padding:16px 18px;overflow:auto;font:13px/1.7 var(--mono);margin:0;white-space:pre}
+.md .code{margin-top:20px}
+.md table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.6}
+.md th,.md td{text-align:start;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+aside h2{font-size:13px;font-weight:650;margin-bottom:10px}
+aside dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:13px}
+aside dt{color:var(--muted)}aside section+section{margin-top:32px}
+.toc{list-style:none;padding:0;font-size:13.5px}.toc a{display:block;padding:4px 0;color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.rbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px;color:var(--muted);font-size:13px}
+.seg2{display:flex;flex:none;border:1px solid var(--line);border-radius:7px;padding:2px}
+.seg2 button{padding:3px 12px;border-radius:5px;color:var(--ink2)}.seg2 button[aria-pressed=true]{background:var(--nav);color:var(--ink);font-weight:600}
+.files{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:24px}
+.files ul{list-style:none;padding:0}.files li button{display:flex;width:100%;gap:8px;align-items:center;padding:8px 10px;border-radius:7px}
+.files li button:hover:enabled{background:var(--hover)}.files li button[aria-pressed=true]{background:var(--nav);font-weight:600}.files li button:disabled{color:var(--muted);cursor:not-allowed}
+.files li span{min-width:0;overflow:hidden;text-overflow:ellipsis}.files li .chip{margin-inline-start:auto}
+.vers{list-style:none;padding:0;margin-top:12px;max-width:680px}.vers li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:16px;padding:16px 0;border-bottom:1px solid var(--line-soft);font-size:14px}.vers span{color:var(--muted);font-size:13px}
+
+/* Admin: dense */
+.ahead{padding:16px 24px 12px}
+.ahead h1{font-size:19px;font-weight:700;letter-spacing:-.025em;line-height:1.25}.ahead p{margin-top:3px;font-size:12.5px;color:var(--ink2)}
+.tool{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 12px}
+.tool .btn{font-size:12.5px}
+.q{display:flex;gap:7px;align-items:center;width:300px;border:1px solid var(--line);border-radius:6px;padding:0 10px}.q svg{width:14px;height:14px;color:var(--muted)}.q input{border:0;outline:0;background:none;flex:1;min-width:0;height:28px;font-size:12.5px}.q:focus-within{border-color:var(--ink)}
+.split{flex:1;min-height:0;display:flex;border-top:1px solid var(--line);overflow:hidden}
+.ledger{flex:1;min-width:0;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto}
+.audit{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;table-layout:fixed}
+.audit th{position:sticky;top:0;z-index:2;height:34px;background:var(--subtle);border-bottom:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--muted);text-align:start;padding:0 12px}
+.audit td{height:34px;padding:0 12px;border-bottom:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audit th:first-child,.audit td:first-child{padding-inline-start:24px}
+.audit .day td{position:sticky;top:34px;z-index:1;height:28px;background:var(--sheet);font-size:11.5px;font-weight:650;color:var(--ink2)}
+.audit .row{cursor:pointer}.audit .row:hover td{background:var(--hover)}
+.audit .row[aria-selected=true] td{background:var(--accent-soft)}.audit .row[aria-selected=true] td:first-child{box-shadow:inset 3px 0 var(--row-bar)}
+.audit .time{color:var(--muted)}.audit .act{font-weight:550}.audit .dim{color:var(--muted)}
+.pager{flex:none;display:flex;align-items:center;justify-content:space-between;height:38px;padding:0 24px;border-top:1px solid var(--line-soft)}
+.pager div{display:flex;gap:12px;color:var(--link)}.pager b{color:var(--ink)}
+.sheet{flex:none;width:380px;border-inline-start:1px solid var(--line);background:var(--subtle);display:flex;flex-direction:column;animation:in .1s cubic-bezier(.2,0,0,1)}
+@keyframes in{from{opacity:0;transform:translateX(24px)}}
+.sheet header{position:relative;padding:16px 48px 14px 20px;border-bottom:1px solid var(--line)}
+.sheet header h2{font-size:15.5px;font-weight:700;letter-spacing:-.015em;margin-top:8px}.sheet header p{font-size:12px;color:var(--muted)}
+.sheet .x{position:absolute;inset-inline-end:12px;top:12px;padding:6px;border-radius:6px}.sheet .x:hover{background:var(--hover)}
+.sheet .body{flex:1;overflow:auto;padding:16px 20px}
+.sheet h3{font-size:12px;font-weight:650;margin:22px 0 8px}.sheet h3:first-child{margin-top:0}
+.sheet dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:7px 8px;font-size:12.5px}.sheet dt{color:var(--muted)}.sheet dd{overflow-wrap:anywhere}
+.sheet footer{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
+.none{margin:auto;padding:60px;text-align:center;color:var(--ink2);font-size:14px}
+/* Below 1200px the rail is a 40px strip that floats open (ADR-0031) */
+@media(max-width:1199px){
+ .shell{grid-template-columns:40px minmax(0,1fr);position:relative}main{grid-column:2}
+ .rail{position:absolute;z-index:30;inset-block:0;inset-inline-start:0;width:40px;overflow:hidden;transition:width .16s}
+ .rail>*{width:220px;opacity:0}.rail:is(:hover,:focus-within){width:240px;box-shadow:var(--pop)}.rail:is(:hover,:focus-within)>*{opacity:1}
+ .rail::before{content:"»";position:absolute;top:12px;inset-inline-start:14px;font-size:18px}.rail:is(:hover,:focus-within)::before{content:none}
+}
+@media(max-width:1199px){.rgrid{gap:32px;grid-template-columns:minmax(0,1fr) 210px}.sheet{width:330px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="mock">
+  <b>시안 조작</b>
+  <div class="seg" id="roles" role="group" aria-label="로그인한 사람"><button data-v="user">일반 사용자</button><button data-v="leader">그룹 관리자</button><button data-v="system">시스템 관리자</button></div>
+  <div class="seg" id="themes" role="group" aria-label="테마"><button data-v="light">라이트</button><button data-v="dark">다크</button></div>
+  <label><input type="checkbox" id="future"> 추후 유형(규칙, 설계 문서) 포함해서 보기</label>
+  <span>이름과 수치는 모두 예시입니다.</span>
+</div>
+<div class="shell">
+  <div class="rail">
+    <div class="brand"><i></i>Synapse Lab Console</div>
+    <nav id="nav" aria-label="메뉴"></nav>
+    <div class="me" id="me"></div>
+  </div>
+  <main id="main"></main>
+</div>
+<script>
+{
+const I={
+ book:'<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+ pack:'<path d="m7.5 4.3 9 5.1M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7l8.7 5 8.7-5M12 22V12"/>',
+ usercheck:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 11l2 2 4-4"/><circle cx="9" cy="7" r="4"/>',
+ user:'<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+ users:'<path d="M18 21a8 8 0 0 0-16 0M22 20c0-3.4-2-6.5-4-8a5 5 0 0 0-.5-8.3"/><circle cx="10" cy="8" r="5"/>',
+ hist:'<path d="M3 12a9 9 0 1 0 9-9 9.7 9.7 0 0 0-6.7 2.7L3 8M3 3v5h5M12 7v5l4 2"/>',
+ file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',down:'<path d="m6 9 6 6 6-6"/>',back:'<path d="m15 18-6-6 6-6"/>',
+ term:'<path d="m4 17 6-6-6-6M12 19h8"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',re:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M8 16H3v5"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const SK=[
+ ['pr-review','한지우','변경된 코드를 읽고 버그, 빠진 테스트, 보안 문제를 심각한 순서로 정리합니다. 저장소의 리뷰 규칙 파일이 있으면 그 기준을 먼저 따릅니다.',7,24,'org','skill',21],
+ ['meeting-minutes','오세린','회의 녹취나 메모에서 결정 사항, 담당자, 기한을 뽑아 사내 회의록 양식으로 옮깁니다.',4,19,'org','skill',14],
+ ['sql-explain','문도현','느린 쿼리의 실행 계획을 풀어 설명하고 인덱스 후보를 제안합니다. 운영 DB에는 접속하지 않습니다.',3,16,'org','skill',20],
+ ['release-notes','한지우','병합된 PR 목록으로 사용자용 릴리스 노트와 내부 공지 초안을 함께 만듭니다.',5,12,'org','skill',9],
+ ['drawing-checklist','배수현','설계 도면을 제출하기 전에 표제란, 개정 번호, 치수 누락을 확인하는 점검표를 만듭니다.',2,9,'설계팀','skill',22],
+ ['incident-report','문도현','장애 시간표와 로그를 받아 원인, 영향, 재발 방지 대책 순서의 보고서로 정리합니다.',6,8,'org','skill',3],
+ ['api-contract-check','노은재','OpenAPI 문서와 구현을 비교해 빠진 필드와 잘못된 응답 코드를 찾습니다.',1,7,'플랫폼팀','skill',18],
+ ['onboarding-guide','오세린','새 팀원에게 필요한 저장소, 권한, 연락처를 물어보고 첫 주 할 일 목록을 만듭니다.',3,5,'org','skill',1],
+ ['test-data-maker','노은재','스키마를 읽고 개인정보가 없는 시험용 데이터를 만듭니다.',2,4,'플랫폼팀','skill',12],
+ ['commit-message','한지우','스테이징된 변경을 읽고 팀 형식에 맞는 커밋 메시지를 제안합니다.',4,11,'org','rule',16],
+ ['cad-layer-standard','배수현','CAD 레이어 이름, 색상, 선 굵기의 사내 표준과 예외 처리 기준입니다.',2,6,'설계팀','design',11]
+].map(a=>({n:a[0],by:a[1],d:a[2],v:a[3],u:a[4],s:a[5],t:a[6],day:a[7]}));
+const TY={skill:'스킬',rule:'규칙',design:'설계 문서'};
+const RO={
+ user:{name:'오세린',id:'serin.oh',role:'일반 사용자',nav:[['콘텐츠',[['store','book','둘러보기']]],['운영',[['-','users','그룹']]]]},
+ leader:{name:'배수현',id:'suhyeon.bae',role:'그룹 관리자(설계팀)',nav:[['결재',[['-','usercheck','계정·그룹 결재',2],['-','pack','스킬 결재',1]]],['콘텐츠',[['store','book','둘러보기'],['-','pack','스킬 관리']]],['운영',[['-','users','그룹']]],['기록',[['-','hist','처리 이력']]]]},
+ system:{name:'문도현',id:'dohyun.moon',role:'시스템 관리자',nav:[['결재',[['-','usercheck','계정·그룹 결재',5],['-','pack','스킬 결재',3]]],['콘텐츠',[['store','book','둘러보기'],['-','pack','스킬 관리']]],['운영',[['-','user','사용자'],['-','users','그룹']]],['기록',[['-','hist','처리 이력'],['audit','file','감사 로그']]]]}};
+const AU=[
+ ['12-23','14:21:08','스킬 버전 승인','skill.version_approve','스킬','문도현','dohyun.moon','drawing-checklist v2','success',{versionNumber:2,targetScope:'groups'}],
+ ['12-23','14:18:52','파일 본문 열람','skill.file_view','스킬','오세린','serin.oh','pr-review v7','success',{path:'skills/pr-review/SKILL.md'}],
+ ['12-23','14:02:37','콘솔 로그인','admin.login','로그인','문도현','dohyun.moon','dohyun.moon','success',{}],
+ ['12-23','13:47:15','스킬 내려받기','skill.download','스킬','임가온','gaon.lim','sql-explain v3','denied',{code:'skill_access_denied'}],
+ ['12-23','13:46:58','계정 잠금','auth.locked','로그인',null,null,'gaon.lim','failure',{failedAttempts:5}],
+ ['12-23','11:30:04','연락처 열람','user.contact_view','계정','문도현','dohyun.moon','eunjae.noh','success',{field:'phone'}],
+ ['12-23','10:12:41','가입 승인','user.approve','계정','배수현','suhyeon.bae','jiho.cha','success',{group:'설계팀'}],
+ ['12-23','09:58:20','스킬 버전 자동 반려','skill.version_auto_reject','스킬',null,null,'deploy-helper','denied',{rule:'비밀 키 형식',path:'scripts/deploy.sh',line:14}],
+ ['12-23','09:05:33','콘솔 로그인','admin.login','로그인','배수현','suhyeon.bae','suhyeon.bae','success',{}],
+ ['12-22','18:44:09','세션 모두 종료','user.sessions_revoke_all','계정','문도현','dohyun.moon','gaon.lim','revoked',{sessions:2}],
+ ['12-22','17:20:51','설정 변경','settings.update','설정','문도현','dohyun.moon','server','success',{field:'skillIntake',to:true}],
+ ['12-22','16:03:12','스킬 버전 차단','skill.version_block','스킬','문도현','dohyun.moon','incident-report v5','success',{reason:'내부 주소 포함'}],
+ ['12-22','15:37:46','비밀번호 확인 실패','admin.password_check','로그인','배수현','suhyeon.bae','suhyeon.bae','failure',{remaining:4}],
+ ['12-22','14:11:28','구성원 추가','group.member_add','그룹','배수현','suhyeon.bae','설계팀','success',{member:'jiho.cha'}],
+ ['12-22','11:52:03','스킬 내려받기','skill.download','스킬','한지우','jiwoo.han','meeting-minutes v4','success',{versionNumber:4}],
+ ['12-22','10:26:39','권한 변경','user.roles_update','계정','문도현','dohyun.moon','suhyeon.bae','denied',{code:'recent_auth_required'}],
+ ['12-22','09:14:55','스킬 게시 요청','skill.publish','스킬','노은재','eunjae.noh','api-contract-check','success',{releaseNotes:'응답 코드 비교 추가'}],
+ ['12-21','17:58:17','약관 게시','terms.publish','설정','문도현','dohyun.moon','2026-12-21-v1','success',{}],
+ ['12-21','16:40:30','그룹 생성 승인','group.create_request_approve','그룹','문도현','dohyun.moon','플랫폼팀','success',{}],
+ ['12-21','13:09:44','스킬 소유자 변경','skill.owner_change','스킬','문도현','dohyun.moon','onboarding-guide','success',{from:'jiwoo.han',to:'serin.oh'}]
+].map((a,i)=>({i,day:a[0],t:a[1],l:a[2],c:a[3],k:a[4],who:a[5],id:a[6],on:a[7],r:a[8],m:a[9]}));
+const RES={success:['성공','ok'],failure:['실패','bad'],denied:['거부','warn'],revoked:['철회','warn']};
+const p=new URLSearchParams(location.search);
+const S={role:RO[p.get('role')]?p.get('role'):'system',theme:p.get('theme')==='dark'?'dark':'light',future:p.has('types'),view:location.hash.slice(1)||'store',
+ q:'',type:'all',scope:'all',sort:'recent',skill:'pr-review',tab:'body',raw:false,file:'scripts/collect.sh',kind:'all',res:'all',aq:'',sel:p.has('sel')?+p.get('sel'):null};
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
+const tile=s=>`<span class="tile" aria-hidden="true" style="background:var(--t${[...s.n].reduce((a,c)=>a+c.charCodeAt(),0)%7+1})">${s.n.split('-').slice(0,2).map(w=>w[0].toUpperCase()).join('')}</span>`;
+const menu=(key,label,opts)=>`<div class="menu"><button class="btn" data-menu aria-haspopup="menu" aria-expanded="false">${label}: ${opts.find(o=>o[0]===S[key])[1]}${ic('down')}</button><ul role="menu" hidden>${opts.map(o=>`<li><button role="menuitemradio" aria-checked="${o[0]===S[key]}" data-set="${key}" data-v="${o[0]}">${o[1]}</button></li>`).join('')}</ul></div>`;
+const chip=r=>`<span class="chip ${RES[r][1]}">${RES[r][0]}</span>`;
+const pool=()=>SK.filter(s=>S.future||s.t==='skill');
+
+function cards(){
+ const f=pool().filter(s=>(S.type==='all'||s.t===S.type)&&(S.scope==='all'||(S.scope==='org')===(s.s==='org'))&&s.n.includes(S.q.trim().toLowerCase()));
+ f.sort({popular:(a,b)=>b.u-a.u,recent:(a,b)=>b.day-a.day,name:(a,b)=>a.n<b.n?-1:1}[S.sort]);
+ const plain=!S.q&&S.type==='all'&&S.scope==='all';
+ return (plain?`<div class="sec"><h2>최근 30일 동안 많이 받은 스킬</h2></div><div class="top">${pool().filter(s=>s.t==='skill').sort((a,b)=>b.u-a.u).slice(0,3).map(s=>`<button data-open="${s.n}">${tile(s)}<b>${s.n}</b><span class="num">${s.u}명이 내려받음</span></button>`).join('')}</div>`:'')+
+ `<div class="sec"><h2>${plain?'전체':'찾은 결과'}</h2><span class="num">${f.length}개</span></div>`+
+ (f.length?`<div class="grid">${f.map(s=>`<button class="card" data-open="${s.n}"><span class="head">${tile(s)}<div><h3>${s.n}</h3><span class="by">${s.by}</span></div></span><p>${s.d}</p><span class="foot">${S.future?`<span>${TY[s.t]}</span>`:''}<span class="num">버전 ${s.v}</span><span class="num">30일간 ${s.u}명이 받음</span>${s.s==='org'?'<span></span>':`<span class="chip">${ic('users')}${s.s}</span>`}</span></button>`).join('')}</div>`
+ :`<div class="empty">조건에 맞는 스킬이 없습니다. 이름을 줄여서 검색하거나 필터를 지워 보세요.<br><button class="btn" data-clear>검색과 필터 지우기</button></div>`);
+}
+function store(){
+ const types=[['all','전체'],['skill','스킬'],['rule','규칙'],['design','설계 문서']];
+ return `<div class="store"><div class="wrap"><h1>둘러보기</h1><p class="lead">승인된 스킬의 내용을 읽고 업무에 맞는 것을 고르세요.</p>
+ <label class="find">${ic('search')}<input id="q" type="search" aria-label="스킬 이름 검색" placeholder="스킬 이름으로 찾기" value="${esc(S.q)}"><kbd>/</kbd></label>
+ <div class="filters">${S.future?`<div class="types" role="group" aria-label="콘텐츠 유형">${types.map(t=>`<button data-set="type" data-v="${t[0]}" aria-pressed="${S.type===t[0]}">${t[1]}</button>`).join('')}</div>`:''}
+ ${menu('scope','공유 범위',[['all','전체'],['org','전체 공유'],['group','내 그룹']])}${menu('sort','정렬',[['popular','인기순'],['recent','최신순'],['name','이름순']])}</div>
+ <div id="cards">${cards()}</div></div></div>`;
+}
+const RAW=`---
+name: pr-review
+description: 변경된 코드를 읽고 버그, 빠진 테스트, 보안 문제를 정리합니다.
+---
+
+## 언제 쓰나요
+
+PR을 올리기 전이나 다른 사람의 PR을 검토할 때 씁니다. …
+
+## 검토 순서
+
+1. 변경된 파일과 PR 설명을 읽고 의도를 한 문장으로 적습니다.
+2. \`scripts/collect.sh\`로 바뀐 함수의 호출부를 모읍니다.
+3. 문제를 찾으면 재현 조건을 함께 적습니다.`;
+const FILES=[['SKILL.md','text',RAW],['scripts/collect.sh','exec','#!/usr/bin/env bash\nset -euo pipefail\n\nbase="${1:-origin/main}"\n\n# 바뀐 파일 목록을 모은다\ngit diff --name-only "$base"...HEAD |\n  grep -E \'\\.(ts|tsx|rs)$\' |\n  sort -u'],['references/severity.md','text','# 심각도 기준\n\n높음: 데이터 손실, 권한 우회\n중간: 특정 조건에서 잘못된 결과\n낮음: 읽기 어려운 코드'],['assets/flow.png','binary','']];
+function reader(){
+ const s=SK.find(x=>x.n===S.skill);
+ const body=S.raw?`<pre class="code" style="white-space:pre-wrap">${esc(RAW)}</pre>`:`<article class="md">
+ <h2 id="when">언제 쓰나요</h2><p>PR을 올리기 전이나 다른 사람의 PR을 검토할 때 씁니다. 변경된 부분만 읽지 않고, 바뀐 함수를 부르는 코드까지 따라가 실제로 문제가 되는 것만 남깁니다.</p><p>저장소에 <code>REVIEW.md</code>가 있으면 그 규칙을 먼저 적용합니다.</p>
+ <h2 id="how">검토 순서</h2><ol><li>변경된 파일과 PR 설명을 읽고 의도를 한 문장으로 적습니다.</li><li><code>scripts/collect.sh</code>로 바뀐 함수의 호출부를 모읍니다.</li><li>문제를 찾으면 어떤 입력에서 어떤 잘못된 결과가 나오는지 함께 적습니다.</li></ol>
+ <pre class="code">./scripts/collect.sh origin/develop</pre>
+ <h2 id="level">심각도 기준</h2><table><thead><tr><th>구분</th><th>기준</th><th>처리</th></tr></thead><tbody><tr><td>높음</td><td>데이터 손실, 권한 우회</td><td>병합 전에 반드시 수정</td></tr><tr><td>중간</td><td>특정 조건에서 잘못된 결과</td><td>병합 전 수정 권장</td></tr><tr><td>낮음</td><td>읽기 어려운 코드, 중복</td><td>작성자가 판단</td></tr></tbody></table>
+ <h3>보고하지 않는 것</h3><ul><li>포맷터가 고칠 수 있는 모양 차이</li><li>이번 변경과 관계없는 기존 문제</li></ul>
+ <h2 id="out">결과 형식</h2><p>심각한 문제부터 파일과 줄 번호, 재현 조건, 고치는 방법을 적습니다. 문제가 없으면 확인한 범위만 짧게 남깁니다.</p></article>`;
+ const file=FILES.find(f=>f[0]===S.file);
+ const tabs=[['body','본문'],['files','파일 4개'],['vers','버전 이력']];
+ return `<div class="reader"><div class="rwrap"><button class="back" data-go="store">${ic('back')}둘러보기</button>
+ <div class="rhead">${tile(s)}<div><h1>${s.n}</h1><p>${s.d}</p></div></div>
+ <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-set="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+ ${S.tab==='body'?`<div class="rgrid"><div><div class="rbar"><span>본문을 열면 열람 기록이 남습니다.</span><div class="seg2" role="group" aria-label="보기 방식"><button data-raw="0" aria-pressed="${!S.raw}">읽기</button><button data-raw="1" aria-pressed="${S.raw}">원문</button></div></div>${body}</div>
+ <aside><section><h2>정보</h2><dl><dt>소유자</dt><dd>${s.by}</dd><dt>버전</dt><dd class="num">${s.v}</dd><dt>승인일</dt><dd class="num">2026-12-${String(s.day).padStart(2,'0')}</dd><dt>공유 범위</dt><dd>${s.s==='org'?'전체 공유':s.s}</dd><dt>최근 30일</dt><dd class="num">${s.u}명이 내려받음</dd><dt>스크립트</dt><dd><span class="chip warn">${ic('term')}1개 포함</span></dd></dl></section>
+ ${S.raw?'':'<section><h2>목차</h2><ul class="toc"><li><a href="#when">언제 쓰나요</a></li><li><a href="#how">검토 순서</a></li><li><a href="#level">심각도 기준</a></li><li><a href="#out">결과 형식</a></li></ul></section>'}</aside></div>`
+ :S.tab==='files'?`<div class="files"><ul>${FILES.map(f=>`<li><button data-set="file" data-v="${f[0]}" aria-pressed="${f[0]===S.file}" ${f[1]==='binary'?'disabled':''}>${ic(f[1]==='exec'?'term':'file')}<span class="mono">${f[0]}</span>${f[1]==='exec'?'<b class="chip warn">실행</b>':f[1]==='binary'?'<b class="chip">바이너리</b>':''}</button></li>`).join('')}</ul><pre class="code">${esc(file[2])}</pre></div>`
+ :`<ol class="vers">${[[s.v,'저장소의 리뷰 규칙 파일을 먼저 읽도록 바꿨습니다.'],[s.v-1,'심각도 기준표를 추가했습니다.'],[s.v-2,'호출부를 모으는 스크립트를 넣었습니다.']].filter(v=>v[0]>0).map((v,i)=>`<li><b class="num">버전 ${v[0]}</b><div>${v[1]}</div><span class="num">2026-${['12-21','11-30','11-04'][i]}</span></li>`).join('')}</ol>`}
+ </div></div>`;
+}
+function rows(){
+ const f=AU.filter(a=>(S.kind==='all'||a.k===S.kind)&&(S.res==='all'||a.r===S.res)&&(!S.aq||`${a.who} ${a.id} ${a.on}`.includes(S.aq)));
+ let d='';
+ return f.length?f.map(a=>(a.day!==d?(d=a.day,`<tr class="day"><td colspan="6" class="num">2026-${a.day}</td></tr>`):'')+`<tr class="row" tabindex="0" data-row="${a.i}" aria-selected="${S.sel===a.i}"><td class="time num">${a.t}</td><td class="act">${a.l}</td><td class="dim">${a.k}</td><td>${a.who?`${a.who} <span class="dim">(${a.id})</span>`:'<span class="dim">시스템</span>'}</td><td>${a.on}</td><td>${chip(a.r)}</td></tr>`).join(''):'<tr><td colspan="6" style="height:120px;text-align:center">조건에 맞는 감사 로그가 없습니다.</td></tr>';
+}
+function audit(){
+ if(S.role!=='system')return '<div class="none">감사 로그는 시스템 관리자 메뉴에만 있습니다.<br>위 시안 조작에서 시스템 관리자를 고르세요.</div>';
+ const a=AU[S.sel];
+ return `<div class="ahead"><h1>감사 로그</h1><p>로그인, 승인, 본문 열람, 차단과 폐기 기록을 시간 순으로 조회합니다.</p></div>
+ <div class="tool">${menu('kind','구분',[['all','전체'],...['로그인','계정','스킬','그룹','설정'].map(k=>[k,k])])}${menu('res','결과',[['all','전체'],...Object.entries(RES).map(r=>[r[0],r[1][0]])])}<button class="btn">기간: 최근 30일${ic('down')}</button><label class="q">${ic('search')}<input id="aq" aria-label="행위자 또는 대상 검색" placeholder="아이디, 이름 검색" value="${esc(S.aq)}"></label></div>
+ <div class="split"><div class="ledger"><div class="scroll"><table class="audit"><colgroup><col style="width:96px"><col style="width:23%"><col style="width:72px"><col style="width:27%"><col><col style="width:80px"></colgroup><thead><tr><th>시각</th><th>행위</th><th>구분</th><th>행위자</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows()}</tbody></table></div><div class="pager"><button aria-label="새로고침">${ic('re')}</button><div class="num"><b>1</b><span>2</span><span>3</span><span>4</span><span>›</span></div></div></div>
+ ${a?`<section class="sheet" aria-label="감사 로그 상세"><header>${chip(a.r)}<h2>${a.l}</h2><p class="num">2026-${a.day} ${a.t}</p><button class="x" data-close aria-label="상세 닫기">${ic('x')}</button></header><div class="body"><h3>누가 무엇을</h3><dl><dt>행위자</dt><dd>${a.who?`${a.who} (${a.id})`:'시스템'}</dd><dt>대상</dt><dd>${a.on}</dd><dt>행위 코드</dt><dd class="mono">${a.c}</dd><dt>로그 ID</dt><dd class="mono">aud_01JFQ8${1000+a.i*37}</dd></dl>${Object.keys(a.m).length?`<h3>함께 기록된 값</h3><dl>${Object.entries(a.m).map(([k,v])=>`<dt class="mono">${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}</div>${a.id?`<footer><button class="btn" data-actor="${a.who}">이 행위자의 기록만 보기</button></footer>`:''}</section>`:''}</div>`;
+}
+function draw(){
+ document.documentElement.classList.toggle('dark',S.theme==='dark');
+ for(const [id,k] of [['roles','role'],['themes','theme']])for(const b of $('#'+id).children)b.setAttribute('aria-pressed',b.dataset.v===S[k]);
+ $('#future').checked=S.future;const r=RO[S.role];
+ $('#nav').innerHTML=r.nav.map(g=>`<h2>${g[0]}</h2>`+g[1].map(m=>`<button data-go="${m[0]}" ${m[0]===(S.view==='reader'?'store':S.view)?'aria-current="page"':''}>${ic(m[1])}${m[2]}${m[3]?`<span class="count num">${m[3]}</span>`:''}</button>`).join('')).join('');
+ $('#me').innerHTML=`<i>${r.name[0]}</i><div>${r.name}(${r.id})<span>${r.role}</span></div>`;
+ const old=$('.scroll')?.scrollTop;
+ $('#main').innerHTML={store,reader,audit}[S.view]?.()??store();
+ if(old&&$('.scroll'))$('.scroll').scrollTop=old;
+}
+const go=v=>{if(v==='-')return;S.view=v;history.replaceState(null,'','#'+v);draw()};
+addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-row],.toc a'),open=$('.menu ul:not([hidden])');
+ if(open&&!e.target.closest('.menu')){open.hidden=true;open.previousElementSibling.setAttribute('aria-expanded',false)}
+ if(!b)return;const d=b.dataset;
+ if(b.matches('.toc a')){e.preventDefault();$(b.getAttribute('href')).scrollIntoView();return}
+ if('menu' in d){const u=b.nextElementSibling;if(open&&open!==u)open.hidden=true;u.hidden=!u.hidden;b.setAttribute('aria-expanded',!u.hidden);return}
+ if(d.go)return go(d.go);
+ if(d.open){S.skill=d.open;S.tab='body';S.raw=false;return go('reader')}
+ if(d.set){S[d.set]=d.v;return draw()}
+ if(d.raw){S.raw=d.raw==='1';return draw()}
+ if(d.row){S.sel=+d.row;return draw()}
+ if('close' in d){S.sel=null;return draw()}
+ if(d.actor){S.aq=d.actor;return draw()}
+ if('clear' in d){S.q='';S.type=S.scope='all';return draw()}
+ if(b.parentElement.id==='roles'){S.role=d.v;return draw()}
+ if(b.parentElement.id==='themes'){S.theme=d.v;return draw()}
+});
+addEventListener('change',e=>{if(e.target.id==='future'){S.future=e.target.checked;S.type='all';draw()}});
+addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#cards').innerHTML=cards()}if(e.target.id==='aq'){S.aq=e.target.value;$('.audit tbody').innerHTML=rows()}});
+addEventListener('keydown',e=>{
+ if(e.key==='/'&&!e.target.matches('input')&&$('#q')){e.preventDefault();$('#q').focus()}
+ if(e.key==='Enter'&&e.target.matches('[data-row]'))e.target.click();
+ if(e.key==='Escape'&&S.view==='audit'&&S.sel!==null){S.sel=null;draw()}
+});
+draw();
+}
+</script>
+</body>
+</html>

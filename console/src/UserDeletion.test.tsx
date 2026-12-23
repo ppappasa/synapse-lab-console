@@ -8,6 +8,7 @@ import {
   type AdminUserListItemDto,
   type ApiAdminRole,
 } from "./lib/api-client";
+import { chooseSeveral, queueItem } from "./testing/approval";
 import { json, userQueue } from "./testing/json";
 import { withSession } from "./testing/session";
 
@@ -143,6 +144,7 @@ describe("Account deletion requests in the user approval screen", () => {
     render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
     fireEvent.click(await screen.findByText("alice.dev"));
     expect(await screen.findByTestId("deletion-reason")).toBeTruthy();
+    chooseSeveral();
     fireEvent.click(screen.getByRole("checkbox", { name: "alice.dev 선택" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "carol.new 선택" }));
     expect(screen.getByRole("button", { name: "선택 승인 (2)" })).toBeTruthy();
@@ -153,7 +155,7 @@ describe("Account deletion requests in the user approval screen", () => {
     await waitFor(() => expect(loads()).toBe(before + 1));
     expect(screen.queryByTestId("deletion-reason")).toBeNull();
     for (const name of ["alice.dev 선택", "carol.new 선택", "dave.again 선택"]) {
-      expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(false);
+      expect(screen.getByRole("checkbox", { name }).getAttribute("aria-checked")).toBe("false");
     }
     expect((screen.getByRole("button", { name: "선택 승인 (0)" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -161,6 +163,7 @@ describe("Account deletion requests in the user approval screen", () => {
   it("approves a ticked deletion with signups after the password, naming what is disposed of (ADR-0028)", async () => {
     const api = fakeApi({ request: { ...REQUEST, ownedSkillCount: 2, ownedArtifactCount: 1 } });
     render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
+    chooseSeveral();
     fireEvent.click(await screen.findByRole("checkbox", { name: "alice.dev 선택" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "carol.new 선택" }));
     fireEvent.click(screen.getByRole("button", { name: "선택 승인 (2)" }));
@@ -184,13 +187,14 @@ describe("Account deletion requests in the user approval screen", () => {
     ]);
     expect(posts[1].body).toEqual({ items: [{ userId: "usr_carol.new", version: 1 }] });
     expect(posts[2].body).toEqual({ items: [{ userId: "usr_alice", requestId: "udr_1", version: 2 }] });
-    await waitFor(() => expect(screen.queryByRole("row", { name: /alice\.dev/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /alice\.dev/ })).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps a wrong password in the dialog and approves nothing", async () => {
     const api = fakeApi({ reauthFails: true });
     render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
+    chooseSeveral();
     fireEvent.click(await screen.findByRole("checkbox", { name: "alice.dev 선택" }));
     fireEvent.click(screen.getByRole("button", { name: "선택 승인 (1)" }));
     const dialog = screen.getByRole("dialog");
@@ -212,13 +216,16 @@ describe("Account deletion requests in the user approval screen", () => {
     const { container } = render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
     expect(screen.getByRole("button", { name: /^구분:/ }).textContent).toBe("구분:전체");
     const alice = await screen.findByText("alice.dev");
-    const row = alice.closest("tr")!;
+    const row = queueItem(alice);
+    // Ticking is a mode of its own; until then the list has no checkboxes.
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(within(row).getByText("폐기")).toBeTruthy();
     // Newest first: the deletion request (12/02) before the signups (12/01).
-    const order = screen.getAllByRole("row").slice(1).map((r) => r.textContent);
+    const order = screen.getAllByRole("listitem").map((r) => r.textContent);
     expect(order[0]).toContain("alice.dev");
     expect(order.slice(1).join()).toContain("carol.new");
     // Deletion requests can be ticked for bulk approval too (ADR-0028).
+    chooseSeveral();
     expect(within(row).getByRole("checkbox", { name: "alice.dev 선택" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "carol.new 선택" })).toBeTruthy();
 
@@ -233,11 +240,11 @@ describe("Account deletion requests in the user approval screen", () => {
     expect(api.calls.find((c) => c.url.endsWith("/approve"))?.url).toBe(
       "/admin/api/users/usr_alice/deletion-requests/udr_1/approve"
     );
-    // The row stays until the server confirms.
-    expect(screen.getByRole("row", { name: /alice\.dev/ })).toBeTruthy();
+    // The row stays, behind the dialog, until the server confirms.
+    expect(screen.getByRole("button", { name: /alice\.dev/, hidden: true })).toBeTruthy();
 
     resolve(new Response(null, { status: 204 }));
-    await waitFor(() => expect(screen.queryByRole("row", { name: /alice\.dev/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /alice\.dev/ })).toBeNull());
     expect(screen.getByText("carol.new")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -247,24 +254,20 @@ describe("Account deletion requests in the user approval screen", () => {
     const api = fakeApi();
     render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
     const carol = await screen.findByText("carol.new");
-    // Columns run 선택, 구분, 대상, 요청 정보, 신청 시각, and the login ID has no icon before it.
-    const table = carol.closest("table")!;
-    expect([...table.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual([
-      "선택",
-      "구분",
-      "대상",
-      "요청 정보",
-      "신청 시각",
-    ]);
-    expect(carol.querySelector("svg")).toBeNull();
-    expect(carol.nextElementSibling?.textContent).not.toBe("신규");
-    // The kind column is a share of the width (not fixed pixels) and its pill is never clipped.
-    expect(table.querySelectorAll("thead th")[1]!.className).toMatch(/w-\[\d+%\]/);
-    expect(within(carol.closest("tr")!).getByText("신규").closest("td")!.className).toContain("ledger-keep");
-    // A new signup reads as positive (green), a resubmission needs a look (orange).
-    expect(within(carol.closest("tr")!).getByText("신규").className).toContain("--pill-ok-");
+    // An item is a name (ID), the department, the kind and the time, and its button says so.
+    const button = within(queueItem(carol)).getByRole("button", { name: /^Name carol\.new/ });
+    const described = button
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map((id) => document.getElementById(id)!.textContent)
+      .join(" ");
+    expect(described).toContain("신규");
+    // The kind never gives way to the badges after it.
+    expect(within(queueItem(carol)).getByText("신규").className).toContain("shrink-0");
+    // Something new is filled grey, a change to it is outlined (ADR-0064).
+    expect(within(queueItem(carol)).getByText("신규").dataset.variant).toBe("secondary");
     const dave = screen.getByText("dave.again");
-    expect(within(dave.closest("tr")!).getByText("재신청").className).toContain("--pill-warn-");
+    expect(within(queueItem(dave)).getByText("재신청").dataset.variant).toBe("outline");
 
     fireEvent.click(screen.getByRole("button", { name: /^구분:/ }));
     const options = within(screen.getByRole("menu"))
@@ -274,11 +277,11 @@ describe("Account deletion requests in the user approval screen", () => {
     // The menu draws the kinds as the same pills as the list; `전체` stays plain text.
     const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
     const pillOf = (name: string) =>
-      items.find((o) => o.textContent === name)!.querySelector("span[class*='rounded-full']")?.className ?? "";
-    expect(pillOf("신규")).toContain("--pill-ok-");
-    expect(pillOf("재신청")).toContain("--pill-warn-");
-    expect(pillOf("폐기")).toContain("--pill-danger-");
-    expect(pillOf("전체")).toBe("");
+      items.find((o) => o.textContent === name)!.querySelector<HTMLElement>("[data-slot=badge]")?.dataset.variant;
+    expect(pillOf("신규")).toBe("secondary");
+    expect(pillOf("재신청")).toBe("outline");
+    expect(pillOf("폐기")).toBe("destructive");
+    expect(pillOf("전체")).toBeUndefined();
     fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: "재신청" }));
     await waitFor(() =>
       expect(api.calls.some((c) => c.url.includes("status=PENDING") && c.url.includes("kind=resubmit"))).toBe(true)
@@ -291,12 +294,12 @@ describe("Account deletion requests in the user approval screen", () => {
     fireEvent.click(await screen.findByText("carol.new"));
     const header = await screen.findByTestId("inspector-header");
     await waitFor(() => expect(within(header).getByRole("heading").textContent).toBe("Name carol.new"));
-    expect(within(header).getByText("신규").className).toContain("--pill-ok-");
+    expect(within(header).getByText("신규").dataset.variant).toBe("secondary");
     expect(within(header).queryByText("승인 대기")).toBeNull();
 
     fireEvent.click(screen.getByText("dave.again"));
     await waitFor(() => expect(within(screen.getByTestId("inspector-header")).getByRole("heading").textContent).toBe("Name dave.again"));
-    expect(within(screen.getByTestId("inspector-header")).getByText("재신청").className).toContain("--pill-warn-");
+    expect(within(screen.getByTestId("inspector-header")).getByText("재신청").dataset.variant).toBe("outline");
   });
 
   it("shows the request as inert text with what the account owns", async () => {
@@ -308,6 +311,7 @@ describe("Account deletion requests in the user approval screen", () => {
     expect(screen.getByTestId("deletion-owned").textContent).toBe("스킬 2개, 아티팩트 1개");
     expect(screen.getByText(/관리자 역할이 있는 계정입니다/)).toBeTruthy();
     // Deletion requests can be ticked here too (ADR-0028); nothing is ticked yet.
+    chooseSeveral();
     expect((screen.getByRole("button", { name: "선택 승인 (0)" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -316,6 +320,7 @@ describe("Account deletion requests in the user approval screen", () => {
     render(<App client={api.client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
     await waitFor(() => expect(screen.getByTestId("pending-badge").textContent).toBe("3"));
     pick("구분", "폐기");
+    chooseSeveral();
     fireEvent.click(await screen.findByRole("checkbox", { name: "alice.dev 선택" }));
     fireEvent.click(screen.getByRole("button", { name: "선택 승인 (1)" }));
     const dialog = screen.getByRole("dialog");

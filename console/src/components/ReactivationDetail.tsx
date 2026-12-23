@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Info } from "lucide-react";
 import {
   type AdminApiClient,
   type AdminReactivationRequestDto,
@@ -7,15 +8,20 @@ import { describeFailure, errorMessage, isStaleRequest, type Failure } from "../
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
-import { WARN_CHIP } from "./chips";
-import { InspectorPane } from "./InspectorPane";
+import { Fact, ReviewPane, WRITTEN } from "./ReviewPane";
 import { Timestamp } from "./Timestamp";
+import { Alert, AlertDescription } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 
 export interface ReactivationDetailProps {
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   item: AdminReactivationRequestDto;
-  onClosed: () => Promise<void> | void;
+  /** The server confirmed a decision: the list moves on to the next request. */
+  onDecided: () => Promise<void> | void;
+  /** Found decided or changed elsewhere, and already reported: the list closes it and reloads. */
+  onStale: () => Promise<void> | void;
   onError: (failure: Failure) => void;
 }
 
@@ -24,7 +30,8 @@ export function ReactivationDetail({
   api,
   lang = "ko",
   item,
-  onClosed,
+  onDecided,
+  onStale,
   onError,
 }: ReactivationDetailProps) {
   const t = getMessages(lang);
@@ -37,10 +44,10 @@ export function ReactivationDetail({
     setBusy(true);
     try {
       await api.approveReactivation(item.id, item.version);
-      await onClosed();
+      await onDecided();
     } catch (e) {
       onError(describeFailure(e, t.pending.reactivationApproveFailed(item.loginId), lang));
-      if (isStaleRequest(e)) await onClosed();
+      if (isStaleRequest(e)) await onStale();
     } finally {
       setBusy(false);
     }
@@ -53,12 +60,12 @@ export function ReactivationDetail({
     try {
       await api.rejectReactivation(item.id, item.version, payload.reason);
       setRejecting(false);
-      await onClosed();
+      await onDecided();
     } catch (e) {
       if (isStaleRequest(e)) {
         setRejecting(false);
         onError(describeFailure(e, t.pending.reactivationRejectFailed(item.loginId), lang));
-        await onClosed();
+        await onStale();
       } else {
         setModalError(errorMessage(e, t.common.requestFailed, lang));
       }
@@ -69,66 +76,54 @@ export function ReactivationDetail({
 
   return (
     <>
-      <InspectorPane
-        header={
-          <div>
-            <span className={WARN_CHIP}>{t.pending.kindReactivation}</span>
-            <h2 className="mt-1.5 break-words text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]">
-              {item.name}
-            </h2>
-            <p className="font-mono text-[12px] text-[var(--text-muted)]">{item.loginId}</p>
-          </div>
+      <ReviewPane
+        badges={<Badge variant="outline">{t.pending.kindReactivation}</Badge>}
+        title={item.name}
+        sub={item.loginId}
+        alerts={
+          <Alert role="note">
+                <Info aria-hidden="true" />
+            <AlertDescription>{t.pending.reactivationNotice}</AlertDescription>
+          </Alert>
         }
-        footer={
-          <div className="flex flex-col gap-2">
+        facts={
+          <>
+            <Fact label={t.pending.requestedAt} className="tabular-nums">
+              <Timestamp value={item.requestedAt} />
+            </Fact>
+            <Fact label={t.pending.department}>{item.department ?? "-"}</Fact>
+            <Fact label={t.pending.reactivationLastActive} wide className="tabular-nums">
+              <Timestamp value={item.lastActiveAt} />
+            </Fact>
+            <Fact label={t.pending.reactivationReasonLabel} wide className={WRITTEN}>
+              {item.reason}
+            </Fact>
+          </>
+        }
+        actions={
+          <>
             <BusyButton
               disabled={busy}
               busy={busy && !rejecting}
               busyText={t.common.processing}
               onClick={() => void approve()}
-              className="btn-outline w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
+              variant="default"
             >
               {t.pending.reactivationApprove}
             </BusyButton>
-            <button
-              type="button"
+            <Button
+              variant="destructive"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
                 setRejecting(true);
               }}
-              className="btn-danger w-full rounded-[var(--radius-md)] px-3.5 py-2 text-[12.5px] font-semibold disabled:opacity-40"
             >
               {t.pending.reactivationReject}
-            </button>
-          </div>
+            </Button>
+          </>
         }
-      >
-        <div className="space-y-4">
-          <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
-            <dt className="text-[var(--text-muted)]">{t.pending.requestedAt}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
-              <Timestamp value={item.requestedAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.department}</dt>
-            <dd className="break-words text-[var(--text-primary)]">{item.department ?? "-"}</dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.reactivationLastActive}</dt>
-            <dd className="tabular-nums text-[var(--text-primary)]">
-              <Timestamp value={item.lastActiveAt} />
-            </dd>
-            <dt className="text-[var(--text-muted)]">{t.pending.reactivationReasonLabel}</dt>
-            <dd className="whitespace-pre-wrap break-words text-[var(--text-primary)]">
-              {item.reason}
-            </dd>
-          </dl>
-          <p
-            role="note"
-            className="rounded-[var(--radius-sm)] border border-[var(--status-info)] bg-[var(--status-info-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-          >
-            {t.pending.reactivationNotice}
-          </p>
-        </div>
-      </InspectorPane>
+      />
 
       {rejecting && (
         <ActionConfirmModal

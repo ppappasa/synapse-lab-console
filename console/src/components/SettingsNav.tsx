@@ -97,7 +97,7 @@ export function SettingsNav({
           type="button"
           onClick={onBack}
           title={t.backToConsole}
-          className={`flex w-full min-w-0 items-center gap-2 rounded-[var(--radius-md)] py-2 text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] ${
+          className={`flex w-full min-w-0 items-center gap-2 h-8 rounded-lg text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-3 focus-visible:ring-ring/50 ${
             collapsed ? "justify-center px-2" : "px-2.5"
           }`}
         >
@@ -123,7 +123,7 @@ export function SettingsNav({
                 className={
                   collapsed
                     ? "sr-only"
-                    : "mb-1.5 px-2.5 text-[11px] font-semibold text-[var(--text-muted)]"
+                    : "mb-1 px-2.5 text-xs font-medium text-muted-foreground"
                 }
               >
                 {t.groups[group.id]}
@@ -140,17 +140,17 @@ export function SettingsNav({
                       onClick={() => onSelect(section)}
                       title={label}
                       aria-current={current ? "page" : undefined}
-                      className={`flex w-full items-center gap-2 rounded-[var(--radius-md)] py-2 text-[12.5px] ${
+                      className={`flex w-full items-center gap-2 h-8 rounded-lg text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                         collapsed ? "justify-center px-2" : "px-2.5"
                       } ${
                         current
-                          ? "border border-[var(--nav-selected-border)] bg-[var(--nav-selected)] font-semibold text-[var(--text-primary)]"
-                          : "border border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                          : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                       }`}
                     >
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          current ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+                          current ? "" : "text-muted-foreground"
                         }`}
                         strokeWidth={2}
                         aria-hidden="true"

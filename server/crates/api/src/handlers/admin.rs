@@ -19,6 +19,7 @@ use synapse_lab_domain::{
     validate_status_transition, AdminRole, DelegateKind, DomainError, UserStatus,
 };
 
+use crate::audit_category::{audit_category, audit_category_sql};
 use crate::auth_extractors::{
     load_settings, record_audit_tx, AdminAuth, PassiveAdminAuth, ADMIN_COOKIE_NAME,
     CONSOLE_IDLE_PRESETS_MINUTES, MAX_RETENTION_DAYS,
@@ -3609,6 +3610,7 @@ pub struct AuditLogsQuery {
     pub target: Option<String>,
     pub from: Option<String>,
     pub to: Option<String>,
+    pub category: Option<String>,
     pub outcome: Option<String>,
     pub q: Option<String>,
     pub cursor: Option<String>,
@@ -3650,6 +3652,7 @@ const AUDIT_FILTERS: &str = r#"(?1 IS NULL OR l.actor_id = ?1)
         ("target" = Option<String>, Query, description = "Target ID"),
         ("from" = Option<String>, Query, description = "Earliest time, `YYYY-MM-DDTHH:MM:SSZ`"),
         ("to" = Option<String>, Query, description = "Latest time, `YYYY-MM-DDTHH:MM:SSZ`"),
+        ("category" = Option<String>, Query, description = "`login`, `account`, `skill`, `group` or `settings`"),
         ("outcome" = Option<String>, Query, description = "`success`, `failure`, `denied` or `revoked`"),
         ("q" = Option<String>, Query, description = "The actor's login ID or name, the target ID or the target's name (an account's login ID or name, a skill, a group) contains this text, ignoring case"),
         ("cursor" = Option<String>, Query, description = "`nextCursor` of the previous page")
@@ -3673,6 +3676,12 @@ pub async fn admin_audit_logs_list(
         "outcome",
     )?
     .map(str::to_ascii_uppercase);
+    let category = parse_choice(
+        q.category.as_deref(),
+        &["login", "account", "skill", "group", "settings"],
+        "category",
+    )?;
+    let category_sql = audit_category_sql();
     let q_like =
         q.q.as_deref()
             .map(str::trim)
@@ -3719,7 +3728,8 @@ pub async fn admin_audit_logs_list(
            LEFT JOIN group_requests tr ON l.target_type = 'group_request' AND tr.id = l.target_id
            LEFT JOIN groups trg ON trg.id = tr.group_id
            WHERE {AUDIT_FILTERS}
-             AND (?7 IS NULL OR l.created_at < ?7 OR (l.created_at = ?7 AND l.id < ?8))
+             AND (?7 IS NULL OR {category_sql} = ?7)
+             AND (?8 IS NULL OR l.created_at < ?8 OR (l.created_at = ?8 AND l.id < ?9))
            ORDER BY l.created_at DESC, l.id DESC
            LIMIT 51"#
     ))
@@ -3729,6 +3739,7 @@ pub async fn admin_audit_logs_list(
     .bind(to)
     .bind(&outcome)
     .bind(&q_like)
+    .bind(category)
     .bind(&cursor_created_at)
     .bind(&cursor_id)
     .fetch_all(&state.db)
@@ -3737,7 +3748,8 @@ pub async fn admin_audit_logs_list(
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM audit_logs l
            LEFT JOIN users a ON a.id = l.actor_id
-           WHERE {AUDIT_FILTERS}"#
+           WHERE {AUDIT_FILTERS}
+             AND (?7 IS NULL OR {category_sql} = ?7)"#
     ))
     .bind(&q.actor)
     .bind(&q.target)
@@ -3745,6 +3757,7 @@ pub async fn admin_audit_logs_list(
     .bind(to)
     .bind(&outcome)
     .bind(&q_like)
+    .bind(category)
     .fetch_one(&state.db)
     .await
     .map_err(ApiError::internal_from("count audit logs"))?;
@@ -3774,6 +3787,7 @@ pub async fn admin_audit_logs_list(
                     actor_id,
                     actor_login_id,
                     actor_name,
+                    category: audit_category(&action),
                     action,
                     target_type,
                     target_id,
