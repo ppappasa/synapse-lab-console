@@ -60,3 +60,4 @@
 | [0056](0056-sms-http-gateway.md) | Text messages go through one HTTP gateway described by the system administrator, to proven numbers only | accepted | 2026-12-21 |
 | [0057](0057-three-tier-permissions-and-scoped-deputies.md) | Permissions have three tiers (system administrator, group administrator, user) with one deputy seat per scope | proposed | 2026-12-22 |
 | [0058](0058-audit-refused-attempts.md) | The audit log keeps wrong passwords, account locks and refused requests, and no client addresses | accepted | 2026-12-23 |
+| [0059](0059-request-log-for-failed-requests.md) | The server logs failed and slow requests with a request ID, and leaves the full access log to the proxy | accepted | 2026-12-23 |

@@ -2210,6 +2210,7 @@ dependencies = [
  "synapse-lab-storage",
  "tempfile",
  "tokio",
+ "tracing-subscriber",
 ]
 
 [[package]]

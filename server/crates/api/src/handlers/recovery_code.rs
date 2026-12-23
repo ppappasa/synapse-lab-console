@@ -28,6 +28,7 @@ use serde_json::json;
 use sqlx::{Sqlite, Transaction};
 use synapse_lab_crypto::{generate_six_digit_code, hash_password, verify_password};
 use synapse_lab_domain::{format_unix_utc, validate_password};
+use tracing::Instrument;
 use zeroize::Zeroizing;
 
 use super::email_verification::{CODE_TTL_SECONDS, MAX_WRONG_TRIES, RESEND_INTERVAL_SECONDS};
@@ -430,12 +431,13 @@ where
     F: std::future::Future<Output = Result<(), ApiError>> + Send + 'static,
 {
     let guard = state.begin_recovery_request();
-    tokio::spawn(async move {
+    let work = async move {
         let _guard = guard;
         if let Err(err) = work.await {
             tracing::warn!(code = %err.body.code, "recovery message could not be queued");
         }
-    });
+    };
+    tokio::spawn(work.in_current_span());
 }
 
 /// The first step for a forgotten password, either way.

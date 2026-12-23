@@ -50,6 +50,25 @@ sudo ./install.sh
 서버는 `127.0.0.1:8080`에서 HTTP만 받습니다. `/opt/synapse-lab-console/nginx-synapse-lab-console.conf.example`을
 참고해 사내 CA 인증서로 HTTPS를 종단하세요. 업로드 한도(스킬 40 MiB)보다 큰 `client_max_body_size`가 필요합니다.
 
+nginx의 기본 접근 로그 형식은 쿼리 문자열과 Referer까지 남겨 검색한 이름이 기록될 수 있습니다. 예시의 `log_format`과 `access_log`를
+함께 옮기세요. 이미 설치한 서버의 nginx 설정은 업그레이드해도 바뀌지 않으므로 직접 고쳐야 합니다.
+nginx의 오류 로그(`error_log`)는 형식을 바꿀 수 없어, 프록시 오류가 난 요청의 쿼리 문자열이 남을 수 있습니다.
+
+## 로그
+
+서버는 로그를 표준 출력으로만 내보냅니다. 보관과 삭제는 journald(`journald.conf`의 `SystemMaxUse`, `MaxRetentionSec`)나
+컨테이너 런타임의 로그 설정이 맡습니다. 모든 요청의 접근 기록은 앞단 프록시가 남깁니다.
+
+```sh
+sudo journalctl -u synapse-lab-console --since today      # 컨테이너: docker logs <이름>
+sudo journalctl -u synapse-lab-console | grep req_...     # 요청 ID로 찾기
+```
+
+- 실패한 요청(`5xx`)은 `ERROR`, 3초 이상 걸린 요청은 `WARN`으로 한 줄씩 남습니다. 큰 스킬을 느린 망에서 올리면 정상이어도 `WARN`이 남을 수 있습니다.
+- 모든 응답의 `X-Request-Id` 헤더에 요청 ID가 있습니다. 브라우저 개발자 도구나 nginx 접근 로그에서 확인해 서버 로그에서 찾습니다.
+- 한 줄에는 메서드, 라우트 형태, 상태 코드, 오류 코드, 처리 시간, 로그인한 사용자의 ID만 있습니다. 실제 경로, 쿼리, 본문, 접속 IP는 남기지 않습니다.
+- 잠시 모든 요청을 보려면 설정 파일의 `RUST_LOG`를 `info,synapse_lab_api::request_log=debug`로 바꾸고 재시작합니다. 클라이언트가 약 60초마다 상태를 확인하므로 줄 수가 많습니다.
+
 ## 백업
 
 ```sh

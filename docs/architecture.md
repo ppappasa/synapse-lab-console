@@ -219,6 +219,7 @@ upstream Orca가 형식을 바꾸면 병합할 때 `schemaVersion`과 기준 데
 - **상태 점검**: 무인증 `/healthz`(프로세스 생존)와 `/readyz`(DB·마스터 키·파일 저장소 점검)를 제공한다.
 - **주기 정리(GC)**: 백그라운드 작업이 만료된 `skill_uploads`(30분), `idempotency_keys`, 폐기 토큰 해시(30일), 반려·미처리 가입 신청과 반려·취소된 스킬 버전(설정한 보존 기간, 기본 90일, 설정에서 끌 수 있음. [ADR-0008](adr/0008-retention-and-decision-history-deletion.md)), 만료된 세션·아티팩트, 참조 없는 암호문 파일을 주기적으로 정리한다. 이 가운데 반려·미처리 가입 신청 정리만 구현했고 나머지는 아직이다(`TESTS.md`의 Background cleanup 항목).
 - **프록시 IP 식별**: 리버스 프록시 뒤에서 실행할 때는 명시적으로 설정한 신뢰 프록시 대역에서 온 요청만 `X-Forwarded-For`를 신뢰한다. 그 외 요청은 소켓 피어 IP를 사용해 레이트리밋 IP 스푸핑을 막는다([ADR-0052](adr/0052-open-entrance-limits.md)). 이 주소는 접수 제한을 메모리에서 세는 데만 쓰고 감사 로그에는 남기지 않는다([ADR-0058](adr/0058-audit-refused-attempts.md)).
+- **요청 로그**: 요청마다 서버가 만든 ID를 응답 헤더 `X-Request-Id`와 그 요청의 서버 로그에 붙인다. `5xx`는 `error`, 3초 이상은 `warn`, 나머지는 평소 꺼진 `debug`로 한 줄을 남긴다. 실제 경로, 쿼리, 본문, 헤더, 접속 IP는 남기지 않는다. 표준 출력으로만 내보내며, 전체 접근 로그는 앞단 프록시가 맡는다([ADR-0059](adr/0059-request-log-for-failed-requests.md)).
 - **부트스트랩**: 최초 시스템 관리자 생성과 마스터 키·서명 키 초기화는 서버 CLI 하위 명령으로만 수행한다.
 
 ### 서버 키 보관

@@ -16,6 +16,7 @@ use axum::Json;
 use serde_json::json;
 use synapse_lab_crypto::{generate_prefixed_id, generate_temporary_password, hash_password};
 use synapse_lab_domain::format_unix_utc;
+use tracing::Instrument;
 
 use super::admin::TEMP_PASSWORD_TTL_SECONDS;
 use crate::auth_extractors::record_audit_tx;
@@ -434,13 +435,14 @@ async fn file_admin_request(
 fn file_in_background(state: &Arc<AppState>, kind: &'static str, candidate: Option<String>) {
     let guard = state.begin_recovery_request();
     let state = Arc::clone(state);
-    tokio::spawn(async move {
+    let work = async move {
         let _guard = guard;
         if let Err(err) = file_admin_request(&state, kind, candidate).await {
             // The caller was told "received"; the log is the only place this shows.
             tracing::warn!(code = %err.body.code, "recovery request could not be filed");
         }
-    });
+    };
+    tokio::spawn(work.in_current_span());
 }
 
 /// Asks an administrator for a new password. Works whatever mail or app methods are set up.
