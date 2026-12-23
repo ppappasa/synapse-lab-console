@@ -7,6 +7,7 @@
 - 1~4단계는 이 브랜치의 로컬 커밋 3개다. 푸시와 PR은 아직 하지 않았으므로 원격에는 없다.
 - 작업 폴더는 `/Users/hoch/orca/workspaces/adehone-admin/bug-2`다. 다른 워크스페이스에서 하려면 `develop`이 아니라 이 브랜치에서 갈라야 한다.
 - 두 창에서 이 폴더를 동시에 고치지 않는다.
+- 이 뒤에 shadcn/ui 전환이 `ppappasa/feat-shadcn-ui-components` 브랜치에 쌓였다. 5단계도 그 브랜치에서 한다. [전환 인수인계](handoff-shadcn-ui-migration.md)를 먼저 읽는다.
 
 새 창에 붙여 넣을 첫 요청:
 
