@@ -51,6 +51,7 @@ To satisfy both `docs/architecture.md` §4.4 (`utoipa`) and `.claude/skills/be-a
   { "code": "machine_code", "message": "Human readable message", "details": {} }
   ```
   (`details` omitted when `None`). Implement `IntoResponse` on a single `ApiError` enum mapped from domain errors via `thiserror`.
+- **Internal errors keep their cause**: turn an error into a `500` with `.map_err(ApiError::internal_from("what was being done"))`, never `map_err(|_| ApiError::internal(..))`. A new error type needs a `LogCause` in `api/src/error_cause.rs` that leaves out values, file names and key material (ADR-0060). Use `ApiError::internal` only when there is no error underneath.
 - **Typed extractors**:
   - `AppAuth`: extracts Bearer token, verifies hash + `ACTIVE` status in DB.
   - `AdminAuth`: extracts cookie session, validates idle timeout + `X-CSRF-Token` (on non-GET), carries granted `AdminRole` set and `reauth_at`.

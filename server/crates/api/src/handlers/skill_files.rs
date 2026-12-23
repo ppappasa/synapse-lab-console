@@ -55,7 +55,7 @@ async fn load_readable_version(
     .bind(version_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill version files lookup"))?;
+    .map_err(ApiError::internal_from("skill version files lookup"))?;
     let Some((blob_sha256, wrapped_key_json, manifest_json, status, published_by, owner_id)) = row
     else {
         return Err(ApiError::not_found());
@@ -102,7 +102,7 @@ async fn load_readable_version(
 }
 
 fn parse_manifest(raw: &str) -> Result<BundleManifest, ApiError> {
-    serde_json::from_str(raw).map_err(|_| ApiError::internal("parse stored manifest"))
+    serde_json::from_str(raw).map_err(ApiError::internal_from("parse stored manifest"))
 }
 
 #[derive(Debug, Deserialize)]
@@ -226,16 +226,16 @@ pub async fn v1_skill_version_file_content(
         .blobs
         .get_ciphertext(&version.blob_sha256)
         .await
-        .map_err(|_| ApiError::internal("read skill ciphertext"))?;
+        .map_err(ApiError::internal_from("read skill ciphertext"))?;
     let wrapped: WrappedKey = serde_json::from_str(&version.wrapped_key_json)
-        .map_err(|_| ApiError::internal("parse skill wrapped key"))?;
+        .map_err(ApiError::internal_from("parse skill wrapped key"))?;
     let aad = skill_aad(&skill_id, &version_id);
     let content_key = state
         .master_keys
         .unwrap_content_key(&wrapped, &aad)
-        .map_err(|_| ApiError::internal("unwrap skill content key"))?;
+        .map_err(ApiError::internal_from("unwrap skill content key"))?;
     let archive = decrypt_content(&content_key, &aad, &ciphertext)
-        .map_err(|_| ApiError::internal("decrypt skill archive"))?;
+        .map_err(ApiError::internal_from("decrypt skill archive"))?;
 
     let target = wanted.clone();
     let entry = tokio::task::spawn_blocking(move || {
@@ -243,18 +243,18 @@ pub async fn v1_skill_version_file_content(
         parse_gzip_ustar(&archive).map(|entries| entries.into_iter().find(|e| e.path == target))
     })
     .await
-    .map_err(|_| ApiError::internal("join archive reader"))?
-    .map_err(|_| ApiError::internal("parse stored skill archive"))?
+    .map_err(ApiError::internal_from("join archive reader"))?
+    .map_err(ApiError::internal_from("parse stored skill archive"))?
     .ok_or_else(ApiError::not_found)?;
     let text = String::from_utf8(entry.data.to_vec())
-        .map_err(|_| ApiError::internal("decode text file"))?;
+        .map_err(ApiError::internal_from("decode text file"))?;
 
     // Commit the audit record first: if it cannot be written, no plaintext is returned.
     let mut tx = state
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin file view audit"))?;
+        .map_err(ApiError::internal_from("begin file view audit"))?;
     record_audit_tx(
         &mut tx,
         state.clock.now_unix(),
@@ -269,7 +269,7 @@ pub async fn v1_skill_version_file_content(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit file view audit"))?;
+        .map_err(ApiError::internal_from("commit file view audit"))?;
 
     Ok((
         [
@@ -335,7 +335,7 @@ async fn skill_status(
     .bind(caller_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill status lookup"))?;
+    .map_err(ApiError::internal_from("skill status lookup"))?;
     let (skill_state, is_owner) = match skill {
         Some((None, owner_id, true, true)) => {
             // An installed copy of an inactive skill stays in use (ADR-0047).
@@ -357,7 +357,7 @@ async fn skill_status(
     .bind(&item.skill_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("skill version status lookup"))?;
+    .map_err(ApiError::internal_from("skill version status lookup"))?;
     let installed_visible = if skill_state != ApiSkillState::NotFound
         && skill_state != ApiSkillState::Deleted
         && !is_owner
@@ -388,7 +388,7 @@ async fn skill_status(
         .bind(caller_id)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("latest skill version lookup"))?
+        .map_err(ApiError::internal_from("latest skill version lookup"))?
     } else {
         None
     };

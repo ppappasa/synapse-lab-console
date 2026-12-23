@@ -100,7 +100,7 @@ pub(crate) async fn pending_recovery_requests_page(
     .bind(&now_iso)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list recovery requests"))?;
+    .map_err(ApiError::internal_from("list recovery requests"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM recovery_requests r
            JOIN users u ON u.id = r.user_id
@@ -111,7 +111,7 @@ pub(crate) async fn pending_recovery_requests_page(
     .bind(search.to)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count recovery requests"))?;
+    .map_err(ApiError::internal_from("count recovery requests"))?;
 
     Ok(KeyedPage {
         rows: rows
@@ -148,7 +148,7 @@ pub(crate) async fn pending_recovery_requests_count(state: &AppState) -> Result<
     .bind(None::<String>)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count pending recovery requests"))?;
+    .map_err(ApiError::internal_from("count pending recovery requests"))?;
     Ok(count.max(0) as u64)
 }
 
@@ -210,7 +210,7 @@ async fn decide(
     let prepared = if approve {
         let temp_password = generate_temporary_password();
         let pw_hash =
-            hash_password(&temp_password).map_err(|_| ApiError::internal("hash temp password"))?;
+            hash_password(&temp_password).map_err(ApiError::internal_from("hash temp password"))?;
         Some((temp_password, pw_hash))
     } else {
         None
@@ -220,19 +220,19 @@ async fn decide(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin recovery decision tx"))?;
+        .map_err(ApiError::internal_from("begin recovery decision tx"))?;
     // Writing first takes the write lock, so two decisions cannot both see the request pending.
     sqlx::query("UPDATE recovery_requests SET version = version WHERE id = ?")
         .bind(request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock recovery request"))?;
+        .map_err(ApiError::internal_from("lock recovery request"))?;
     let row: Option<(String, String, String, i64)> =
         sqlx::query_as("SELECT user_id, kind, status, version FROM recovery_requests WHERE id = ?")
             .bind(request_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load recovery request"))?;
+            .map_err(ApiError::internal_from("load recovery request"))?;
     let Some((user_id, kind, status, current_version)) = row else {
         return Err(ApiError::not_found());
     };
@@ -253,7 +253,7 @@ async fn decide(
             .bind(&user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load recovery account"))?;
+            .map_err(ApiError::internal_from("load recovery account"))?;
     if approve && (account_status != "ACTIVE" || !roles.is_empty()) {
         return Err(request_closed());
     }
@@ -272,7 +272,7 @@ async fn decide(
     .bind(request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("close recovery request"))?;
+    .map_err(ApiError::internal_from("close recovery request"))?;
 
     let is_password = kind == "PASSWORD";
     let mut response = None;
@@ -333,7 +333,7 @@ async fn decide(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit recovery decision"))?;
+        .map_err(ApiError::internal_from("commit recovery decision"))?;
     Ok(response)
 }
 

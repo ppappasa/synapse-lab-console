@@ -10,6 +10,7 @@ mod denial_audit;
 pub mod dto;
 pub mod entry_limit;
 pub mod error;
+mod error_cause;
 mod extract;
 pub mod handlers;
 mod idempotency;
@@ -731,16 +732,16 @@ pub async fn healthz() -> Json<HealthResponse> {
 pub async fn readyz(State(state): State<Arc<AppState>>) -> Result<Json<ReadyzResponse>, ApiError> {
     ping_db(&state.db)
         .await
-        .map_err(|_| ApiError::service_unavailable("database check failed"))?;
+        .map_err(ApiError::unavailable_from("database check failed"))?;
     state
         .blobs
         .check_writable()
         .await
-        .map_err(|_| ApiError::service_unavailable("blob store check failed"))?;
+        .map_err(ApiError::unavailable_from("blob store check failed"))?;
 
     keystore::verify_master_keys(&state.db, &state.master_keys)
         .await
-        .map_err(|_| ApiError::service_unavailable("master key check failed"))?;
+        .map_err(ApiError::unavailable_from("master key check failed"))?;
 
     Ok(Json(ReadyzResponse {
         status: "ready".into(),

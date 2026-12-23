@@ -437,7 +437,7 @@ async fn audit_overall_limit(state: &AppState, entry: Entry) -> Result<(), ApiEr
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin entry limit audit"))?;
+        .map_err(ApiError::internal_from("begin entry limit audit"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -452,7 +452,7 @@ async fn audit_overall_limit(state: &AppState, entry: Entry) -> Result<(), ApiEr
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit entry limit audit"))
+        .map_err(ApiError::internal_from("commit entry limit audit"))
 }
 
 #[cfg(test)]

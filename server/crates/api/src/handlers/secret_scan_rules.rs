@@ -82,7 +82,7 @@ impl RuleRow {
                 .ok_or_else(|| ApiError::internal("unknown secret scan rule match type"))?,
             action: action_from_db(&self.action)?,
             allow: serde_json::from_str(&self.allow_json)
-                .map_err(|_| ApiError::internal("read secret scan allow-list"))?,
+                .map_err(ApiError::internal_from("read secret scan allow-list"))?,
             id: self.id,
             name: self.name,
             pattern: self.pattern,
@@ -172,7 +172,7 @@ async fn fetch_rule(
         .bind(id)
         .fetch_optional(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("load secret scan rule"))
+        .map_err(ApiError::internal_from("load secret scan rule"))
 }
 
 /// Grows the rule set version by one and returns it.
@@ -188,7 +188,7 @@ async fn bump_rules_version(
     .bind(now_iso)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("grow secret scan rule version"))?;
+    .map_err(ApiError::internal_from("grow secret scan rule version"))?;
     load_rules_version(&mut **tx).await
 }
 
@@ -244,7 +244,7 @@ pub async fn admin_secret_scan_rules_list(
     ))
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list secret scan rules"))?;
+    .map_err(ApiError::internal_from("list secret scan rules"))?;
     let items = rows
         .into_iter()
         .map(RuleRow::into_dto)
@@ -289,7 +289,7 @@ pub async fn admin_secret_scan_rule_create(
     compile_pattern(&req.pattern, match_type, case_insensitive)?;
     let action = req.action.unwrap_or(ApiSecretScanAction::Warn);
     let allow_json = serde_json::to_string(&req.allow)
-        .map_err(|_| ApiError::internal("serialize secret scan allow-list"))?;
+        .map_err(ApiError::internal_from("serialize secret scan allow-list"))?;
 
     let now_iso = format_unix_utc(now_unix);
     let id = generate_prefixed_id("custom");
@@ -297,11 +297,11 @@ pub async fn admin_secret_scan_rule_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin secret scan rule tx"))?;
+        .map_err(ApiError::internal_from("begin secret scan rule tx"))?;
     let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM secret_scan_rules")
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("count secret scan rules"))?;
+        .map_err(ApiError::internal_from("count secret scan rules"))?;
     if count >= i64::from(MAX_RULES) {
         return Err(ApiError::conflict(
             "rule_limit_reached",
@@ -328,7 +328,7 @@ pub async fn admin_secret_scan_rule_create(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert secret scan rule"))?;
+    .map_err(ApiError::internal_from("insert secret scan rule"))?;
     let rules_version = bump_rules_version(&mut tx, &now_iso).await?;
     let rule = fetch_rule(&mut tx, &id)
         .await?
@@ -348,7 +348,7 @@ pub async fn admin_secret_scan_rule_create(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit secret scan rule"))?;
+        .map_err(ApiError::internal_from("commit secret scan rule"))?;
     Ok((StatusCode::CREATED, Json(rule)))
 }
 
@@ -397,7 +397,7 @@ pub async fn admin_secret_scan_rule_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin secret scan rule tx"))?;
+        .map_err(ApiError::internal_from("begin secret scan rule tx"))?;
     let Some(row) = fetch_rule(&mut tx, &id).await? else {
         return Err(ApiError::not_found());
     };
@@ -451,7 +451,7 @@ pub async fn admin_secret_scan_rule_update(
         compile_pattern(&after.pattern, after.match_type, after.case_insensitive)?;
     }
     let allow_json = serde_json::to_string(&after.allow)
-        .map_err(|_| ApiError::internal("serialize secret scan allow-list"))?;
+        .map_err(ApiError::internal_from("serialize secret scan allow-list"))?;
 
     let updated = sqlx::query(
         r#"UPDATE secret_scan_rules
@@ -472,7 +472,7 @@ pub async fn admin_secret_scan_rule_update(
     .bind(before.version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update secret scan rule"))?;
+    .map_err(ApiError::internal_from("update secret scan rule"))?;
     if updated.rows_affected() != 1 {
         return Err(version_conflict());
     }
@@ -536,7 +536,7 @@ pub async fn admin_secret_scan_rule_update(
         .into_dto()?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit secret scan rule"))?;
+        .map_err(ApiError::internal_from("commit secret scan rule"))?;
     Ok(Json(rule))
 }
 
@@ -573,7 +573,7 @@ pub async fn admin_secret_scan_rule_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin secret scan rule tx"))?;
+        .map_err(ApiError::internal_from("begin secret scan rule tx"))?;
     let Some(row) = fetch_rule(&mut tx, &id).await? else {
         return Err(ApiError::not_found());
     };
@@ -589,7 +589,7 @@ pub async fn admin_secret_scan_rule_delete(
         .bind(req.version)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("delete secret scan rule"))?;
+        .map_err(ApiError::internal_from("delete secret scan rule"))?;
     if deleted.rows_affected() != 1 {
         return Err(version_conflict());
     }
@@ -608,7 +608,7 @@ pub async fn admin_secret_scan_rule_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit secret scan rule"))?;
+        .map_err(ApiError::internal_from("commit secret scan rule"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 

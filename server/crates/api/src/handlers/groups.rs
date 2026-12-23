@@ -42,7 +42,7 @@ pub(crate) async fn load_user_groups<'e>(
     .bind(user_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load user groups"))?;
+    .map_err(ApiError::internal_from("load user groups"))?;
     Ok(rows
         .into_iter()
         .map(|(id, name, is_leader)| AdminAccountGroupDto {
@@ -67,7 +67,7 @@ pub(crate) async fn load_leader_groups<'e>(
     .bind(user_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load leader groups"))?;
+    .map_err(ApiError::internal_from("load leader groups"))?;
     Ok(rows
         .into_iter()
         .map(|(id, name)| AdminAccountGroupDto {
@@ -88,7 +88,7 @@ pub(crate) async fn load_active_group_refs<'e>(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load signup groups"))?;
+    .map_err(ApiError::internal_from("load signup groups"))?;
     Ok(rows
         .into_iter()
         .map(|(id, name)| GroupRefDto { id, name })
@@ -106,7 +106,7 @@ pub(crate) async fn load_selectable_group_ref<'e>(
     .bind(group_id)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load selectable group ref"))?;
+    .map_err(ApiError::internal_from("load selectable group ref"))?;
     Ok(row.map(|(id, name)| GroupRefDto { id, name }))
 }
 
@@ -121,7 +121,7 @@ pub(crate) async fn load_group_ref<'e>(
     .bind(group_id)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load group ref"))?;
+    .map_err(ApiError::internal_from("load group ref"))?;
     Ok(row.map(|(id, name)| GroupRefDto { id, name }))
 }
 
@@ -140,7 +140,7 @@ pub(crate) async fn load_skill_allowed_groups<'e>(
     .bind(skill_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load skill allowed groups"))?;
+    .map_err(ApiError::internal_from("load skill allowed groups"))?;
     Ok(rows
         .into_iter()
         .map(|(id, name)| GroupRefDto { id, name })
@@ -180,7 +180,7 @@ pub(crate) async fn load_version_group_reviews(
     .bind(version_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load version group reviews"))?;
+    .map_err(ApiError::internal_from("load version group reviews"))?;
 
     let mut out = Vec::with_capacity(rows.len());
     for (
@@ -228,7 +228,7 @@ pub(crate) async fn ensure_not_active_group_leader_tx(
     .bind(user_id)
     .fetch_all(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("check active group leadership"))?;
+    .map_err(ApiError::internal_from("check active group leadership"))?;
     if !led.is_empty() {
         let names: Vec<&str> = led.iter().map(|(_, n)| n.as_str()).collect();
         return Err(ApiError::conflict(
@@ -261,7 +261,7 @@ pub(crate) async fn delete_group_tx(
             .bind(group_id)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lookup group for deletion"))?;
+            .map_err(ApiError::internal_from("lookup group for deletion"))?;
     let Some((group_name, current_version, deleted_at)) = row else {
         return Err(ApiError::not_found());
     };
@@ -285,7 +285,7 @@ pub(crate) async fn delete_group_tx(
     .bind(group_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("soft delete group"))?;
+    .map_err(ApiError::internal_from("soft delete group"))?;
 
     // Pending signups targeting this group fall back to unassigned (admin approval queue).
     sqlx::query(
@@ -294,21 +294,21 @@ pub(crate) async fn delete_group_tx(
     .bind(group_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("clear pending signup requested group"))?;
+    .map_err(ApiError::internal_from("clear pending signup requested group"))?;
 
     // Remove memberships.
     sqlx::query("DELETE FROM group_members WHERE group_id = ?")
         .bind(group_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete group members"))?;
+        .map_err(ApiError::internal_from("delete group members"))?;
 
     // Remove skill group scopes (never flip visibility to 'org').
     sqlx::query("DELETE FROM skill_group_scopes WHERE group_id = ?")
         .bind(group_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete skill group scopes"))?;
+        .map_err(ApiError::internal_from("delete skill group scopes"))?;
 
     // Withdraw pending per-group skill reviews for this group and close orphaned pending versions.
     let affected_versions: Vec<(String,)> = sqlx::query_as(
@@ -317,7 +317,7 @@ pub(crate) async fn delete_group_tx(
     .bind(group_id)
     .fetch_all(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("list affected group reviews"))?;
+    .map_err(ApiError::internal_from("list affected group reviews"))?;
 
     sqlx::query(
         r#"UPDATE skill_version_group_reviews
@@ -331,7 +331,7 @@ pub(crate) async fn delete_group_tx(
     .bind(group_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw group skill reviews"))?;
+    .map_err(ApiError::internal_from("withdraw group skill reviews"))?;
 
     for (version_id,) in affected_versions {
         let (remaining,): (i64,) = sqlx::query_as(
@@ -341,7 +341,7 @@ pub(crate) async fn delete_group_tx(
         .bind(&version_id)
         .fetch_one(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("count remaining group reviews"))?;
+        .map_err(ApiError::internal_from("count remaining group reviews"))?;
         if remaining == 0 {
             sqlx::query(
                 r#"UPDATE skill_versions
@@ -352,7 +352,7 @@ pub(crate) async fn delete_group_tx(
             .bind(&version_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("withdraw orphaned pending version"))?;
+            .map_err(ApiError::internal_from("withdraw orphaned pending version"))?;
         }
     }
 
@@ -363,7 +363,7 @@ pub(crate) async fn delete_group_tx(
     .bind(group_id)
     .fetch_all(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("list pending group delete requests"))?;
+    .map_err(ApiError::internal_from("list pending group delete requests"))?;
     for (req_id, requester_id) in pending_deletes {
         sqlx::query(
             r#"UPDATE group_requests
@@ -378,7 +378,7 @@ pub(crate) async fn delete_group_tx(
         .bind(&req_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("close group delete request"))?;
+        .map_err(ApiError::internal_from("close group delete request"))?;
         let _ = notify_tx(
             tx,
             now_unix,
@@ -596,7 +596,7 @@ async fn load_group_request_dto(
             .bind(request_id)
             .fetch_optional(db)
             .await
-            .map_err(|_| ApiError::internal("load group request"))?;
+            .map_err(ApiError::internal_from("load group request"))?;
     Ok(row.map(GroupRequestRow::into_dto))
 }
 
@@ -629,7 +629,7 @@ async fn load_group_detail(
     .bind(can_view_all_groups(admin))
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load group detail"))?
+    .map_err(ApiError::internal_from("load group detail"))?
     .ok_or_else(ApiError::not_found)?;
 
     let group = row.into_dto(admin);
@@ -646,7 +646,7 @@ async fn load_group_detail(
     .bind(group_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load group members"))?;
+    .map_err(ApiError::internal_from("load group members"))?;
 
     let leader_id = group.leader.as_ref().map(|l| l.id.as_str());
     let members = member_rows
@@ -674,7 +674,7 @@ async fn load_group_detail(
     .bind(group_id)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("load group skills"))?;
+    .map_err(ApiError::internal_from("load group skills"))?;
 
     let skills = skill_rows
         .into_iter()
@@ -695,7 +695,7 @@ async fn load_group_detail(
     .bind(group_id)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load pending group deletion request"))?
+    .map_err(ApiError::internal_from("load pending group deletion request"))?
     .map(GroupRequestRow::into_dto);
 
     Ok(GroupDetailResponse {
@@ -738,7 +738,7 @@ pub(crate) async fn pending_group_requests_page(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(db)
     .await
-    .map_err(|_| ApiError::internal("list pending group requests"))?;
+    .map_err(ApiError::internal_from("list pending group requests"))?;
 
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*)
@@ -753,7 +753,7 @@ pub(crate) async fn pending_group_requests_page(
     .bind(search.to)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("count pending group requests"))?;
+    .map_err(ApiError::internal_from("count pending group requests"))?;
 
     let keyed = rows
         .into_iter()
@@ -784,7 +784,7 @@ async fn require_active_user_tx(
             .bind(user_id)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lookup user"))?;
+            .map_err(ApiError::internal_from("lookup user"))?;
     match row {
         Some((login_id, name, status)) if status == "ACTIVE" => Ok((login_id, name)),
         _ => Err(ApiError::bad_request(
@@ -855,7 +855,7 @@ pub async fn admin_groups_summary(
     .bind(&admin.user_id)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count inactive groups"))?;
+    .map_err(ApiError::internal_from("count inactive groups"))?;
     // Members who see only their own groups do not see disabled ones (they have no effect).
     let disabled = if view_all { disabled.max(0) as u64 } else { 0 };
     let counts: (i64, i64, i64, i64) = if view_all {
@@ -873,7 +873,7 @@ pub async fn admin_groups_summary(
         )
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("load group summary"))?
+        .map_err(ApiError::internal_from("load group summary"))?
     } else {
         sqlx::query_as(
             r#"SELECT
@@ -894,7 +894,7 @@ pub async fn admin_groups_summary(
         .bind(&admin.user_id)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("load group summary"))?
+        .map_err(ApiError::internal_from("load group summary"))?
     };
 
     let total = counts.0.max(0) as u64;
@@ -1050,7 +1050,7 @@ pub async fn admin_groups_list(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list groups"))?;
+    .map_err(ApiError::internal_from("list groups"))?;
 
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*)
@@ -1066,7 +1066,7 @@ pub async fn admin_groups_list(
     .bind(status_filter)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count groups"))?;
+    .map_err(ApiError::internal_from("count groups"))?;
 
     let next_cursor = if rows.len() > PAGE_SIZE {
         rows.truncate(PAGE_SIZE);
@@ -1119,14 +1119,14 @@ pub async fn admin_groups_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group create tx"))?;
+        .map_err(ApiError::internal_from("begin group create tx"))?;
 
     let dup: Option<(i64,)> =
         sqlx::query_as("SELECT 1 FROM groups WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL")
             .bind(&name)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check duplicate group name"))?;
+            .map_err(ApiError::internal_from("check duplicate group name"))?;
     if dup.is_some() {
         return Err(ApiError::conflict(
             "group_name_taken",
@@ -1155,7 +1155,7 @@ pub async fn admin_groups_create(
         if e.to_string().contains("UNIQUE") {
             ApiError::conflict("group_name_taken", "An active group with this name already exists")
         } else {
-            ApiError::internal("insert group")
+            ApiError::internal_from("insert group")(e)
         }
     })?;
 
@@ -1170,7 +1170,9 @@ pub async fn admin_groups_create(
         .bind(&now_iso)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("insert initial group leader membership"))?;
+        .map_err(ApiError::internal_from(
+            "insert initial group leader membership",
+        ))?;
     }
 
     record_audit_tx(
@@ -1188,7 +1190,7 @@ pub async fn admin_groups_create(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group create"))?;
+        .map_err(ApiError::internal_from("commit group create"))?;
 
     let detail = load_group_detail(&state.db, &admin, &group_id).await?;
     Ok((StatusCode::CREATED, Json(detail)))
@@ -1268,7 +1270,7 @@ pub async fn admin_group_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group update tx"))?;
+        .map_err(ApiError::internal_from("begin group update tx"))?;
 
     let current: Option<(String, Option<String>, i64)> = sqlx::query_as(
         "SELECT name, description, version FROM groups WHERE id = ? AND deleted_at IS NULL",
@@ -1276,7 +1278,7 @@ pub async fn admin_group_update(
     .bind(&group_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup group"))?;
+    .map_err(ApiError::internal_from("lookup group"))?;
     let Some((cur_name, cur_desc, cur_version)) = current else {
         return Err(ApiError::not_found());
     };
@@ -1299,7 +1301,7 @@ pub async fn admin_group_update(
     .bind(&group_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check duplicate group name"))?;
+    .map_err(ApiError::internal_from("check duplicate group name"))?;
     if dup.is_some() {
         return Err(ApiError::conflict(
             "group_name_taken",
@@ -1316,7 +1318,7 @@ pub async fn admin_group_update(
     .bind(&group_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update group"))?;
+    .map_err(ApiError::internal_from("update group"))?;
 
     record_audit_tx(
         &mut tx,
@@ -1337,7 +1339,7 @@ pub async fn admin_group_update(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group update"))?;
+        .map_err(ApiError::internal_from("commit group update"))?;
 
     Ok(Json(load_group_detail(&state.db, &admin, &group_id).await?))
 }
@@ -1373,7 +1375,7 @@ pub async fn admin_group_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group delete tx"))?;
+        .map_err(ApiError::internal_from("begin group delete tx"))?;
     delete_group_tx(
         &mut tx,
         now_unix,
@@ -1385,7 +1387,7 @@ pub async fn admin_group_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group delete"))?;
+        .map_err(ApiError::internal_from("commit group delete"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1432,7 +1434,7 @@ pub async fn admin_group_leader_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group leader update tx"))?;
+        .map_err(ApiError::internal_from("begin group leader update tx"))?;
 
     let current: Option<(Option<String>, i64, bool)> = sqlx::query_as(
         "SELECT leader_id, version, disabled_at IS NOT NULL FROM groups \
@@ -1441,7 +1443,7 @@ pub async fn admin_group_leader_update(
     .bind(&group_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup group leader"))?;
+    .map_err(ApiError::internal_from("lookup group leader"))?;
     let Some((current_leader_id, current_version, disabled)) = current else {
         return Err(ApiError::not_found());
     };
@@ -1472,7 +1474,7 @@ pub async fn admin_group_leader_update(
     .bind(&group_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update group leader"))?;
+    .map_err(ApiError::internal_from("update group leader"))?;
 
     sqlx::query(
         r#"INSERT OR IGNORE INTO group_members (group_id, user_id, added_by, added_at)
@@ -1484,7 +1486,7 @@ pub async fn admin_group_leader_update(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("auto-enroll group leader"))?;
+    .map_err(ApiError::internal_from("auto-enroll group leader"))?;
 
     record_audit_tx(
         &mut tx,
@@ -1505,7 +1507,7 @@ pub async fn admin_group_leader_update(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group leader update"))?;
+        .map_err(ApiError::internal_from("commit group leader update"))?;
 
     // Refresh caller's view (note: if the leader transferred away, they are still a member so detail succeeds).
     Ok(Json(load_group_detail(&state.db, &admin, &group_id).await?))
@@ -1552,7 +1554,7 @@ pub async fn admin_group_member_candidates(
             .bind(&group_id)
             .fetch_optional(&state.db)
             .await
-            .map_err(|_| ApiError::internal("check group exists"))?;
+            .map_err(ApiError::internal_from("check group exists"))?;
     if exists.is_none() {
         return Err(ApiError::not_found());
     }
@@ -1584,7 +1586,7 @@ pub async fn admin_group_member_candidates(
     .bind(&q_like)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("search group member candidates"))?;
+    .map_err(ApiError::internal_from("search group member candidates"))?;
 
     let items = rows
         .into_iter()
@@ -1635,14 +1637,14 @@ pub async fn admin_group_member_add(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin add group member tx"))?;
+        .map_err(ApiError::internal_from("begin add group member tx"))?;
 
     let group_exists: Option<(i64,)> =
         sqlx::query_as("SELECT 1 FROM groups WHERE id = ? AND deleted_at IS NULL")
             .bind(&group_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check group exists"))?;
+            .map_err(ApiError::internal_from("check group exists"))?;
     if group_exists.is_none() {
         return Err(ApiError::not_found());
     }
@@ -1655,7 +1657,7 @@ pub async fn admin_group_member_add(
             .bind(user_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check existing group member"))?;
+            .map_err(ApiError::internal_from("check existing group member"))?;
     if existing.is_some() {
         return Err(ApiError::conflict(
             "already_group_member",
@@ -1672,7 +1674,7 @@ pub async fn admin_group_member_add(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert group member"))?;
+    .map_err(ApiError::internal_from("insert group member"))?;
 
     record_audit_tx(
         &mut tx,
@@ -1689,7 +1691,7 @@ pub async fn admin_group_member_add(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit add group member"))?;
+        .map_err(ApiError::internal_from("commit add group member"))?;
 
     Ok(Json(load_group_detail(&state.db, &admin, &group_id).await?))
 }
@@ -1727,14 +1729,14 @@ pub async fn admin_group_member_remove(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin remove group member tx"))?;
+        .map_err(ApiError::internal_from("begin remove group member tx"))?;
 
     let row: Option<(Option<String>,)> =
         sqlx::query_as("SELECT leader_id FROM groups WHERE id = ? AND deleted_at IS NULL")
             .bind(&group_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup group leader"))?;
+            .map_err(ApiError::internal_from("lookup group leader"))?;
     let Some((leader_id,)) = row else {
         return Err(ApiError::not_found());
     };
@@ -1750,7 +1752,7 @@ pub async fn admin_group_member_remove(
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("delete group member"))?;
+        .map_err(ApiError::internal_from("delete group member"))?;
     if res.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -1770,7 +1772,7 @@ pub async fn admin_group_member_remove(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit remove group member"))?;
+        .map_err(ApiError::internal_from("commit remove group member"))?;
 
     Ok(Json(load_group_detail(&state.db, &admin, &group_id).await?))
 }
@@ -1888,7 +1890,7 @@ pub async fn admin_group_requests_list(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list group requests"))?;
+    .map_err(ApiError::internal_from("list group requests"))?;
 
     let (total,): (i64,) = sqlx::query_as(&format!(
         "SELECT COUNT(*) FROM group_requests r WHERE {where_clause}"
@@ -1899,7 +1901,7 @@ pub async fn admin_group_requests_list(
     .bind(kind_filter)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count group requests"))?;
+    .map_err(ApiError::internal_from("count group requests"))?;
 
     let next_cursor = if rows.len() > PAGE_SIZE {
         rows.truncate(PAGE_SIZE);
@@ -1945,14 +1947,14 @@ pub async fn admin_group_create_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group create request tx"))?;
+        .map_err(ApiError::internal_from("begin group create request tx"))?;
 
     let existing_group: Option<(i64,)> =
         sqlx::query_as("SELECT 1 FROM groups WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL")
             .bind(&name)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check active group name"))?;
+            .map_err(ApiError::internal_from("check active group name"))?;
     if existing_group.is_some() {
         return Err(ApiError::conflict(
             "group_name_taken",
@@ -1967,7 +1969,7 @@ pub async fn admin_group_create_request(
     .bind(&name)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending create request"))?;
+    .map_err(ApiError::internal_from("check pending create request"))?;
     if existing_req.is_some() {
         return Err(ApiError::conflict(
             "group_request_exists",
@@ -1997,7 +1999,7 @@ pub async fn admin_group_create_request(
                 "A pending creation request with this group name already exists",
             )
         } else {
-            ApiError::internal("insert group create request")
+            ApiError::internal_from("insert group create request")(e)
         }
     })?;
 
@@ -2016,7 +2018,7 @@ pub async fn admin_group_create_request(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group create request"))?;
+        .map_err(ApiError::internal_from("commit group create request"))?;
 
     let dto = load_group_request_dto(&state.db, &req_id)
         .await?
@@ -2060,14 +2062,14 @@ pub async fn admin_group_delete_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group delete request tx"))?;
+        .map_err(ApiError::internal_from("begin group delete request tx"))?;
 
     let group: Option<(String, Option<String>)> =
         sqlx::query_as("SELECT name, leader_id FROM groups WHERE id = ? AND deleted_at IS NULL")
             .bind(&group_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup group"))?;
+            .map_err(ApiError::internal_from("lookup group"))?;
     let Some((group_name, leader_id)) = group else {
         return Err(ApiError::not_found());
     };
@@ -2084,7 +2086,7 @@ pub async fn admin_group_delete_request(
     .bind(&group_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending delete request"))?;
+    .map_err(ApiError::internal_from("check pending delete request"))?;
     if dup.is_some() {
         return Err(ApiError::conflict(
             "group_request_exists",
@@ -2113,7 +2115,7 @@ pub async fn admin_group_delete_request(
                 "A pending deletion request already exists for this group",
             )
         } else {
-            ApiError::internal("insert group delete request")
+            ApiError::internal_from("insert group delete request")(e)
         }
     })?;
 
@@ -2132,7 +2134,7 @@ pub async fn admin_group_delete_request(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group delete request"))?;
+        .map_err(ApiError::internal_from("commit group delete request"))?;
 
     let dto = load_group_request_dto(&state.db, &req_id)
         .await?
@@ -2165,7 +2167,7 @@ pub async fn admin_group_request_withdraw(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group request withdraw tx"))?;
+        .map_err(ApiError::internal_from("begin group request withdraw tx"))?;
 
     let row: Option<(String, Option<String>, String, String)> = sqlx::query_as(
         "SELECT kind, group_id, requester_id, status FROM group_requests WHERE id = ?",
@@ -2173,7 +2175,7 @@ pub async fn admin_group_request_withdraw(
     .bind(&request_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup group request"))?;
+    .map_err(ApiError::internal_from("lookup group request"))?;
     let Some((kind, group_id, requester_id, status)) = row else {
         return Err(ApiError::not_found());
     };
@@ -2203,7 +2205,7 @@ pub async fn admin_group_request_withdraw(
     .bind(&request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw group request"))?;
+    .map_err(ApiError::internal_from("withdraw group request"))?;
 
     record_audit_tx(
         &mut tx,
@@ -2220,7 +2222,7 @@ pub async fn admin_group_request_withdraw(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group request withdraw"))?;
+        .map_err(ApiError::internal_from("commit group request withdraw"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -2254,7 +2256,7 @@ pub async fn admin_group_request_approve(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group request approve tx"))?;
+        .map_err(ApiError::internal_from("begin group request approve tx"))?;
 
     #[allow(clippy::type_complexity)]
     let row: Option<(
@@ -2272,7 +2274,7 @@ pub async fn admin_group_request_approve(
     .bind(&request_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup group request"))?;
+    .map_err(ApiError::internal_from("lookup group request"))?;
 
     let Some((kind, group_id, requested_name, requested_desc, requester_id, status, cur_version)) =
         row
@@ -2304,7 +2306,7 @@ pub async fn admin_group_request_approve(
         .bind(&name)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("check active group name"))?;
+        .map_err(ApiError::internal_from("check active group name"))?;
         if dup.is_some() {
             return Err(ApiError::conflict(
                 "group_name_taken",
@@ -2336,7 +2338,7 @@ pub async fn admin_group_request_approve(
         .bind(&now_iso)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("insert approved group"))?;
+        .map_err(ApiError::internal_from("insert approved group"))?;
 
         if let Some(ref lid) = leader_id {
             sqlx::query(
@@ -2348,7 +2350,7 @@ pub async fn admin_group_request_approve(
             .bind(&now_iso)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("enroll leader in approved group"))?;
+            .map_err(ApiError::internal_from("enroll leader in approved group"))?;
         }
 
         sqlx::query(
@@ -2365,7 +2367,7 @@ pub async fn admin_group_request_approve(
         .bind(&request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("approve group create request"))?;
+        .map_err(ApiError::internal_from("approve group create request"))?;
 
         let _ = notify_tx(
             &mut tx,
@@ -2427,7 +2429,7 @@ pub async fn admin_group_request_approve(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group request approve"))?;
+        .map_err(ApiError::internal_from("commit group request approve"))?;
 
     let dto = load_group_request_dto(&state.db, &request_id)
         .await?
@@ -2466,7 +2468,7 @@ pub async fn admin_group_request_reject(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group request reject tx"))?;
+        .map_err(ApiError::internal_from("begin group request reject tx"))?;
 
     #[allow(clippy::type_complexity)]
     let row: Option<(String, Option<String>, Option<String>, String, String, i64)> =
@@ -2477,7 +2479,7 @@ pub async fn admin_group_request_reject(
         .bind(&request_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lookup group request"))?;
+        .map_err(ApiError::internal_from("lookup group request"))?;
     let Some((kind, group_id, requested_name, requester_id, status, cur_version)) = row else {
         return Err(ApiError::not_found());
     };
@@ -2504,7 +2506,7 @@ pub async fn admin_group_request_reject(
     .bind(&request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("reject group request"))?;
+    .map_err(ApiError::internal_from("reject group request"))?;
 
     let name = requested_name.unwrap_or_default();
     let (ntf_kind, title, body) = if kind == "CREATE" {
@@ -2546,7 +2548,7 @@ pub async fn admin_group_request_reject(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group request reject"))?;
+        .map_err(ApiError::internal_from("commit group request reject"))?;
 
     let dto = load_group_request_dto(&state.db, &request_id)
         .await?
@@ -2577,20 +2579,20 @@ async fn set_group_disabled(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin group state tx"))?;
+        .map_err(ApiError::internal_from("begin group state tx"))?;
     // Writing first takes the write lock.
     sqlx::query("UPDATE groups SET version = version WHERE id = ?")
         .bind(group_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock group"))?;
+        .map_err(ApiError::internal_from("lock group"))?;
     let current: Option<(i64, bool)> = sqlx::query_as(
         "SELECT version, disabled_at IS NOT NULL FROM groups WHERE id = ? AND deleted_at IS NULL",
     )
     .bind(group_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("read group state"))?;
+    .map_err(ApiError::internal_from("read group state"))?;
     let Some((version, disabled)) = current else {
         return Err(ApiError::not_found());
     };
@@ -2611,7 +2613,7 @@ async fn set_group_disabled(
     .bind(group_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update group state"))?;
+    .map_err(ApiError::internal_from("update group state"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -2630,7 +2632,7 @@ async fn set_group_disabled(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit group state"))?;
+        .map_err(ApiError::internal_from("commit group state"))?;
     Ok(())
 }
 

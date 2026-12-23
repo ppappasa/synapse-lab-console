@@ -101,7 +101,7 @@ pub async fn load_methods<'e>(db: impl SqliteExecutor<'e>) -> Result<MethodsPoli
             .bind(METHODS_POLICY_KEY)
             .fetch_optional(db)
             .await
-            .map_err(|_| ApiError::internal("load two-factor methods"))?;
+            .map_err(ApiError::internal_from("load two-factor methods"))?;
     let Some((raw, version)) = row else {
         return Ok(MethodsPolicy {
             method: Method::App,
@@ -110,7 +110,7 @@ pub async fn load_methods<'e>(db: impl SqliteExecutor<'e>) -> Result<MethodsPoli
         });
     };
     let mut policy: MethodsPolicy =
-        serde_json::from_str(&raw).map_err(|_| ApiError::internal("decode two-factor methods"))?;
+        serde_json::from_str(&raw).map_err(ApiError::internal_from("decode two-factor methods"))?;
     policy.version = version;
     Ok(policy)
 }
@@ -188,7 +188,7 @@ async fn reset_request_state(
     .bind(user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load device reset request state"))?;
+    .map_err(ApiError::internal_from("load device reset request state"))?;
     Ok(row.and_then(|(status, reason, closed_at)| {
         if status == "PENDING" {
             return Some(json!({ "status": "PENDING" }));
@@ -213,12 +213,12 @@ async fn issue_registration_token(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin registration token tx"))?;
+        .map_err(ApiError::internal_from("begin registration token tx"))?;
     sqlx::query("DELETE FROM device_registration_tokens WHERE expires_at < ?")
         .bind(now - SWEEP_AFTER_SECONDS)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("sweep registration tokens"))?;
+        .map_err(ApiError::internal_from("sweep registration tokens"))?;
     sqlx::query(
         r#"INSERT INTO device_registration_tokens (id, user_id, token_hash, created_at, expires_at)
            VALUES (?, ?, ?, ?, ?)"#,
@@ -230,10 +230,10 @@ async fn issue_registration_token(
     .bind(now + REGISTRATION_TOKEN_TTL_SECONDS)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert registration token"))?;
+    .map_err(ApiError::internal_from("insert registration token"))?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit registration token"))?;
+        .map_err(ApiError::internal_from("commit registration token"))?;
     Ok(token)
 }
 
@@ -318,7 +318,7 @@ pub(crate) async fn end_app_sessions_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("end app sessions of removed device"))?;
+    .map_err(ApiError::internal_from("end app sessions of removed device"))?;
     Ok(())
 }
 
@@ -339,7 +339,7 @@ pub(crate) async fn withdraw_pending_reset_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw device reset request"))?;
+    .map_err(ApiError::internal_from("withdraw device reset request"))?;
     Ok(())
 }
 
@@ -363,7 +363,7 @@ pub async fn load_device<'e>(
     .bind(user_id)
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load two-factor device"))?;
+    .map_err(ApiError::internal_from("load two-factor device"))?;
     Ok(row.map(
         |(device_hash, name, failed_count, locked_until, registered_at)| Device {
             device_hash,
@@ -418,7 +418,7 @@ pub(crate) fn code_hmac(
         state.hmac_secret.as_ref(),
         &code_message(challenge_id, code),
     )
-    .map_err(|_| ApiError::internal("hmac two-factor code"))
+    .map_err(ApiError::internal_from("hmac two-factor code"))
 }
 
 pub(crate) fn code_matches(state: &AppState, challenge_id: &str, code: &str, stored: &str) -> bool {
@@ -438,7 +438,7 @@ fn summary_json(fields: &[&str]) -> Result<Option<String>, ApiError> {
     }
     serde_json::to_string(fields)
         .map(Some)
-        .map_err(|_| ApiError::internal("encode two-factor summary"))
+        .map_err(ApiError::internal_from("encode two-factor summary"))
 }
 
 async fn insert_challenge(
@@ -471,7 +471,7 @@ async fn insert_challenge(
     .bind(expires_at)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("insert two-factor challenge"))?;
+    .map_err(ApiError::internal_from("insert two-factor challenge"))?;
     Ok(IssuedChallenge {
         id,
         code,
@@ -485,7 +485,7 @@ async fn sweep_expired(tx: &mut Transaction<'_, Sqlite>, now: i64) -> Result<(),
         .bind(now - SWEEP_AFTER_SECONDS)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("sweep two-factor challenges"))?;
+        .map_err(ApiError::internal_from("sweep two-factor challenges"))?;
     Ok(())
 }
 
@@ -512,20 +512,20 @@ pub async fn issue_challenge(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor issue tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor issue tx"))?;
     // Writing first takes the write lock, so the checks below and the insert see one state.
     let locked =
         sqlx::query("UPDATE users SET version = version WHERE id = ? AND status = 'ACTIVE'")
             .bind(user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lock user for two-factor issue"))?;
+            .map_err(ApiError::internal_from("lock user for two-factor issue"))?;
     let (has_admin_role,): (bool,) =
         sqlx::query_as("SELECT EXISTS(SELECT 1 FROM admin_roles WHERE user_id = ?)")
             .bind(user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check admin role for two-factor"))?;
+            .map_err(ApiError::internal_from("check admin role for two-factor"))?;
     if locked.rows_affected() == 0 || has_admin_role {
         return Err(ApiError::forbidden(
             "two_factor_not_available",
@@ -551,7 +551,7 @@ pub async fn issue_challenge(
     .bind(now - ISSUE_WINDOW_SECONDS)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("count two-factor challenges"))?;
+    .map_err(ApiError::internal_from("count two-factor challenges"))?;
     if let Some(last) = last.filter(|l| now - *l < REISSUE_COOLDOWN_SECONDS) {
         return Err(ApiError::too_many_attempts(
             (REISSUE_COOLDOWN_SECONDS - (now - last)) as u64,
@@ -569,7 +569,9 @@ pub async fn issue_challenge(
     .bind(purpose.as_str())
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("replace waiting two-factor challenges"))?;
+    .map_err(ApiError::internal_from(
+        "replace waiting two-factor challenges",
+    ))?;
     sweep_expired(&mut tx, now).await?;
     let issued = insert_challenge(
         &mut tx,
@@ -595,7 +597,7 @@ pub async fn issue_challenge(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor issue"))?;
+        .map_err(ApiError::internal_from("commit two-factor issue"))?;
     Ok(issued)
 }
 
@@ -608,12 +610,12 @@ pub async fn issue_decoy(state: &AppState, purpose: Purpose) -> Result<IssuedCha
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor decoy tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor decoy tx"))?;
     sweep_expired(&mut tx, now).await?;
     let issued = insert_challenge(&mut tx, state, None, purpose, &[], None, now).await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor decoy"))?;
+        .map_err(ApiError::internal_from("commit two-factor decoy"))?;
     Ok(issued)
 }
 
@@ -645,13 +647,13 @@ pub async fn confirm_challenge(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin two-factor confirm tx"))?;
+        .map_err(ApiError::internal_from("begin two-factor confirm tx"))?;
     // Writing first takes the write lock, so two confirms cannot both use the challenge.
     sqlx::query("UPDATE two_factor_challenges SET status = status WHERE id = ?")
         .bind(challenge_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock two-factor challenge"))?;
+        .map_err(ApiError::internal_from("lock two-factor challenge"))?;
     #[allow(clippy::type_complexity)]
     let row: Option<(
         Option<String>,
@@ -670,7 +672,7 @@ pub async fn confirm_challenge(
     .bind(challenge_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load two-factor challenge"))?;
+    .map_err(ApiError::internal_from("load two-factor challenge"))?;
     let Some((
         user_id,
         purpose,
@@ -709,7 +711,7 @@ pub async fn confirm_challenge(
                 .bind(challenge_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("use two-factor challenge"))?;
+                .map_err(ApiError::internal_from("use two-factor challenge"))?;
                 if used.rows_affected() == 0 {
                     ConfirmOutcome::Closed(ClosedReason::Used)
                 } else {
@@ -737,7 +739,7 @@ pub async fn confirm_challenge(
     };
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit two-factor confirm"))?;
+        .map_err(ApiError::internal_from("commit two-factor confirm"))?;
     Ok(outcome)
 }
 
@@ -751,7 +753,7 @@ pub async fn challenge_expires_at<'e>(
             .bind(challenge_id)
             .fetch_optional(db)
             .await
-            .map_err(|_| ApiError::internal("load two-factor challenge expiry"))?;
+            .map_err(ApiError::internal_from("load two-factor challenge expiry"))?;
     Ok(row.map(|(at,)| at))
 }
 
@@ -771,7 +773,9 @@ pub async fn pending_count(state: &AppState, user_id: &str) -> Result<u32, ApiEr
     .bind(now)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count waiting two-factor challenges"))?;
+    .map_err(ApiError::internal_from(
+        "count waiting two-factor challenges",
+    ))?;
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
 }
 
@@ -786,7 +790,7 @@ pub(crate) async fn close_waiting_for_user_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("close waiting two-factor challenges"))?;
+    .map_err(ApiError::internal_from("close waiting two-factor challenges"))?;
     Ok(())
 }
 

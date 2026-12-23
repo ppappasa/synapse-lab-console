@@ -155,7 +155,7 @@ pub async fn v1_recovery_password(
     .bind(&name)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("recovery user lookup"))?;
+    .map_err(ApiError::internal_from("recovery user lookup"))?;
     let issued = challenge_for(&state, Purpose::PasswordRecovery, candidate).await?;
     Ok(answer(issued))
 }
@@ -203,7 +203,7 @@ pub async fn v1_recovery_login_id(
     .bind(&department)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("recovery name lookup"))?;
+    .map_err(ApiError::internal_from("recovery name lookup"))?;
     let candidate = (matches.len() == 1).then(|| matches[0].clone());
     let issued = challenge_for(&state, Purpose::LoginIdRecovery, candidate).await?;
     Ok(answer(issued))
@@ -257,13 +257,13 @@ pub async fn v1_recovery_password_confirm(
     let expires_unix = now + TEMP_PASSWORD_TTL_SECONDS;
     let temp_password = generate_temporary_password();
     let pw_hash =
-        hash_password(&temp_password).map_err(|_| ApiError::internal("hash temp password"))?;
+        hash_password(&temp_password).map_err(ApiError::internal_from("hash temp password"))?;
 
     let mut tx = state
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin password recovery tx"))?;
+        .map_err(ApiError::internal_from("begin password recovery tx"))?;
     // The same effect as the administrator's reset. The account is checked again: it may have
     // been revoked or given a role since the request was made.
     let updated = sqlx::query(
@@ -282,7 +282,7 @@ pub async fn v1_recovery_password_confirm(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update recovered password"))?;
+    .map_err(ApiError::internal_from("update recovered password"))?;
     if updated.rows_affected() == 0 {
         return Err(expired());
     }
@@ -293,7 +293,7 @@ pub async fn v1_recovery_password_confirm(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke app sessions on password recovery"))?;
+    .map_err(ApiError::internal_from("revoke app sessions on password recovery"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -309,7 +309,7 @@ pub async fn v1_recovery_password_confirm(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit password recovery"))?;
+        .map_err(ApiError::internal_from("commit password recovery"))?;
     Ok(Json(RecoveryPasswordResult {
         temporary_password: temp_password,
         expires_at: format_unix_utc(expires_unix),
@@ -337,7 +337,7 @@ pub async fn v1_recovery_login_id_confirm(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin login id recovery tx"))?;
+        .map_err(ApiError::internal_from("begin login id recovery tx"))?;
     let login_id: Option<String> = sqlx::query_scalar(
         r#"SELECT login_id FROM users
            WHERE id = ? AND status = 'ACTIVE'
@@ -346,7 +346,7 @@ pub async fn v1_recovery_login_id_confirm(
     .bind(&user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load recovered login id"))?;
+    .map_err(ApiError::internal_from("load recovered login id"))?;
     let login_id = login_id.ok_or_else(expired)?;
     record_audit_tx(
         &mut tx,
@@ -363,7 +363,7 @@ pub async fn v1_recovery_login_id_confirm(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit login id recovery"))?;
+        .map_err(ApiError::internal_from("commit login id recovery"))?;
     Ok(Json(RecoveryLoginIdResult { login_id }))
 }
 
@@ -393,7 +393,7 @@ async fn file_admin_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin recovery request tx"))?;
+        .map_err(ApiError::internal_from("begin recovery request tx"))?;
     // The unique index on pending requests keeps one per account; the insert ignores a second.
     let inserted = sqlx::query(
         r#"INSERT OR IGNORE INTO recovery_requests (id, user_id, kind, status, created_at)
@@ -408,7 +408,7 @@ async fn file_admin_request(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert recovery request"))?;
+    .map_err(ApiError::internal_from("insert recovery request"))?;
     if inserted.rows_affected() == 0 {
         return Ok(());
     }
@@ -427,7 +427,7 @@ async fn file_admin_request(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit recovery request"))
+        .map_err(ApiError::internal_from("commit recovery request"))
 }
 
 /// Files the request after the answer has been sent, so the time the answer takes does not depend
@@ -483,7 +483,7 @@ pub async fn v1_recovery_password_admin_request(
     .bind(&name)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("recovery request lookup"))?;
+    .map_err(ApiError::internal_from("recovery request lookup"))?;
     file_in_background(&state, "PASSWORD", candidate);
     Ok(received())
 }
@@ -531,7 +531,7 @@ pub async fn v1_recovery_login_id_admin_request(
     .bind(&department)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("recovery request name lookup"))?;
+    .map_err(ApiError::internal_from("recovery request name lookup"))?;
     let candidate = (matches.len() == 1).then(|| matches[0].clone());
     file_in_background(&state, "LOGIN_ID", candidate);
     Ok(received())

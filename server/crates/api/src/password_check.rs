@@ -52,7 +52,7 @@ pub async fn verify_current_password(
             .bind(user_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("password check lookup"))?;
+            .map_err(ApiError::internal_from("password check lookup"))?;
 
     let now_unix = state.clock.now_unix();
     if let Some(lock_unix) = locked_until.as_deref().and_then(|s| s.parse::<i64>().ok()) {
@@ -75,7 +75,7 @@ pub async fn verify_current_password(
         .bind(user_id)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("clear password check count"))?;
+        .map_err(ApiError::internal_from("clear password check count"))?;
         return Ok(hash);
     }
 
@@ -92,7 +92,7 @@ async fn record_failure(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin password check tx"))?;
+        .map_err(ApiError::internal_from("begin password check tx"))?;
     let lock_until = (now_unix + LOCK_SECONDS).to_string();
     sqlx::query(
         r#"UPDATE users
@@ -114,13 +114,13 @@ async fn record_failure(
     .bind(user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("count wrong current password"))?;
+    .map_err(ApiError::internal_from("count wrong current password"))?;
     let (attempts, locked_until): (i64, Option<String>) =
         sqlx::query_as("SELECT reauth_failed_count, reauth_locked_until FROM users WHERE id = ?")
             .bind(user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read password check count"))?;
+            .map_err(ApiError::internal_from("read password check count"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -139,7 +139,7 @@ async fn record_failure(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit password check count"))?;
+        .map_err(ApiError::internal_from("commit password check count"))?;
 
     if locked_until.is_some() {
         return Err(locked(LOCK_SECONDS as u64));

@@ -65,6 +65,16 @@ sudo journalctl -u synapse-lab-console | grep req_...     # 요청 ID로 찾기
 ```
 
 - 실패한 요청(`5xx`)은 `ERROR`, 3초 이상 걸린 요청은 `WARN`으로 한 줄씩 남습니다. 큰 스킬을 느린 망에서 올리면 정상이어도 `WARN`이 남을 수 있습니다.
+- 내부 오류는 같은 요청 ID로 원인(`cause`)도 남깁니다. 자주 볼 수 있는 원인은 다음과 같습니다.
+
+  | `cause` | 뜻 |
+  |---|---|
+  | `database error 5: database is locked` | 다른 작업이 DB를 오래 잡고 있음. 백업 도구나 다른 프로세스가 DB 파일을 쓰는지 확인 |
+  | `database error 13: database or disk is full`, `… (os error 28)` | 디스크 공간 부족 |
+  | `… (os error 13)` | 데이터 폴더 권한 문제 |
+  | `ciphertext file … not found` | `blobs/`의 파일이 없음. 백업에서 복구 필요 |
+  | `crypto error DecryptionFailed` | 마스터 키가 다르거나 파일이 손상됨 |
+
 - 모든 응답의 `X-Request-Id` 헤더에 요청 ID가 있습니다. 브라우저 개발자 도구나 nginx 접근 로그에서 확인해 서버 로그에서 찾습니다.
 - 한 줄에는 메서드, 라우트 형태, 상태 코드, 오류 코드, 처리 시간, 로그인한 사용자의 ID만 있습니다. 실제 경로, 쿼리, 본문, 접속 IP는 남기지 않습니다.
 - 잠시 모든 요청을 보려면 설정 파일의 `RUST_LOG`를 `info,synapse_lab_api::request_log=debug`로 바꾸고 재시작합니다. 클라이언트가 약 60초마다 상태를 확인하므로 줄 수가 많습니다.

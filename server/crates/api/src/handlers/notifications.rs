@@ -92,7 +92,7 @@ pub async fn v1_notifications_list(
     .bind((PAGE_SIZE + 1) as i64)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("notification list"))?;
+    .map_err(ApiError::internal_from("notification list"))?;
 
     let next_cursor = if rows.len() > PAGE_SIZE {
         rows.truncate(PAGE_SIZE);
@@ -144,7 +144,7 @@ pub async fn v1_notifications_read(
                 ));
             }
             let ids_json =
-                serde_json::to_string(&ids).map_err(|_| ApiError::internal("notification ids"))?;
+                serde_json::to_string(&ids).map_err(ApiError::internal_from("notification ids"))?;
             sqlx::query(
                 r#"UPDATE notifications SET read_at = ?1
                    WHERE user_id = ?2 AND read_at IS NULL
@@ -155,7 +155,7 @@ pub async fn v1_notifications_read(
             .bind(&ids_json)
             .execute(&state.db)
             .await
-            .map_err(|_| ApiError::internal("notification read"))?;
+            .map_err(ApiError::internal_from("notification read"))?;
         }
         (None, Some(true)) => {
             sqlx::query(
@@ -165,7 +165,7 @@ pub async fn v1_notifications_read(
             .bind(&auth.user_id)
             .execute(&state.db)
             .await
-            .map_err(|_| ApiError::internal("notification read"))?;
+            .map_err(ApiError::internal_from("notification read"))?;
         }
         _ => {
             return Err(ApiError::bad_request(
@@ -185,7 +185,7 @@ pub async fn unread_count(state: &AppState, user_id: &str) -> Result<u32, ApiErr
     .bind(user_id)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("notification count"))?;
+    .map_err(ApiError::internal_from("notification count"))?;
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
 }
 
@@ -205,7 +205,7 @@ pub async fn notify_tx(
     let ref_json = reference
         .map(serde_json::to_string)
         .transpose()
-        .map_err(|_| ApiError::internal("notification ref"))?;
+        .map_err(ApiError::internal_from("notification ref"))?;
     sqlx::query(
         r#"INSERT INTO notifications (id, user_id, kind, title, body, ref_json, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)"#,
@@ -219,7 +219,7 @@ pub async fn notify_tx(
     .bind(format_unix_utc(now_unix))
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("notification insert"))?;
+    .map_err(ApiError::internal_from("notification insert"))?;
     Ok(id)
 }
 
@@ -266,7 +266,7 @@ pub async fn version_label_tx(
             .bind(version_id)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lookup version number"))?;
+            .map_err(ApiError::internal_from("lookup version number"))?;
     Ok(number
         .and_then(|(n,)| n)
         .map(|n| format!(" v{n}"))

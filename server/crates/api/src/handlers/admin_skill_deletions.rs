@@ -144,7 +144,7 @@ pub(crate) async fn pending_skill_deletions(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list deletion requests"))?;
+    .map_err(ApiError::internal_from("list deletion requests"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*)
            FROM skill_deletion_requests r
@@ -157,7 +157,7 @@ pub(crate) async fn pending_skill_deletions(
     .bind(search.to)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count deletion requests"))?;
+    .map_err(ApiError::internal_from("count deletion requests"))?;
 
     let mut stats = load_stats(&state.db, state.clock.now_unix()).await?;
     let rows = rows
@@ -214,7 +214,7 @@ async fn close_request_tx(
             .bind(skill_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("lock skill for deletion decision"))?;
+            .map_err(ApiError::internal_from("lock skill for deletion decision"))?;
     if locked.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -225,7 +225,7 @@ async fn close_request_tx(
     .bind(skill_id)
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("lookup deletion request"))?;
+    .map_err(ApiError::internal_from("lookup deletion request"))?;
     match row {
         None => return Err(ApiError::not_found()),
         Some((current, _)) if current != "PENDING" => return Err(closed_request()),
@@ -252,13 +252,13 @@ async fn close_request_tx(
     .bind(request_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("decide deletion request"))?;
+    .map_err(ApiError::internal_from("decide deletion request"))?;
     let (owner_id, skill_name): (String, String) =
         sqlx::query_as("SELECT owner_id, name FROM skills WHERE id = ?")
             .bind(skill_id)
             .fetch_one(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("read skill of deletion request"))?;
+            .map_err(ApiError::internal_from("read skill of deletion request"))?;
     Ok(Decision {
         request_id: request_id.to_owned(),
         owner_id,
@@ -381,7 +381,7 @@ async fn approve_one(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin deletion approve tx"))?;
+        .map_err(ApiError::internal_from("begin deletion approve tx"))?;
     let decision = close_request_tx(
         &mut tx,
         now_unix,
@@ -439,7 +439,7 @@ async fn approve_one(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit deletion approve"))?;
+        .map_err(ApiError::internal_from("commit deletion approve"))?;
     Ok(())
 }
 
@@ -478,7 +478,7 @@ pub async fn admin_skill_deletion_reject(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin deletion reject tx"))?;
+        .map_err(ApiError::internal_from("begin deletion reject tx"))?;
     let decision = close_request_tx(
         &mut tx,
         now_unix,
@@ -540,6 +540,6 @@ pub async fn admin_skill_deletion_reject(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit deletion reject"))?;
+        .map_err(ApiError::internal_from("commit deletion reject"))?;
     Ok(StatusCode::NO_CONTENT)
 }

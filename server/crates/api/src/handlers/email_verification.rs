@@ -43,7 +43,7 @@ fn code_mac(
         state.hmac_secret.as_ref(),
         &format!("synapse-lab:v1:email-code:{user_id}:{address_mac}:{code}"),
     )
-    .map_err(|_| ApiError::internal("hmac email code"))
+    .map_err(ApiError::internal_from("hmac email code"))
 }
 
 pub(super) fn invalid_code(remaining: Option<i64>) -> ApiError {
@@ -78,7 +78,7 @@ pub(crate) async fn state_of(
             .bind(user_id)
             .fetch_optional(&state.db)
             .await
-            .map_err(|_| ApiError::internal("read email verification"))?;
+            .map_err(ApiError::internal_from("read email verification"))?;
             if let Some((address_mac, outbox_id, created_at, expires_at)) = row {
                 if expires_at > now && address_mac == contact::email_mac(state, user_id, email)? {
                     let delivery = match outbox_id.as_deref() {
@@ -132,19 +132,21 @@ pub async fn admin_email_verification_request(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin email verification tx"))?;
+        .map_err(ApiError::internal_from("begin email verification tx"))?;
     // Writing first takes the write lock, so the checks below cannot change before the insert.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock account for email verification"))?;
+        .map_err(ApiError::internal_from(
+            "lock account for email verification",
+        ))?;
     let (sealed, mark): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT contact_sealed, email_verified_mac FROM users WHERE id = ?")
             .bind(&admin.user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load account contact"))?;
+            .map_err(ApiError::internal_from("load account contact"))?;
     let own = contact::open(
         &state,
         &contact::user_aad(&admin.user_id),
@@ -174,7 +176,7 @@ pub async fn admin_email_verification_request(
             .bind(&admin.user_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read last email verification"))?;
+            .map_err(ApiError::internal_from("read last email verification"))?;
     if let Some((created_at,)) = last {
         let wait = created_at + RESEND_INTERVAL_SECONDS - now;
         if wait > 0 {
@@ -225,7 +227,7 @@ pub async fn admin_email_verification_request(
     .bind(now + CODE_TTL_SECONDS)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save email verification"))?;
+    .map_err(ApiError::internal_from("save email verification"))?;
     record_audit_tx(
         &mut tx,
         now,
@@ -240,7 +242,7 @@ pub async fn admin_email_verification_request(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit email verification"))?;
+        .map_err(ApiError::internal_from("commit email verification"))?;
     state.wake_mail_outbox();
     Ok((
         StatusCode::ACCEPTED,
@@ -283,18 +285,18 @@ pub async fn admin_email_verification_confirm(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin email confirm tx"))?;
+        .map_err(ApiError::internal_from("begin email confirm tx"))?;
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock account for email confirm"))?;
+        .map_err(ApiError::internal_from("lock account for email confirm"))?;
     let sealed: Option<(Option<String>,)> =
         sqlx::query_as("SELECT contact_sealed FROM users WHERE id = ?")
             .bind(&admin.user_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load account contact"))?;
+            .map_err(ApiError::internal_from("load account contact"))?;
     let own = contact::open(
         &state,
         &contact::user_aad(&admin.user_id),
@@ -308,7 +310,7 @@ pub async fn admin_email_verification_confirm(
     .bind(&admin.user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("read email verification"))?;
+    .map_err(ApiError::internal_from("read email verification"))?;
 
     // Everything is decided before anything is written, and the writing is committed whatever the
     // answer is: a wrong try must count even though it is refused.
@@ -337,12 +339,12 @@ pub async fn admin_email_verification_confirm(
                 .bind(&admin.user_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("mark email verified"))?;
+                .map_err(ApiError::internal_from("mark email verified"))?;
                 sqlx::query("DELETE FROM email_verifications WHERE user_id = ?")
                     .bind(&admin.user_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("use up email verification"))?;
+                    .map_err(ApiError::internal_from("use up email verification"))?;
                 Outcome::Verified
             } else {
                 let wrong = wrong + 1;
@@ -352,14 +354,14 @@ pub async fn admin_email_verification_confirm(
                         .bind(&admin.user_id)
                         .execute(&mut *tx)
                         .await
-                        .map_err(|_| ApiError::internal("end email verification"))?;
+                        .map_err(ApiError::internal_from("end email verification"))?;
                 } else {
                     sqlx::query("UPDATE email_verifications SET wrong_count = ? WHERE user_id = ?")
                         .bind(wrong)
                         .bind(&admin.user_id)
                         .execute(&mut *tx)
                         .await
-                        .map_err(|_| ApiError::internal("count wrong email code"))?;
+                        .map_err(ApiError::internal_from("count wrong email code"))?;
                 }
                 Outcome::Refused((left > 0).then_some(left))
             }
@@ -370,7 +372,7 @@ pub async fn admin_email_verification_confirm(
                 .bind(&admin.user_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("drop stale email verification"))?;
+                .map_err(ApiError::internal_from("drop stale email verification"))?;
             Outcome::Refused(None)
         }
         None => Outcome::Refused(None),
@@ -394,7 +396,7 @@ pub async fn admin_email_verification_confirm(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit email confirm"))?;
+        .map_err(ApiError::internal_from("commit email confirm"))?;
     match outcome {
         Outcome::Verified => super::admin::load_own_account(&state, &admin.user_id)
             .await

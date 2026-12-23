@@ -72,19 +72,19 @@ pub async fn v1_skill_deletion_request_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin deletion request tx"))?;
+        .map_err(ApiError::internal_from("begin deletion request tx"))?;
     // Writing first takes the write lock, so the owner check and the insert see the same state.
     sqlx::query("UPDATE skills SET version = version WHERE id = ? AND deleted_at IS NULL")
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock skill for deletion request"))?;
+        .map_err(ApiError::internal_from("lock skill for deletion request"))?;
     let owner: Option<(String, String)> =
         sqlx::query_as("SELECT owner_id, name FROM skills WHERE id = ? AND deleted_at IS NULL")
             .bind(&skill_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup skill for deletion request"))?;
+            .map_err(ApiError::internal_from("lookup skill for deletion request"))?;
     let Some((owner_id, skill_name)) = owner else {
         return Err(ApiError::not_found());
     };
@@ -105,7 +105,7 @@ pub async fn v1_skill_deletion_request_create(
     .bind(&skill_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check pending deletion request"))?;
+    .map_err(ApiError::internal_from("check pending deletion request"))?;
     if pending.is_some() {
         return Err(ApiError::conflict(
             "deletion_request_pending",
@@ -125,7 +125,7 @@ pub async fn v1_skill_deletion_request_create(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert deletion request"))?;
+    .map_err(ApiError::internal_from("insert deletion request"))?;
     record_deletion_request_review_tx(
         &mut tx,
         now_unix,
@@ -154,7 +154,7 @@ pub async fn v1_skill_deletion_request_create(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit deletion request"))?;
+        .map_err(ApiError::internal_from("commit deletion request"))?;
 
     Ok((
         StatusCode::CREATED,
@@ -201,18 +201,20 @@ pub async fn v1_skill_deletion_request_withdraw(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin deletion withdraw tx"))?;
+        .map_err(ApiError::internal_from("begin deletion withdraw tx"))?;
     sqlx::query("UPDATE skills SET version = version WHERE id = ? AND deleted_at IS NULL")
         .bind(&skill_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock skill for deletion withdraw"))?;
+        .map_err(ApiError::internal_from("lock skill for deletion withdraw"))?;
     let owner: Option<(String, String)> =
         sqlx::query_as("SELECT owner_id, name FROM skills WHERE id = ? AND deleted_at IS NULL")
             .bind(&skill_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup skill for deletion withdraw"))?;
+            .map_err(ApiError::internal_from(
+                "lookup skill for deletion withdraw",
+            ))?;
     let Some((owner_id, skill_name)) = owner else {
         return Err(ApiError::not_found());
     };
@@ -230,7 +232,7 @@ pub async fn v1_skill_deletion_request_withdraw(
             .bind(&skill_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("lookup deletion request"))?;
+            .map_err(ApiError::internal_from("lookup deletion request"))?;
     match request {
         None => return Err(ApiError::not_found()),
         Some((status,)) if status != "PENDING" => return Err(closed_request()),
@@ -245,7 +247,7 @@ pub async fn v1_skill_deletion_request_withdraw(
     .bind(&request_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("withdraw deletion request"))?;
+    .map_err(ApiError::internal_from("withdraw deletion request"))?;
     record_deletion_request_review_tx(
         &mut tx,
         now_unix,
@@ -274,6 +276,6 @@ pub async fn v1_skill_deletion_request_withdraw(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit deletion withdraw"))?;
+        .map_err(ApiError::internal_from("commit deletion withdraw"))?;
     Ok(StatusCode::NO_CONTENT)
 }

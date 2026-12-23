@@ -274,7 +274,7 @@ where
     )
     .fetch_one(executor)
     .await
-    .map_err(|_| ApiError::internal("load mail settings"))?;
+    .map_err(ApiError::internal_from("load mail settings"))?;
     Ok(StoredMail {
         version: row.0,
         host: row.1,
@@ -316,14 +316,14 @@ pub(crate) fn config_from_stored(
             let bytes = open_bytes(state, PASSWORD_AAD, sealed)?;
             Some(Zeroizing::new(
                 String::from_utf8(bytes.to_vec())
-                    .map_err(|_| ApiError::internal("decode mail password"))?,
+                    .map_err(ApiError::internal_from("decode mail password"))?,
             ))
         }
         None => None,
     };
     Ok(MailConfig {
         host,
-        port: u16::try_from(port).map_err(|_| ApiError::internal("stored mail port"))?,
+        port: u16::try_from(port).map_err(ApiError::internal_from("stored mail port"))?,
         security,
         username: stored.username.clone(),
         password,

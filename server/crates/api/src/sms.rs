@@ -676,7 +676,7 @@ impl StoredSms {
 }
 
 fn from_json<T: serde::de::DeserializeOwned>(raw: &str) -> Result<T, ApiError> {
-    serde_json::from_str(raw).map_err(|_| ApiError::internal("parse stored sms settings"))
+    serde_json::from_str(raw).map_err(ApiError::internal_from("parse stored sms settings"))
 }
 
 type SmsRow = (
@@ -708,7 +708,7 @@ where
     )
     .fetch_one(executor)
     .await
-    .map_err(|_| ApiError::internal("load sms settings"))?;
+    .map_err(ApiError::internal_from("load sms settings"))?;
     Ok(StoredSms {
         version: row.0,
         url: row.1,
@@ -779,7 +779,7 @@ pub(crate) fn config_from_stored(
     for (name, sealed) in &stored.secrets_sealed {
         let bytes = open_bytes(state, &secret_aad(name), sealed)?;
         let value = String::from_utf8(bytes.to_vec())
-            .map_err(|_| ApiError::internal("decode sms secret"))?;
+            .map_err(ApiError::internal_from("decode sms secret"))?;
         secrets.insert(name.clone(), Zeroizing::new(value));
     }
     let success = stored.success_pointer.clone().map(|pointer| SuccessRule {
@@ -787,7 +787,7 @@ pub(crate) fn config_from_stored(
         values: stored.success_values.clone(),
     });
     Ok(SmsConfig {
-        target: parse_url(url).map_err(|_| ApiError::internal("stored sms url"))?,
+        target: parse_url(url).map_err(ApiError::internal_from("stored sms url"))?,
         headers: stored.headers.clone(),
         body,
         secrets,

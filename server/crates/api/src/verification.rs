@@ -75,7 +75,7 @@ pub(crate) async fn effective(state: &AppState) -> Result<Method, ApiError> {
         .db
         .acquire()
         .await
-        .map_err(|_| ApiError::internal("acquire for verification method"))?;
+        .map_err(ApiError::internal_from("acquire for verification method"))?;
     effective_tx(&mut conn).await
 }
 
@@ -114,7 +114,7 @@ pub(crate) async fn save_code_tx(
         state.hmac_secret.as_ref(),
         &code_message(new.purpose, new.user_id, new.destination_mac, new.code),
     )
-    .map_err(|_| ApiError::internal("hmac verification code"))?;
+    .map_err(ApiError::internal_from("hmac verification code"))?;
     sqlx::query(
         r#"INSERT INTO verification_codes
            (user_id, purpose, method, code_mac, destination_mac, wrong_count, created_at,
@@ -136,7 +136,7 @@ pub(crate) async fn save_code_tx(
     .bind(new.outbox_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("save verification code"))?;
+    .map_err(ApiError::internal_from("save verification code"))?;
     Ok(())
 }
 
@@ -153,7 +153,7 @@ pub(crate) async fn issued_at_tx(
     .bind(purpose.as_str())
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("read last verification code"))
+    .map_err(ApiError::internal_from("read last verification code"))
 }
 
 /// A code somebody typed.
@@ -195,7 +195,7 @@ pub(crate) async fn check_code_tx(
     .bind(attempt.purpose.as_str())
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("read verification code"))?;
+    .map_err(ApiError::internal_from("read verification code"))?;
     let Some((stored, destination_mac, wrong, expires_at)) = row else {
         return Ok(GONE);
     };
@@ -228,7 +228,7 @@ pub(crate) async fn check_code_tx(
         .bind(attempt.purpose.as_str())
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("count wrong verification code"))?;
+        .map_err(ApiError::internal_from("count wrong verification code"))?;
     }
     Ok(CodeCheck::Refused {
         remaining: (remaining > 0).then_some(remaining),
@@ -256,7 +256,7 @@ pub(crate) async fn waiting_code(
     .bind(purpose.as_str())
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("read waiting verification code"))?;
+    .map_err(ApiError::internal_from("read waiting verification code"))?;
     Ok(row.map(
         |(destination_mac, outbox_id, created_at, expires_at)| Waiting {
             destination_mac,
@@ -277,6 +277,6 @@ pub(crate) async fn delete_code_tx(
         .bind(purpose.as_str())
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("use up verification code"))?;
+        .map_err(ApiError::internal_from("use up verification code"))?;
     Ok(())
 }

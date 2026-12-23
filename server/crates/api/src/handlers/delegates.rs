@@ -86,7 +86,7 @@ pub async fn admin_delegates_list(
     .bind(format_unix_utc(state.clock.now_unix()))
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list deputies"))?
+    .map_err(ApiError::internal_from("list deputies"))?
     .into_iter()
     .map(DelegateRow::into_dto)
     .collect::<Result<Vec<_>, _>>()?;
@@ -135,20 +135,20 @@ pub async fn admin_delegates_create(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin appoint tx"))?;
+        .map_err(ApiError::internal_from("begin appoint tx"))?;
     // Writing first takes the write lock; lapsed appointments also stop blocking a new one.
     sqlx::query("DELETE FROM approval_delegates WHERE expires_at <= ?")
         .bind(&now_iso)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("clear lapsed appointments"))?;
+        .map_err(ApiError::internal_from("clear lapsed appointments"))?;
     let target = sqlx::query_as::<_, (String,)>(
         "SELECT id FROM users WHERE login_id = ? AND status = 'ACTIVE'",
     )
     .bind(&login_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lookup deputy"))?;
+    .map_err(ApiError::internal_from("lookup deputy"))?;
     let Some((user_id,)) = target else {
         return Err(ApiError::bad_request(
             "invalid_delegate_target",
@@ -180,7 +180,7 @@ pub async fn admin_delegates_create(
                 "This user is already a deputy for this kind",
             ))
         }
-        Err(_) => return Err(ApiError::internal("insert deputy")),
+        Err(err) => return Err(ApiError::internal_from("insert deputy")(err)),
     }
     record_audit_tx(
         &mut tx,
@@ -202,11 +202,11 @@ pub async fn admin_delegates_create(
         .bind(&id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("read appointed deputy"))?
+        .map_err(ApiError::internal_from("read appointed deputy"))?
         .into_dto()?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit appoint"))?;
+        .map_err(ApiError::internal_from("commit appoint"))?;
     Ok((StatusCode::CREATED, Json(appointed)))
 }
 
@@ -236,7 +236,7 @@ pub async fn admin_delegates_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin release tx"))?;
+        .map_err(ApiError::internal_from("begin release tx"))?;
     let released = sqlx::query_as::<_, (String, String)>(&format!(
         "DELETE FROM approval_delegates WHERE id = ? AND {ACTIVE_APPOINTMENT} RETURNING user_id, kind"
     ))
@@ -244,7 +244,7 @@ pub async fn admin_delegates_delete(
     .bind(format_unix_utc(now_unix))
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("release deputy"))?;
+    .map_err(ApiError::internal_from("release deputy"))?;
     let Some((user_id, kind)) = released else {
         return Err(ApiError::not_found());
     };
@@ -262,6 +262,6 @@ pub async fn admin_delegates_delete(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit release"))?;
+        .map_err(ApiError::internal_from("commit release"))?;
     Ok(StatusCode::NO_CONTENT)
 }

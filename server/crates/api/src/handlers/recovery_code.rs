@@ -150,7 +150,7 @@ async fn proven_contact(
         .bind(user_id)
         .fetch_one(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("load recovery contact"))?;
+        .map_err(ApiError::internal_from("load recovery contact"))?;
     let own =
         contact::open(state, &contact::user_aad(user_id), sealed.as_deref())?.unwrap_or_default();
     match way {
@@ -225,7 +225,7 @@ async fn queue_password_code(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin recovery send tx"))?;
+        .map_err(ApiError::internal_from("begin recovery send tx"))?;
     // Writing first takes the write lock, so what is read below cannot change before the insert.
     let locked = sqlx::query(
         r#"UPDATE users SET version = version
@@ -236,7 +236,7 @@ async fn queue_password_code(
     .bind(name)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock recovery account"))?;
+    .map_err(ApiError::internal_from("lock recovery account"))?;
     if locked.rows_affected() != 1 {
         return Ok(());
     }
@@ -244,7 +244,7 @@ async fn queue_password_code(
         .bind(login_id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("load recovery account"))?;
+        .map_err(ApiError::internal_from("load recovery account"))?;
     let Some(proven) = proven_contact(state, &mut tx, &user_id, way).await? else {
         return Ok(());
     };
@@ -316,7 +316,7 @@ async fn queue_password_code(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit recovery send"))?;
+        .map_err(ApiError::internal_from("commit recovery send"))?;
     way.wake(state);
     Ok(())
 }
@@ -334,7 +334,7 @@ async fn queue_login_id(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin recovery send tx"))?;
+        .map_err(ApiError::internal_from("begin recovery send tx"))?;
     // Only a single match is usable: with two, nobody can tell which person is asking.
     let locked = sqlx::query(
         r#"UPDATE users SET version = version
@@ -345,7 +345,7 @@ async fn queue_login_id(
     .bind(department)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock recovery account"))?;
+    .map_err(ApiError::internal_from("lock recovery account"))?;
     if locked.rows_affected() != 1 {
         return Ok(());
     }
@@ -358,7 +358,7 @@ async fn queue_login_id(
     .bind(department)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("load recovery account"))?;
+    .map_err(ApiError::internal_from("load recovery account"))?;
     let Some(proven) = proven_contact(state, &mut tx, &user_id, way).await? else {
         return Ok(());
     };
@@ -373,7 +373,7 @@ async fn queue_login_id(
     .bind(now - RESEND_INTERVAL_SECONDS)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("read last login id message"))?;
+    .map_err(ApiError::internal_from("read last login id message"))?;
     if recent.is_some() {
         return Ok(());
     }
@@ -419,7 +419,7 @@ async fn queue_login_id(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit recovery send"))?;
+        .map_err(ApiError::internal_from("commit recovery send"))?;
     way.wake(state);
     Ok(())
 }
@@ -527,13 +527,13 @@ async fn confirm_password(
     way.require_on(state).await?;
     // Hashed for every well-formed request, so the time does not tell whether the code was right.
     let new_hash = hash_password(&req.new_password)
-        .map_err(|_| ApiError::internal("hash recovered password"))?;
+        .map_err(ApiError::internal_from("hash recovered password"))?;
 
     let mut tx = state
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin password recovery tx"))?;
+        .map_err(ApiError::internal_from("begin password recovery tx"))?;
     let locked = sqlx::query(
         r#"UPDATE users SET version = version
            WHERE login_id = ? AND status = 'ACTIVE'
@@ -542,7 +542,7 @@ async fn confirm_password(
     .bind(&login_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock recovery account"))?;
+    .map_err(ApiError::internal_from("lock recovery account"))?;
     if locked.rows_affected() != 1 {
         return Err(invalid_code());
     }
@@ -551,7 +551,7 @@ async fn confirm_password(
             .bind(&login_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load recovery account"))?;
+            .map_err(ApiError::internal_from("load recovery account"))?;
     // The code counts only while where it went is still proven and on file.
     let destination = proven_contact(state, &mut tx, &user_id, way)
         .await?
@@ -573,7 +573,7 @@ async fn confirm_password(
         // A wrong try counts although it is refused, so the writing is committed.
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit wrong recovery code"))?;
+            .map_err(ApiError::internal_from("commit wrong recovery code"))?;
         return Err(invalid_code());
     }
 
@@ -602,7 +602,7 @@ async fn confirm_password(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update recovered password"))?;
+    .map_err(ApiError::internal_from("update recovered password"))?;
     sqlx::query(
         "UPDATE app_sessions SET revoked_at = ?, revoke_reason = 'password_reset', grace_response_enc = NULL WHERE user_id = ? AND revoked_at IS NULL",
     )
@@ -610,12 +610,14 @@ async fn confirm_password(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke app sessions on password recovery"))?;
+    .map_err(ApiError::internal_from("revoke app sessions on password recovery"))?;
     sqlx::query("DELETE FROM admin_sessions WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("revoke console sessions on password recovery"))?;
+        .map_err(ApiError::internal_from(
+            "revoke console sessions on password recovery",
+        ))?;
     verification::delete_code_tx(&mut tx, &user_id, Purpose::PasswordRecovery).await?;
     record_audit_tx(
         &mut tx,
@@ -632,7 +634,7 @@ async fn confirm_password(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit password recovery"))?;
+        .map_err(ApiError::internal_from("commit password recovery"))?;
     Ok(Json(RecoveryPasswordChanged { changed: true }))
 }
 

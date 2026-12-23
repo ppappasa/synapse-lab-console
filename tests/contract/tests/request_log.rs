@@ -70,12 +70,20 @@ async fn test_reqlog_001_a_failed_request_is_found_by_the_id_of_its_answer() {
 
     let resp = w.admin.get("/admin/api/audit-logs?q=Hong-Gildong").await;
     let id = request_id(&resp);
+    // TEST-CAUSE-001: the answer says nothing about the cause, the log does.
+    let answer = String::from_utf8(resp.body.clone()).unwrap();
+    assert!(!answer.contains("audit_logs"), "{answer}");
     refused(resp, StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
 
     let lines = lines_of(log, &id);
     assert_eq!(lines.len(), 2, "{lines:#?}");
     // What the handler logged on the way carries the ID too.
     assert!(lines[0].contains("internal server error"), "{}", lines[0]);
+    assert!(
+        lines[0].contains("cause=database error 1: no such table: audit_logs"),
+        "{}",
+        lines[0]
+    );
     let done = &lines[1];
     assert!(done.contains(" ERROR "), "{done}");
     for part in [
@@ -89,6 +97,23 @@ async fn test_reqlog_001_a_failed_request_is_found_by_the_id_of_its_answer() {
         assert!(done.contains(part), "{part} in {done}");
     }
     assert!(lines.iter().all(|l| !l.contains("Hong-Gildong")));
+}
+
+#[tokio::test]
+async fn test_cause_005_a_failed_readiness_check_says_why() {
+    let log = capture();
+    let w = world().await;
+    std::fs::rename(&w.server.blob_dir, w.server.blob_dir.with_extension("gone")).unwrap();
+
+    let resp = w.server.client().get("/readyz").await;
+    let id = request_id(&resp);
+    let body = refused(resp, StatusCode::SERVICE_UNAVAILABLE, "service_unavailable");
+    assert_eq!(body.message, "blob store check failed");
+    let lines = lines_of(log, &id);
+    assert!(
+        lines[0].contains("blob store check failed") && lines[0].contains("os error 2"),
+        "{lines:#?}"
+    );
 }
 
 #[tokio::test]

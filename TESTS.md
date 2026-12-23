@@ -77,6 +77,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Open entrances limited per address, login ID and overall: signup, resubmission, app and console sign-in; address from trusted proxies only; in-memory counts; audit once; server information (issue #97, ADR-0052) | unit, contract, e2e | rule protection, specialized protection | Default server tests, Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `server/crates/api/src/client_ip.rs`, `server/crates/api/src/entry_limit.rs`, `tests/contract/tests/entry_limits.rs`, `console/src/ServerInfo.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S20`) | required |
 | Refused attempts in the audit log: wrong passwords, account locks, `403` of signed-in callers, no client address, result filters (issue #137, ADR-0058) | contract | rule protection, specialized protection | Provider contract tests, Consumer contract tests | SQLite tempdir, manual clock, jsdom | `tests/contract/tests/audit_security_events.rs`, `console/src/ListFilters.test.tsx` | required |
 | Server log line of a request: request ID on every answer and log line, levels, nothing the caller sent (issue #138, ADR-0059) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests | SQLite tempdir, captured log | `tests/contract/tests/request_log.rs`, `server/crates/api/src/request_log.rs` | required |
+| Cause of an internal error in the log: told apart, no stored value, file name or key, answer unchanged (issue #144, ADR-0060) | unit, contract | rule protection, specialized protection, regression protection | Default server tests, Provider contract tests | SQLite tempdir, captured log | `server/crates/api/src/error_cause.rs`, `tests/contract/tests/request_log.rs` | required |
 | Forgotten password and login ID by app number matching: same-shape real and decoy answers, waiting then expired, one-time result, limits, console recovery pages (issue #83, ADR-0049) | contract, e2e, unit | rule protection, specialized protection, critical path | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, manual clock, jsdom, built binary | `tests/contract/tests/two_factor_recovery.rs`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S21`) | required |
 | Outgoing mail queue and task: send, retries, expiry, limits, facts only, settings summary; proof of an account's email address by a mailed code (issue #93, ADR-0054) | contract, unit | rule protection, specialized protection | Provider contract tests, Default server tests, Consumer contract tests | SQLite tempdir, local fake SMTP server, jsdom | `tests/contract/tests/mail_outbox.rs`, `tests/contract/tests/email_verification.rs`, `tests/contract/src/fake_smtp.rs`, `server/crates/api/src/mail_outbox.rs`, `console/src/EmailVerification.test.tsx`, `console/src/IntegrationSettings.test.tsx` | required |
 | Forgotten password and login ID asked of an administrator from the open pages: one answer, one request per usable account, approval resets or shows the ID once to the approver, deputies refused, own limits, console queue and open page (issue #83, ADR-0053) | contract, e2e, unit | rule protection, critical path, specialized protection | Provider contract tests, Consumer contract tests, Linked-client simulator | SQLite tempdir, jsdom, built binary | `tests/contract/tests/recovery_request.rs`, `console/src/RecoveryRequest.test.tsx`, `console/src/Signup.test.tsx`, `tools/linked-client-sim/src/scenarios.mjs` (`S22`) | required |
@@ -5182,6 +5183,81 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test node: `test_reqlog_005_work_done_after_the_answer_keeps_the_id`
 - Command: `cargo test -p synapse-lab-contract-tests --test request_log`
 - Evidence: Exit 0 — 4 passed (2026-12-23)
+
+### TEST-CAUSE-001 — The Cause Is in the Log and Not in the Answer
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #144, [ADR-0060](docs/adr/0060-log-the-cause-of-internal-errors.md)
+- Representative input: The audit list while its table is missing
+- Observable expectation: The log line of the request ID holds `no such table: audit_logs`; the `500` body does not name the table
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_reqlog_001_a_failed_request_is_found_by_the_id_of_its_answer`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 5 passed (2026-12-23)
+
+### TEST-CAUSE-002 — Database Failures Are Told Apart Without the Value
+
+- State: covered
+- Purpose: rule protection, specialized protection
+- Source: issue #144, [ADR-0060](docs/adr/0060-log-the-cause-of-internal-errors.md)
+- Representative input: A repeated unique value, a second writer, a column of another type, pool and configuration errors
+- Observable expectation: Constraint, lock and column are named; the stored value is not
+- Level: unit
+- Execution group: Default server tests
+- Boundary: SQLite tempdir
+- Test file: `server/crates/api/src/error_cause.rs`
+- Test node: `test_cause_002_database_failures_are_told_apart_without_the_value`
+- Command: `cargo test -p synapse-lab-api --lib error_cause`
+- Evidence: Exit 0 — 3 passed (2026-12-23)
+
+### TEST-CAUSE-003 — No Cause Quotes What Was Read
+
+- State: covered
+- Purpose: specialized protection
+- Source: issue #144, [ADR-0060](docs/adr/0060-log-the-cause-of-internal-errors.md)
+- Representative input: JSON, text, base64, key, archive, blob, file and task errors that each hold a planted value
+- Observable expectation: Every cause is a fixed text without the value
+- Level: unit
+- Execution group: Default server tests
+- Boundary: None
+- Test file: `server/crates/api/src/error_cause.rs`
+- Test node: `test_cause_003_no_cause_quotes_what_was_read`
+- Command: `cargo test -p synapse-lab-api --lib error_cause`
+- Evidence: Exit 0 — 3 passed (2026-12-23)
+
+### TEST-CAUSE-004 — No Call Site Drops the Cause
+
+- State: covered
+- Purpose: regression protection
+- Source: issue #144, [ADR-0060](docs/adr/0060-log-the-cause-of-internal-errors.md)
+- Representative input: Every source file of the `api` crate
+- Observable expectation: No `map_err` or `Err(_)` arm discards an error in front of `ApiError::internal`
+- Level: unit
+- Execution group: Default server tests
+- Boundary: None
+- Test file: `server/crates/api/src/error_cause.rs`
+- Test node: `test_cause_004_no_call_site_drops_the_cause`
+- Command: `cargo test -p synapse-lab-api --lib error_cause`
+- Evidence: Exit 0 — 3 passed (2026-12-23)
+
+### TEST-CAUSE-005 — A Failed Readiness Check Says Why
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #144, [ADR-0060](docs/adr/0060-log-the-cause-of-internal-errors.md)
+- Representative input: `/readyz` with the blob directory gone
+- Observable expectation: `503` with the fixed message; the log line of its ID holds the operating system error
+- Level: contract
+- Execution group: Provider contract tests
+- Boundary: Real HTTP server, SQLite tempdir, log captured in memory
+- Test file: `tests/contract/tests/request_log.rs`
+- Test node: `test_cause_005_a_failed_readiness_check_says_why`
+- Command: `cargo test -p synapse-lab-contract-tests --test request_log`
+- Evidence: Exit 0 — 5 passed (2026-12-23)
 
 ## 5. Manual Verification Exits
 

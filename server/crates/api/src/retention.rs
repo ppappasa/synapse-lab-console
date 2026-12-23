@@ -124,14 +124,14 @@ pub async fn run_once(state: &AppState) -> Result<RetentionReport, ApiError> {
             .bind(&cutoff)
             .fetch_all(&state.db)
             .await
-            .map_err(|_| ApiError::internal("find expired signups"))?;
+            .map_err(ApiError::internal_from("find expired signups"))?;
 
     for (user_id,) in candidates {
         let mut tx = state
             .db
             .begin()
             .await
-            .map_err(|_| ApiError::internal("begin retention tx"))?;
+            .map_err(ApiError::internal_from("begin retention tx"))?;
 
         // Writing first takes the write lock, so the status and age checked here cannot change
         // before the delete: an applicant resubmitting meanwhile is left alone.
@@ -142,7 +142,7 @@ pub async fn run_once(state: &AppState) -> Result<RetentionReport, ApiError> {
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("recheck expired signup"))?;
+        .map_err(ApiError::internal_from("recheck expired signup"))?;
         if still_expired.rows_affected() == 0 {
             continue;
         }
@@ -150,7 +150,7 @@ pub async fn run_once(state: &AppState) -> Result<RetentionReport, ApiError> {
             .bind(&user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read expired signup"))?;
+            .map_err(ApiError::internal_from("read expired signup"))?;
 
         purge_signup_tx(&mut tx, &user_id).await?;
         record_audit_tx(
@@ -171,7 +171,7 @@ pub async fn run_once(state: &AppState) -> Result<RetentionReport, ApiError> {
         .await?;
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit retention delete"))?;
+            .map_err(ApiError::internal_from("commit retention delete"))?;
         report.signups_deleted += 1;
     }
     report.skill_versions_deleted =
@@ -234,15 +234,15 @@ async fn delete_expired_user_requests(
     .bind(cutoff)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("find expired user deletion requests"))?;
+    .map_err(ApiError::internal_from(
+        "find expired user deletion requests",
+    ))?;
 
     let mut deleted = 0;
     for (request_id,) in candidates {
-        let mut tx = state
-            .db
-            .begin()
-            .await
-            .map_err(|_| ApiError::internal("begin user deletion request retention tx"))?;
+        let mut tx = state.db.begin().await.map_err(ApiError::internal_from(
+            "begin user deletion request retention tx",
+        ))?;
         let still_expired = sqlx::query(&format!(
             r#"UPDATE {table} SET version = version
                WHERE id = ?2 AND {EXPIRED_DELETION_REQUEST}"#
@@ -251,7 +251,9 @@ async fn delete_expired_user_requests(
         .bind(&request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("recheck expired user deletion request"))?;
+        .map_err(ApiError::internal_from(
+            "recheck expired user deletion request",
+        ))?;
         if still_expired.rows_affected() == 0 {
             continue;
         }
@@ -260,19 +262,21 @@ async fn delete_expired_user_requests(
                 .bind(&request_id)
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("read expired user deletion request"))?;
+                .map_err(ApiError::internal_from(
+                    "read expired user deletion request",
+                ))?;
         sqlx::query(&format!("DELETE FROM {table} WHERE id = ?"))
             .bind(&request_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("purge user deletion request"))?;
+            .map_err(ApiError::internal_from("purge user deletion request"))?;
         // The account's history shrank, so a history deletion decided on the older state must
         // not apply.
         sqlx::query("UPDATE users SET version = version + 1 WHERE id = ?")
             .bind(&user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("bump user version"))?;
+            .map_err(ApiError::internal_from("bump user version"))?;
         record_audit_tx(
             &mut tx,
             now_unix,
@@ -290,9 +294,9 @@ async fn delete_expired_user_requests(
             })),
         )
         .await?;
-        tx.commit()
-            .await
-            .map_err(|_| ApiError::internal("commit user deletion request retention"))?;
+        tx.commit().await.map_err(ApiError::internal_from(
+            "commit user deletion request retention",
+        ))?;
         deleted += 1;
     }
     Ok(deleted)
@@ -313,7 +317,7 @@ async fn delete_expired_notifications(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin notification retention tx"))?;
+        .map_err(ApiError::internal_from("begin notification retention tx"))?;
     let deleted = sqlx::query(
         r#"DELETE FROM notifications
            WHERE (read_at IS NOT NULL AND read_at <= ?1)
@@ -323,7 +327,7 @@ async fn delete_expired_notifications(
     .bind(&unread_cutoff)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("delete expired notifications"))?
+    .map_err(ApiError::internal_from("delete expired notifications"))?
     .rows_affected() as usize;
     if deleted == 0 {
         return Ok(0);
@@ -346,7 +350,7 @@ async fn delete_expired_notifications(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit notification retention"))?;
+        .map_err(ApiError::internal_from("commit notification retention"))?;
     Ok(deleted)
 }
 
@@ -364,15 +368,13 @@ async fn delete_expired_deletion_requests(
     .bind(cutoff)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("find expired deletion requests"))?;
+    .map_err(ApiError::internal_from("find expired deletion requests"))?;
 
     let mut deleted = 0;
     for (request_id,) in candidates {
-        let mut tx = state
-            .db
-            .begin()
-            .await
-            .map_err(|_| ApiError::internal("begin deletion request retention tx"))?;
+        let mut tx = state.db.begin().await.map_err(ApiError::internal_from(
+            "begin deletion request retention tx",
+        ))?;
         // Writing first takes the write lock, so the request cannot change before the delete.
         let still_expired = sqlx::query(&format!(
             r#"UPDATE skill_deletion_requests SET version = version
@@ -382,7 +384,7 @@ async fn delete_expired_deletion_requests(
         .bind(&request_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("recheck expired deletion request"))?;
+        .map_err(ApiError::internal_from("recheck expired deletion request"))?;
         if still_expired.rows_affected() == 0 {
             continue;
         }
@@ -391,7 +393,7 @@ async fn delete_expired_deletion_requests(
                 .bind(&request_id)
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("read expired deletion request"))?;
+                .map_err(ApiError::internal_from("read expired deletion request"))?;
         for sql in [
             "DELETE FROM skill_review_history WHERE request_id = ?",
             "DELETE FROM skill_deletion_requests WHERE id = ?",
@@ -400,7 +402,7 @@ async fn delete_expired_deletion_requests(
                 .bind(&request_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("purge deletion request"))?;
+                .map_err(ApiError::internal_from("purge deletion request"))?;
         }
         // The skill's history shrank, so a history deletion decided on the older state must not
         // apply.
@@ -408,7 +410,7 @@ async fn delete_expired_deletion_requests(
             .bind(&skill_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("bump skill version"))?;
+            .map_err(ApiError::internal_from("bump skill version"))?;
         record_audit_tx(
             &mut tx,
             now_unix,
@@ -428,7 +430,7 @@ async fn delete_expired_deletion_requests(
         .await?;
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit deletion request retention"))?;
+            .map_err(ApiError::internal_from("commit deletion request retention"))?;
         deleted += 1;
     }
     Ok(deleted)
@@ -446,7 +448,7 @@ async fn delete_expired_skill_versions(
     .bind(cutoff)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("find expired skill versions"))?;
+    .map_err(ApiError::internal_from("find expired skill versions"))?;
 
     let mut deleted = 0;
     for (version_id,) in candidates {
@@ -454,7 +456,7 @@ async fn delete_expired_skill_versions(
             .db
             .begin()
             .await
-            .map_err(|_| ApiError::internal("begin skill retention tx"))?;
+            .map_err(ApiError::internal_from("begin skill retention tx"))?;
         let still_expired = sqlx::query(&format!(
             "UPDATE skill_versions SET version = version WHERE id = ?2 AND {EXPIRED_SKILL_VERSION}"
         ))
@@ -462,7 +464,7 @@ async fn delete_expired_skill_versions(
         .bind(&version_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("recheck expired skill version"))?;
+        .map_err(ApiError::internal_from("recheck expired skill version"))?;
         if still_expired.rows_affected() == 0 {
             continue;
         }
@@ -471,7 +473,7 @@ async fn delete_expired_skill_versions(
                 .bind(&version_id)
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("read expired skill version"))?;
+                .map_err(ApiError::internal_from("read expired skill version"))?;
 
         let mut blobs = purge_skill_version_tx(&mut tx, &version_id).await?;
         let (remaining,): (i64,) =
@@ -479,7 +481,7 @@ async fn delete_expired_skill_versions(
                 .bind(&skill_id)
                 .fetch_one(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("count remaining versions"))?;
+                .map_err(ApiError::internal_from("count remaining versions"))?;
         // A skill with nothing left is removed, which frees its name.
         let scope = if remaining == 0 {
             blobs.extend(purge_skill_tx(&mut tx, &skill_id).await?);
@@ -489,7 +491,7 @@ async fn delete_expired_skill_versions(
                 .bind(&skill_id)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("bump skill version"))?;
+                .map_err(ApiError::internal_from("bump skill version"))?;
             "skill_version"
         };
         record_audit_tx(
@@ -511,7 +513,7 @@ async fn delete_expired_skill_versions(
         .await?;
         tx.commit()
             .await
-            .map_err(|_| ApiError::internal("commit skill retention delete"))?;
+            .map_err(ApiError::internal_from("commit skill retention delete"))?;
         remove_blobs(state, blobs).await;
         deleted += 1;
     }
@@ -532,7 +534,7 @@ pub(crate) async fn purge_skill_version_tx(
             .bind(version_id)
             .fetch_all(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("read purged ciphertext"))?;
+            .map_err(ApiError::internal_from("read purged ciphertext"))?;
     for sql in [
         "DELETE FROM skill_review_history WHERE version_id = ?",
         // The replayable finalize response repeats the version's manifest.
@@ -546,7 +548,7 @@ pub(crate) async fn purge_skill_version_tx(
             .bind(version_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("purge skill version"))?;
+            .map_err(ApiError::internal_from("purge skill version"))?;
     }
     // A version rejected by the secret scan never had ciphertext (its `blob_sha256` is empty).
     Ok(blobs
@@ -567,7 +569,7 @@ pub(crate) async fn purge_skill_tx(
             .bind(skill_id)
             .fetch_all(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("list purged versions"))?;
+            .map_err(ApiError::internal_from("list purged versions"))?;
     let mut blobs = Vec::new();
     for (version_id,) in versions {
         blobs.extend(purge_skill_version_tx(tx, &version_id).await?);
@@ -579,7 +581,7 @@ pub(crate) async fn purge_skill_tx(
     .bind(skill_id)
     .fetch_all(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("list staged uploads"))?;
+    .map_err(ApiError::internal_from("list staged uploads"))?;
     blobs.extend(staged.into_iter().map(|(sha,)| sha));
     for sql in [
         r#"UPDATE skill_uploads
@@ -593,7 +595,7 @@ pub(crate) async fn purge_skill_tx(
             .bind(skill_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("purge skill"))?;
+            .map_err(ApiError::internal_from("purge skill"))?;
     }
     Ok(blobs)
 }
@@ -649,7 +651,7 @@ pub(crate) async fn purge_signup_tx(
             .bind(user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("purge signup"))?;
+            .map_err(ApiError::internal_from("purge signup"))?;
     }
     Ok(())
 }

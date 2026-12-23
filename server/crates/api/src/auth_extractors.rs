@@ -220,7 +220,7 @@ impl FromRequestParts<Arc<AppState>> for AppAuth {
         .bind(&token_hash)
         .fetch_optional(&state.db)
         .await
-        .map_err(|_| ApiError::internal("app auth lookup"))?;
+        .map_err(ApiError::internal_from("app auth lookup"))?;
 
         let Some((
             session_id,
@@ -352,7 +352,7 @@ async fn authenticate_admin(
     .bind(&token_hash)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin auth lookup"))?;
+    .map_err(ApiError::internal_from("admin auth lookup"))?;
 
     let Some((
         session_id,
@@ -405,7 +405,7 @@ async fn authenticate_admin(
             .bind(&user_id)
             .fetch_all(&state.db)
             .await
-            .map_err(|_| ApiError::internal("admin role lookup"))?;
+            .map_err(ApiError::internal_from("admin role lookup"))?;
 
     let roles: HashSet<AdminRole> = role_rows
         .into_iter()
@@ -419,7 +419,7 @@ async fn authenticate_admin(
     .bind(&user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("group leader lookup"))?;
+    .map_err(ApiError::internal_from("group leader lookup"))?;
     let leader_group_ids: HashSet<String> = leader_rows.into_iter().map(|(id,)| id).collect();
 
     let member_rows = sqlx::query_as::<_, (String,)>(
@@ -431,7 +431,7 @@ async fn authenticate_admin(
     .bind(&user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("group membership lookup"))?;
+    .map_err(ApiError::internal_from("group membership lookup"))?;
     let mut member_group_ids: HashSet<String> = member_rows.into_iter().map(|(id,)| id).collect();
     member_group_ids.extend(leader_group_ids.iter().cloned());
 
@@ -494,7 +494,7 @@ pub async fn record_audit_tx(
     .bind(&metadata_json)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("audit log insert"))?;
+    .map_err(ApiError::internal_from("audit log insert"))?;
     Ok(())
 }
 
@@ -505,7 +505,7 @@ pub async fn load_settings(db: &SqlitePool) -> Result<AdminSettingsDto, ApiError
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load settings"))?;
+    .map_err(ApiError::internal_from("load settings"))?;
 
     if let Some((raw, version)) = row {
         if let Some(mut parsed) = parse_stored_settings(&raw) {
@@ -535,7 +535,7 @@ pub async fn load_published_terms(db: &SqlitePool) -> Result<(String, String), A
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| ApiError::internal("load published terms"))?
+    .map_err(ApiError::internal_from("load published terms"))?
     .ok_or_else(|| ApiError::internal("no terms in force"))
 }
 

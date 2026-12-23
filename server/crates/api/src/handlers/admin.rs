@@ -82,7 +82,7 @@ pub(crate) async fn load_user_roles_tx(
         .bind(user_id)
         .fetch_all(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("load target roles"))?;
+        .map_err(ApiError::internal_from("load target roles"))?;
     Ok(rows
         .into_iter()
         .filter_map(|(r,)| AdminRole::from_db_str(&r))
@@ -102,7 +102,7 @@ pub(crate) async fn count_other_active_system_admins_tx(
     .bind(exclude_user_id)
     .fetch_one(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("count system admins"))?;
+    .map_err(ApiError::internal_from("count system admins"))?;
     Ok(count.max(0) as usize)
 }
 
@@ -170,7 +170,7 @@ async fn admin_login_checked(
     .bind(&normalized_login)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("admin login lookup"))?;
+    .map_err(ApiError::internal_from("admin login lookup"))?;
 
     let Some((user_id, pw_hash_opt, name_opt, status_str, idle_minutes, rejection_reason)) = row
     else {
@@ -243,7 +243,7 @@ async fn admin_login_checked(
             .bind(&user_id)
             .fetch_all(&state.db)
             .await
-            .map_err(|_| ApiError::internal("admin login roles"))?;
+            .map_err(ApiError::internal_from("admin login roles"))?;
 
     let roles: Vec<ApiAdminRole> = role_rows
         .into_iter()
@@ -262,7 +262,7 @@ async fn admin_login_checked(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin admin login tx"))?;
+        .map_err(ApiError::internal_from("begin admin login tx"))?;
 
     sqlx::query(
         r#"INSERT INTO admin_sessions (id, user_id, token_hash, csrf_hash, reauth_at, expires_at)
@@ -276,7 +276,7 @@ async fn admin_login_checked(
     .bind(&expires_str)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert admin session"))?;
+    .map_err(ApiError::internal_from("insert admin session"))?;
 
     touch_activity_tx(&mut tx, &user_id, now_unix).await?;
 
@@ -295,7 +295,7 @@ async fn admin_login_checked(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit admin login"))?;
+        .map_err(ApiError::internal_from("commit admin login"))?;
 
     let avatar = own_avatar(&state, &user_id).await?;
     let body = AdminMeResponse {
@@ -338,7 +338,7 @@ async fn record_console_login_failure(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin console login failure tx"))?;
+        .map_err(ApiError::internal_from("begin console login failure tx"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -353,7 +353,7 @@ async fn record_console_login_failure(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit console login failure"))
+        .map_err(ApiError::internal_from("commit console login failure"))
 }
 
 /// Logs out the current admin session and clears the session cookie.
@@ -375,13 +375,13 @@ pub async fn admin_auth_logout(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin admin logout tx"))?;
+        .map_err(ApiError::internal_from("begin admin logout tx"))?;
 
     sqlx::query("DELETE FROM admin_sessions WHERE id = ?")
         .bind(&admin.session_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("delete admin session"))?;
+        .map_err(ApiError::internal_from("delete admin session"))?;
 
     record_audit_tx(
         &mut tx,
@@ -398,7 +398,7 @@ pub async fn admin_auth_logout(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit admin logout"))?;
+        .map_err(ApiError::internal_from("commit admin logout"))?;
 
     Ok((
         StatusCode::NO_CONTENT,
@@ -426,7 +426,7 @@ pub async fn admin_auth_me(
         .bind(&admin.session_id)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("rotate csrf token"))?;
+        .map_err(ApiError::internal_from("rotate csrf token"))?;
 
     let mut roles: Vec<ApiAdminRole> = admin.roles.into_iter().map(ApiAdminRole::from).collect();
     roles.sort_by_key(|r| format!("{r:?}"));
@@ -453,7 +453,7 @@ async fn own_avatar(state: &AppState, user_id: &str) -> Result<String, ApiError>
         .bind(user_id)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("avatar lookup"))?;
+        .map_err(ApiError::internal_from("avatar lookup"))?;
     Ok(avatar)
 }
 
@@ -484,7 +484,7 @@ pub async fn admin_auth_reauth(
         .bind(&admin.session_id)
         .execute(&state.db)
         .await
-        .map_err(|_| ApiError::internal("update reauth_at"))?;
+        .map_err(ApiError::internal_from("update reauth_at"))?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -499,7 +499,7 @@ async fn admin_session_status(
             .bind(&admin.session_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("admin session lookup"))?;
+            .map_err(ApiError::internal_from("admin session lookup"))?;
     let expires_unix = expires_at.parse::<i64>().unwrap_or(0);
     Ok(AdminSessionResponse {
         idle_minutes: admin.idle_minutes,
@@ -577,7 +577,7 @@ pub async fn admin_auth_idle_timeout_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin idle timeout tx"))?;
+        .map_err(ApiError::internal_from("begin idle timeout tx"))?;
 
     // A preference of the account holder: `version` guards administrators' edits and stays.
     sqlx::query("UPDATE users SET console_idle_minutes = ? WHERE id = ?")
@@ -585,7 +585,7 @@ pub async fn admin_auth_idle_timeout_update(
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("save idle timeout"))?;
+        .map_err(ApiError::internal_from("save idle timeout"))?;
     sqlx::query(
         "UPDATE admin_sessions SET expires_at = ? \
          WHERE user_id = ? AND (id = ? OR CAST(expires_at AS INTEGER) > ?)",
@@ -596,7 +596,7 @@ pub async fn admin_auth_idle_timeout_update(
     .bind(latest_expiry)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("apply idle timeout"))?;
+    .map_err(ApiError::internal_from("apply idle timeout"))?;
 
     record_audit_tx(
         &mut tx,
@@ -612,7 +612,7 @@ pub async fn admin_auth_idle_timeout_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit idle timeout"))?;
+        .map_err(ApiError::internal_from("commit idle timeout"))?;
 
     Ok(Json(AdminSessionResponse {
         idle_minutes: req.idle_minutes,
@@ -639,7 +639,7 @@ pub async fn admin_auth_password_status(
             .bind(&admin.user_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("password status lookup"))?;
+            .map_err(ApiError::internal_from("password status lookup"))?;
     Ok(Json(AdminPasswordStatusResponse { changed_at }))
 }
 
@@ -676,7 +676,7 @@ pub async fn admin_auth_password_change(
     }
     validate_password(&req.new_password, &admin.login_id)?;
     let new_hash =
-        hash_password(&req.new_password).map_err(|_| ApiError::internal("hash new password"))?;
+        hash_password(&req.new_password).map_err(ApiError::internal_from("hash new password"))?;
 
     let now_unix = state.clock.now_unix();
     let now_iso = format_unix_utc(now_unix);
@@ -684,7 +684,7 @@ pub async fn admin_auth_password_change(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin password change tx"))?;
+        .map_err(ApiError::internal_from("begin password change tx"))?;
 
     // Only over the password that was just verified: a change that landed in between wins, and
     // this one is refused as if the current password were wrong.
@@ -702,7 +702,7 @@ pub async fn admin_auth_password_change(
     .bind(&old_hash)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update password"))?;
+    .map_err(ApiError::internal_from("update password"))?;
     if changed.rows_affected() == 0 {
         return Err(ApiError::unauthorized(
             "invalid_credentials",
@@ -715,7 +715,7 @@ pub async fn admin_auth_password_change(
         .bind(&admin.session_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("end other console sessions"))?
+        .map_err(ApiError::internal_from("end other console sessions"))?
         .rows_affected();
     let app_sessions = sqlx::query(
         "UPDATE app_sessions SET revoked_at = ?, revoke_reason = 'password_changed', \
@@ -725,7 +725,7 @@ pub async fn admin_auth_password_change(
     .bind(&admin.user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke app sessions"))?
+    .map_err(ApiError::internal_from("revoke app sessions"))?
     .rows_affected();
 
     record_audit_tx(
@@ -745,7 +745,7 @@ pub async fn admin_auth_password_change(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit password change"))?;
+        .map_err(ApiError::internal_from("commit password change"))?;
 
     Ok(Json(AdminPasswordStatusResponse {
         changed_at: Some(now_iso),
@@ -889,7 +889,7 @@ pub(crate) async fn load_own_account(
         .bind(user_id)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("account lookup"))?;
+        .map_err(ApiError::internal_from("account lookup"))?;
     let own =
         contact::open(state, &contact::user_aad(user_id), sealed.as_deref())?.unwrap_or_default();
     let groups = load_user_groups(&state.db, user_id).await?;
@@ -958,7 +958,7 @@ pub async fn admin_auth_account_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin account update tx"))?;
+        .map_err(ApiError::internal_from("begin account update tx"))?;
     let (version, current_name, current_department, sealed): (
         i64,
         String,
@@ -968,7 +968,7 @@ pub async fn admin_auth_account_update(
         .bind(&admin.user_id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("account update lookup"))?;
+        .map_err(ApiError::internal_from("account update lookup"))?;
     let aad = contact::user_aad(&admin.user_id);
     let mut merged = contact::open(&state, &aad, sealed.as_deref())?.unwrap_or_default();
 
@@ -1015,7 +1015,7 @@ pub async fn admin_auth_account_update(
     .bind(version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update own account"))?;
+    .map_err(ApiError::internal_from("update own account"))?;
     if updated.rows_affected() == 0 {
         return Err(ApiError::conflict(
             "version_conflict",
@@ -1059,7 +1059,7 @@ pub async fn admin_auth_account_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit account update"))?;
+        .map_err(ApiError::internal_from("commit account update"))?;
 
     load_own_account(&state, &admin.user_id).await.map(Json)
 }
@@ -1095,18 +1095,18 @@ pub async fn admin_auth_avatar_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin avatar tx"))?;
+        .map_err(ApiError::internal_from("begin avatar tx"))?;
     let (from,): (String,) = sqlx::query_as("SELECT avatar FROM users WHERE id = ?")
         .bind(&admin.user_id)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("avatar lookup"))?;
+        .map_err(ApiError::internal_from("avatar lookup"))?;
     sqlx::query("UPDATE users SET avatar = ? WHERE id = ?")
         .bind(&req.avatar)
         .bind(&admin.user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("save avatar"))?;
+        .map_err(ApiError::internal_from("save avatar"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -1121,7 +1121,7 @@ pub async fn admin_auth_avatar_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit avatar"))?;
+        .map_err(ApiError::internal_from("commit avatar"))?;
     Ok(Json(AdminAvatarResponse { avatar: req.avatar }))
 }
 
@@ -1181,7 +1181,7 @@ pub async fn admin_auth_activity(
     .bind((ACTIVITY_PAGE_SIZE + 1) as i64)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list activity"))?;
+    .map_err(ApiError::internal_from("list activity"))?;
 
     let has_more = rows.len() > ACTIVITY_PAGE_SIZE;
     let items: Vec<AdminActivityItemDto> = rows
@@ -1353,7 +1353,7 @@ pub(crate) async fn list_users_page(
         .as_ref()
         .map(serde_json::to_string)
         .transpose()
-        .map_err(|_| ApiError::internal("encode requested group filter"))?;
+        .map_err(ApiError::internal_from("encode requested group filter"))?;
 
     #[allow(clippy::type_complexity)]
     let rows = sqlx::query_as::<
@@ -1395,7 +1395,7 @@ pub(crate) async fn list_users_page(
     .bind(PAGE_SIZE as i64 + 1)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list users"))?;
+    .map_err(ApiError::internal_from("list users"))?;
     let (total,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM users WHERE {filters}"))
         .bind(filter.status)
         .bind(&search.q_like)
@@ -1406,7 +1406,7 @@ pub(crate) async fn list_users_page(
         .bind(&group_ids_json)
         .fetch_one(&state.db)
         .await
-        .map_err(|_| ApiError::internal("count users"))?;
+        .map_err(ApiError::internal_from("count users"))?;
 
     let mut keyed = Vec::with_capacity(rows.len());
     for (
@@ -1430,7 +1430,7 @@ pub(crate) async fn list_users_page(
                 .bind(&id)
                 .fetch_all(&state.db)
                 .await
-                .map_err(|_| ApiError::internal("list user roles"))?;
+                .map_err(ApiError::internal_from("list user roles"))?;
         let roles = role_rows
             .into_iter()
             .filter_map(|(r,)| AdminRole::from_db_str(&r).map(ApiAdminRole::from))
@@ -1509,7 +1509,7 @@ pub async fn admin_users_summary(
     .bind(now_unix)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count users by status"))?;
+    .map_err(ApiError::internal_from("count users by status"))?;
     let count = |n: i64| n.max(0) as u64;
     Ok(Json(AdminUserSummaryResponse {
         total: count(total),
@@ -1584,13 +1584,13 @@ pub async fn admin_user_contact_reveal(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin contact view tx"))?;
+        .map_err(ApiError::internal_from("begin contact view tx"))?;
     let row: Option<(String, Option<String>, Option<String>)> =
         sqlx::query_as("SELECT status, contact_sealed, requested_group_id FROM users WHERE id = ?")
             .bind(&user_id)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("load user contact"))?;
+            .map_err(ApiError::internal_from("load user contact"))?;
     let Some((status, sealed, requested_group_id)) = row else {
         return Err(ApiError::not_found());
     };
@@ -1626,7 +1626,7 @@ pub async fn admin_user_contact_reveal(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit contact view"))?;
+        .map_err(ApiError::internal_from("commit contact view"))?;
     Ok(Json(reveal_response(&revealed)))
 }
 
@@ -1675,7 +1675,7 @@ async fn load_user_detail(
     .bind(user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load user detail"))?;
+    .map_err(ApiError::internal_from("load user detail"))?;
 
     let Some((
         id,
@@ -1703,7 +1703,7 @@ async fn load_user_detail(
             .bind(user_id)
             .fetch_all(&state.db)
             .await
-            .map_err(|_| ApiError::internal("detail roles"))?;
+            .map_err(ApiError::internal_from("detail roles"))?;
     let roles = role_rows
         .into_iter()
         .filter_map(|(r,)| AdminRole::from_db_str(&r).map(ApiAdminRole::from))
@@ -1726,7 +1726,7 @@ async fn load_user_detail(
     .bind(user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("detail status history"))?;
+    .map_err(ApiError::internal_from("detail status history"))?;
     let status_history = hist_rows
         .into_iter()
         .map(
@@ -1748,7 +1748,7 @@ async fn load_user_detail(
     .bind(user_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("detail sessions"))?;
+    .map_err(ApiError::internal_from("detail sessions"))?;
     let active_sessions = sess_rows
         .into_iter()
         .filter(|(_, exp)| exp.parse::<i64>().unwrap_or(0) > now_unix)
@@ -1765,7 +1765,7 @@ async fn load_user_detail(
     .bind(user_id)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("detail skill access"))?;
+    .map_err(ApiError::internal_from("detail skill access"))?;
 
     let requested_group = match requested_group_id.as_deref() {
         Some(gid) => load_group_ref(&state.db, gid).await?,
@@ -1777,7 +1777,7 @@ async fn load_user_detail(
             .bind(user_id)
             .fetch_one(&state.db)
             .await
-            .map_err(|_| ApiError::internal("detail activity"))?;
+            .map_err(ApiError::internal_from("detail activity"))?;
 
     // A resubmission records a new agreement; the latest one is the one in force. Both can fall
     // in the same second, so insertion order breaks the tie.
@@ -1788,7 +1788,7 @@ async fn load_user_detail(
     .bind(user_id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("detail consent"))?;
+    .map_err(ApiError::internal_from("detail consent"))?;
     // Shown hidden; the full values need the audited reveal below (ADR-0026).
     let (email_masked, phone_masked) =
         contact::open_masked(state, &contact::user_aad(&id), contact_sealed.as_deref())?;
@@ -1803,7 +1803,7 @@ async fn load_user_detail(
     .bind(&id)
     .fetch_optional(&state.db)
     .await
-    .map_err(|_| ApiError::internal("load two-factor device"))?
+    .map_err(ApiError::internal_from("load two-factor device"))?
     .map(|(name, registered_at, last_used_at, locked_until)| {
         let now = state.clock.now_unix();
         AdminTwoFactorDeviceDto {
@@ -1890,7 +1890,7 @@ pub async fn admin_user_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin update user tx"))?;
+        .map_err(ApiError::internal_from("begin update user tx"))?;
 
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     require_may_modify_tx(&mut tx, &admin, &user_id, &target_roles, now_unix).await?;
@@ -1902,7 +1902,7 @@ pub async fn admin_user_update(
                 .bind(&user_id)
                 .fetch_optional(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("load user contact"))?;
+                .map_err(ApiError::internal_from("load user contact"))?;
         let aad = contact::user_aad(&user_id);
         let mut merged =
             contact::open(&state, &aad, current.and_then(|(c,)| c).as_deref())?.unwrap_or_default();
@@ -1933,7 +1933,7 @@ pub async fn admin_user_update(
     .bind(req.version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update user profile"))?;
+    .map_err(ApiError::internal_from("update user profile"))?;
 
     if updated.rows_affected() == 0 {
         return Err(ApiError::conflict(
@@ -1972,7 +1972,7 @@ pub async fn admin_user_update(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit user update"))?;
+        .map_err(ApiError::internal_from("commit user update"))?;
 
     load_user_detail(&state, &user_id).await.map(Json)
 }
@@ -2006,7 +2006,7 @@ async fn transition_user_status(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin transition tx"))?;
+        .map_err(ApiError::internal_from("begin transition tx"))?;
 
     // Writing first takes the write lock: of two concurrent decisions the second then reads the
     // committed state and gets a version conflict, instead of failing to upgrade its snapshot.
@@ -2014,14 +2014,14 @@ async fn transition_user_status(
         .bind(user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for transition"))?;
+        .map_err(ApiError::internal_from("lock user for transition"))?;
     let row = sqlx::query_as::<_, (String, i64, Option<String>)>(
         "SELECT status, version, requested_group_id FROM users WHERE id = ?",
     )
     .bind(user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("fetch user for transition"))?;
+    .map_err(ApiError::internal_from("fetch user for transition"))?;
 
     let Some((current_status_str, current_version, requested_group_id)) = row else {
         return Err(ApiError::not_found());
@@ -2099,7 +2099,7 @@ async fn transition_user_status(
     .bind(version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update user status"))?;
+    .map_err(ApiError::internal_from("update user status"))?;
 
     if updated.rows_affected() == 0 {
         return Err(ApiError::conflict(
@@ -2115,7 +2115,7 @@ async fn transition_user_status(
                     .bind(gid)
                     .fetch_optional(&mut *tx)
                     .await
-                    .map_err(|_| ApiError::internal("check requested group active"))?;
+                    .map_err(ApiError::internal_from("check requested group active"))?;
             if group_active.is_some() {
                 sqlx::query(
                     "INSERT OR IGNORE INTO group_members (group_id, user_id, added_by, added_at) VALUES (?, ?, ?, ?)",
@@ -2126,7 +2126,7 @@ async fn transition_user_status(
                 .bind(&now_iso)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| ApiError::internal("auto-enroll approved user in group"))?;
+                .map_err(ApiError::internal_from("auto-enroll approved user in group"))?;
             }
         }
     }
@@ -2146,7 +2146,7 @@ async fn transition_user_status(
         .bind(user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("close reactivation request"))?;
+        .map_err(ApiError::internal_from("close reactivation request"))?;
     }
 
     if target_status == UserStatus::Revoked {
@@ -2158,13 +2158,13 @@ async fn transition_user_status(
         .bind(user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("revoke app sessions"))?;
+        .map_err(ApiError::internal_from("revoke app sessions"))?;
 
         sqlx::query("DELETE FROM admin_sessions WHERE user_id = ?")
             .bind(user_id)
             .execute(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("revoke admin sessions"))?;
+            .map_err(ApiError::internal_from("revoke admin sessions"))?;
 
         release_all_tx(
             &mut tx,
@@ -2190,7 +2190,7 @@ async fn transition_user_status(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert user_status_history"))?;
+    .map_err(ApiError::internal_from("insert user_status_history"))?;
 
     record_audit_tx(
         &mut tx,
@@ -2211,7 +2211,7 @@ async fn transition_user_status(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit status transition"))?;
+        .map_err(ApiError::internal_from("commit status transition"))?;
     Ok(())
 }
 
@@ -2414,7 +2414,7 @@ pub async fn admin_user_delete(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin delete user tx"))?;
+        .map_err(ApiError::internal_from("begin delete user tx"))?;
     let disposed_blobs = delete_user_tx(
         &mut tx,
         &state,
@@ -2448,7 +2448,7 @@ pub async fn admin_user_delete(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit delete user"))?;
+        .map_err(ApiError::internal_from("commit delete user"))?;
     remove_disposed_blobs(&state, disposed_blobs).await;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -2494,7 +2494,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&user_id)
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("delete user lookup"))?;
+    .map_err(ApiError::internal_from("delete user lookup"))?;
 
     let Some((login_id, current_status_str, current_version)) = row else {
         return Err(ApiError::not_found());
@@ -2544,7 +2544,7 @@ pub(crate) async fn delete_user_tx(
                     .bind(transfer_to)
                     .fetch_optional(&mut **tx)
                     .await
-                    .map_err(|_| ApiError::internal("check transfer target"))?;
+                    .map_err(ApiError::internal_from("check transfer target"))?;
             if target_active.as_ref().map(|(s,)| s.as_str()) != Some("ACTIVE") {
                 return Err(ApiError::bad_request(
                     "invalid_transfer_target",
@@ -2557,13 +2557,13 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .fetch_all(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("list skills to transfer"))?;
+            .map_err(ApiError::internal_from("list skills to transfer"))?;
             sqlx::query("UPDATE skills SET owner_id = ?, version = version + 1 WHERE owner_id = ? AND deleted_at IS NULL")
                 .bind(transfer_to)
                 .bind(&user_id)
                 .execute(&mut **tx)
                 .await
-                .map_err(|_| ApiError::internal("transfer skills"))?;
+                .map_err(ApiError::internal_from("transfer skills"))?;
             // Only the new owner hears of it; the previous owner's account is being removed.
             for (skill_id, skill_name) in &transferred {
                 notify_tx(
@@ -2584,7 +2584,7 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("transfer artifacts"))?;
+            .map_err(ApiError::internal_from("transfer artifacts"))?;
         }
         AssetDisposition::Dispose => {
             let disposed_skills = sqlx::query_as::<_, (String,)>(
@@ -2593,7 +2593,7 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .fetch_all(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("list skills to dispose"))?;
+            .map_err(ApiError::internal_from("list skills to dispose"))?;
             for (skill_id,) in disposed_skills {
                 record_skill_deletion_tx(
                     tx,
@@ -2612,14 +2612,14 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("dispose skills"))?;
+            .map_err(ApiError::internal_from("dispose skills"))?;
             disposed_blobs = sqlx::query_as::<_, (String,)>(
                 "SELECT blob_sha256 FROM artifacts WHERE owner_id = ? AND deleted_at IS NULL",
             )
             .bind(&user_id)
             .fetch_all(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("list artifact blobs to dispose"))?
+            .map_err(ApiError::internal_from("list artifact blobs to dispose"))?
             .into_iter()
             .map(|(sha,)| sha)
             .collect();
@@ -2630,13 +2630,13 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("dispose artifacts"))?;
+            .map_err(ApiError::internal_from("dispose artifacts"))?;
         }
     }
 
     // Reserve login_id HMAC so the same login ID can never be re-registered.
     let login_hmac = hmac_login_id(state.hmac_secret.as_ref(), &login_id)
-        .map_err(|_| ApiError::internal("hmac login_id on delete"))?;
+        .map_err(ApiError::internal_from("hmac login_id on delete"))?;
     sqlx::query(
         "INSERT OR IGNORE INTO reserved_login_ids (login_id_hmac, deleted_at) VALUES (?, ?)",
     )
@@ -2644,7 +2644,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&now_iso)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("insert reserved_login_ids"))?;
+    .map_err(ApiError::internal_from("insert reserved_login_ids"))?;
 
     // Wipe PII and credentials; keep internal user_id for immutable audit trail.
     let tombstone_login = format!("deleted_{user_id}");
@@ -2678,7 +2678,7 @@ pub(crate) async fn delete_user_tx(
     .bind(current_version)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("tombstone user"))?;
+    .map_err(ApiError::internal_from("tombstone user"))?;
 
     // A code waiting to be entered and a message not yet sent go with the contact details
     // (ADR-0054, ADR-0056).
@@ -2689,13 +2689,13 @@ pub(crate) async fn delete_user_tx(
         .bind(&user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete signup applications"))?;
+        .map_err(ApiError::internal_from("delete signup applications"))?;
 
     sqlx::query("DELETE FROM admin_roles WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete admin_roles"))?;
+        .map_err(ApiError::internal_from("delete admin_roles"))?;
     // The account row stays as a tombstone, so the second-factor device and its challenges
     // (ADR-0049) are removed here instead of by the foreign key's cascade.
     for sql in [
@@ -2707,13 +2707,13 @@ pub(crate) async fn delete_user_tx(
             .bind(&user_id)
             .execute(&mut **tx)
             .await
-            .map_err(|_| ApiError::internal("delete two-factor data"))?;
+            .map_err(ApiError::internal_from("delete two-factor data"))?;
     }
     sqlx::query("DELETE FROM group_members WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete group_members"))?;
+        .map_err(ApiError::internal_from("delete group_members"))?;
     release_all_tx(
         tx,
         now_unix,
@@ -2727,7 +2727,7 @@ pub(crate) async fn delete_user_tx(
         .bind(&user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("delete admin_sessions"))?;
+        .map_err(ApiError::internal_from("delete admin_sessions"))?;
 
     sqlx::query(
         "UPDATE app_sessions SET revoked_at = ?, revoke_reason = 'account_deleted', grace_response_enc = NULL WHERE user_id = ? AND revoked_at IS NULL",
@@ -2736,7 +2736,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("revoke sessions on delete"))?;
+    .map_err(ApiError::internal_from("revoke sessions on delete"))?;
 
     let hist_id = generate_prefixed_id("ush");
     sqlx::query(
@@ -2751,7 +2751,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&now_iso)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("insert delete history"))?;
+    .map_err(ApiError::internal_from("insert delete history"))?;
 
     sqlx::query(
         r#"UPDATE user_reactivation_requests
@@ -2762,7 +2762,9 @@ pub(crate) async fn delete_user_tx(
     .bind(&user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("close reactivation request on delete"))?;
+    .map_err(ApiError::internal_from(
+        "close reactivation request on delete",
+    ))?;
     crate::two_factor::withdraw_pending_reset_tx(tx, &user_id, now_unix).await?;
     sqlx::query(
         r#"UPDATE recovery_requests
@@ -2773,7 +2775,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("close recovery request on delete"))?;
+    .map_err(ApiError::internal_from("close recovery request on delete"))?;
 
     // A deletion fulfils whatever deletion request the account holder had waiting (ADR-0027).
     sqlx::query(
@@ -2789,7 +2791,7 @@ pub(crate) async fn delete_user_tx(
     .bind(&user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("close deletion request on delete"))?;
+    .map_err(ApiError::internal_from("close deletion request on delete"))?;
 
     Ok(disposed_blobs)
 }
@@ -2821,7 +2823,7 @@ pub(crate) async fn apply_password_reset_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("update temp password"))?;
+    .map_err(ApiError::internal_from("update temp password"))?;
 
     if updated.rows_affected() == 0 {
         return Err(ApiError::not_found());
@@ -2834,13 +2836,13 @@ pub(crate) async fn apply_password_reset_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("revoke app sessions on pw reset"))?;
+    .map_err(ApiError::internal_from("revoke app sessions on pw reset"))?;
 
     sqlx::query("DELETE FROM admin_sessions WHERE user_id = ?")
         .bind(user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("revoke admin sessions on pw reset"))?;
+        .map_err(ApiError::internal_from("revoke admin sessions on pw reset"))?;
     Ok(())
 }
 
@@ -2866,13 +2868,13 @@ pub async fn admin_user_password_reset(
     let expires_unix = now_unix + TEMP_PASSWORD_TTL_SECONDS;
     let temp_password = generate_temporary_password();
     let pw_hash =
-        hash_password(&temp_password).map_err(|_| ApiError::internal("hash temp password"))?;
+        hash_password(&temp_password).map_err(ApiError::internal_from("hash temp password"))?;
 
     let mut tx = state
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin pw reset tx"))?;
+        .map_err(ApiError::internal_from("begin pw reset tx"))?;
 
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     check_admin_target_mutation(
@@ -2902,7 +2904,7 @@ pub async fn admin_user_password_reset(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit pw reset"))?;
+        .map_err(ApiError::internal_from("commit pw reset"))?;
 
     Ok(Json(AdminPasswordResetResponse {
         temporary_password: temp_password,
@@ -2932,7 +2934,7 @@ pub async fn admin_user_unlock(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin unlock tx"))?;
+        .map_err(ApiError::internal_from("begin unlock tx"))?;
 
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     require_may_modify_tx(&mut tx, &admin, &user_id, &target_roles, now_unix).await?;
@@ -2943,7 +2945,7 @@ pub async fn admin_user_unlock(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("unlock user"))?;
+    .map_err(ApiError::internal_from("unlock user"))?;
     if updated.rows_affected() == 0 {
         return Err(ApiError::not_found());
     }
@@ -2962,7 +2964,7 @@ pub async fn admin_user_unlock(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit unlock"))?;
+        .map_err(ApiError::internal_from("commit unlock"))?;
     Ok(StatusCode::OK)
 }
 
@@ -3002,21 +3004,21 @@ pub async fn admin_user_skill_access(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin skill access tx"))?;
+        .map_err(ApiError::internal_from("begin skill access tx"))?;
 
     // Writing first takes the write lock, as in status transitions.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock user for skill access"))?;
+        .map_err(ApiError::internal_from("lock user for skill access"))?;
     let row = sqlx::query_as::<_, (String, i64, Option<String>)>(
         "SELECT status, version, skill_access_revoked_at FROM users WHERE id = ?",
     )
     .bind(&user_id)
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("fetch user for skill access"))?;
+    .map_err(ApiError::internal_from("fetch user for skill access"))?;
     let Some((status, current_version, revoked_at)) = row else {
         return Err(ApiError::not_found());
     };
@@ -3067,7 +3069,7 @@ pub async fn admin_user_skill_access(
     .bind(req.version)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("update skill access"))?;
+    .map_err(ApiError::internal_from("update skill access"))?;
     if updated.rows_affected() == 0 {
         return Err(ApiError::conflict(
             "version_conflict",
@@ -3092,7 +3094,7 @@ pub async fn admin_user_skill_access(
     .bind(format_unix_utc(now_unix))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert skill access history"))?;
+    .map_err(ApiError::internal_from("insert skill access history"))?;
 
     record_audit_tx(
         &mut tx,
@@ -3112,7 +3114,7 @@ pub async fn admin_user_skill_access(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit skill access"))?;
+        .map_err(ApiError::internal_from("commit skill access"))?;
     Ok(StatusCode::OK)
 }
 
@@ -3135,7 +3137,7 @@ pub async fn admin_user_revoke_all_sessions(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin revoke sessions tx"))?;
+        .map_err(ApiError::internal_from("begin revoke sessions tx"))?;
 
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     require_may_modify_tx(&mut tx, &admin, &user_id, &target_roles, now_unix).await?;
@@ -3147,7 +3149,7 @@ pub async fn admin_user_revoke_all_sessions(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke user sessions"))?;
+    .map_err(ApiError::internal_from("revoke user sessions"))?;
 
     record_audit_tx(
         &mut tx,
@@ -3163,7 +3165,7 @@ pub async fn admin_user_revoke_all_sessions(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit revoke sessions"))?;
+        .map_err(ApiError::internal_from("commit revoke sessions"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -3189,13 +3191,13 @@ pub async fn admin_user_revoke_session(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin revoke single session tx"))?;
+        .map_err(ApiError::internal_from("begin revoke single session tx"))?;
     // Writing first takes the write lock before the target's permissions are read.
     sqlx::query("UPDATE users SET version = version WHERE id = ?")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock target user"))?;
+        .map_err(ApiError::internal_from("lock target user"))?;
     let target_roles = load_user_roles_tx(&mut tx, &user_id).await?;
     require_may_modify_tx(&mut tx, &admin, &user_id, &target_roles, now_unix).await?;
 
@@ -3207,7 +3209,7 @@ pub async fn admin_user_revoke_session(
     .bind(&user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("revoke single session"))?;
+    .map_err(ApiError::internal_from("revoke single session"))?;
 
     record_audit_tx(
         &mut tx,
@@ -3223,7 +3225,7 @@ pub async fn admin_user_revoke_session(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit revoke single session"))?;
+        .map_err(ApiError::internal_from("commit revoke single session"))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -3257,13 +3259,13 @@ pub async fn admin_user_update_roles(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin role update tx"))?;
+        .map_err(ApiError::internal_from("begin role update tx"))?;
 
     let row = sqlx::query_as::<_, (String, i64)>("SELECT status, version FROM users WHERE id = ?")
         .bind(&user_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("role update user lookup"))?;
+        .map_err(ApiError::internal_from("role update user lookup"))?;
     let Some((status_str, current_version)) = row else {
         return Err(ApiError::not_found());
     };
@@ -3303,13 +3305,13 @@ pub async fn admin_user_update_roles(
         .bind(req.version)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("bump version for role update"))?;
+        .map_err(ApiError::internal_from("bump version for role update"))?;
 
     sqlx::query("DELETE FROM admin_roles WHERE user_id = ?")
         .bind(&user_id)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("clear old roles"))?;
+        .map_err(ApiError::internal_from("clear old roles"))?;
 
     let mut role_names: Vec<&str> = new_roles.iter().map(|r| r.as_db_str()).collect();
     role_names.sort();
@@ -3323,7 +3325,7 @@ pub async fn admin_user_update_roles(
         .bind(&now_iso)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("insert role"))?;
+        .map_err(ApiError::internal_from("insert role"))?;
     }
 
     record_audit_tx(
@@ -3341,7 +3343,7 @@ pub async fn admin_user_update_roles(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit role update"))?;
+        .map_err(ApiError::internal_from("commit role update"))?;
     Ok(StatusCode::OK)
 }
 
@@ -3408,13 +3410,13 @@ pub async fn admin_settings_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin settings update tx"))?;
+        .map_err(ApiError::internal_from("begin settings update tx"))?;
 
     let existing =
         sqlx::query_as::<_, (i64,)>("SELECT version FROM policies WHERE key = 'server_settings'")
             .fetch_optional(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("check settings version"))?;
+            .map_err(ApiError::internal_from("check settings version"))?;
 
     let next_version = match existing {
         Some((cur_ver,)) => {
@@ -3449,7 +3451,7 @@ pub async fn admin_settings_update(
         unread_notification_retention_days: req.unread_notification_retention_days,
     };
     let val_json =
-        serde_json::to_string(&dto).map_err(|_| ApiError::internal("encode settings"))?;
+        serde_json::to_string(&dto).map_err(ApiError::internal_from("encode settings"))?;
 
     sqlx::query(
         r#"INSERT INTO policies (key, value_json, version, updated_at)
@@ -3463,7 +3465,7 @@ pub async fn admin_settings_update(
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save settings"))?;
+    .map_err(ApiError::internal_from("save settings"))?;
 
     record_audit_tx(
         &mut tx,
@@ -3488,7 +3490,7 @@ pub async fn admin_settings_update(
 
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit settings"))?;
+        .map_err(ApiError::internal_from("commit settings"))?;
     Ok(Json(dto))
 }
 
@@ -3547,13 +3549,13 @@ pub async fn admin_inactivity_settings_update(
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin inactivity settings tx"))?;
+        .map_err(ApiError::internal_from("begin inactivity settings tx"))?;
     // Writing first takes the write lock, so the version checked is the one replaced.
     sqlx::query("UPDATE policies SET version = version WHERE key = ?")
         .bind(INACTIVITY_POLICY_KEY)
         .execute(&mut *tx)
         .await
-        .map_err(|_| ApiError::internal("lock inactivity settings"))?;
+        .map_err(ApiError::internal_from("lock inactivity settings"))?;
     let current = load_inactivity_policy(&mut *tx).await?;
     if current.version != req.version {
         return Err(ApiError::conflict(
@@ -3566,7 +3568,7 @@ pub async fn admin_inactivity_settings_update(
         days: req.days,
         version: next,
     })
-    .map_err(|_| ApiError::internal("encode inactivity settings"))?;
+    .map_err(ApiError::internal_from("encode inactivity settings"))?;
     sqlx::query(
         r#"INSERT INTO policies (key, value_json, version, updated_at) VALUES (?, ?, ?, ?)
            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json,
@@ -3579,7 +3581,7 @@ pub async fn admin_inactivity_settings_update(
     .bind(format_unix_utc(now_unix))
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("save inactivity settings"))?;
+    .map_err(ApiError::internal_from("save inactivity settings"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -3594,7 +3596,7 @@ pub async fn admin_inactivity_settings_update(
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit inactivity settings"))?;
+        .map_err(ApiError::internal_from("commit inactivity settings"))?;
     Ok(Json(InactivitySettingsDto {
         version: next,
         days: req.days,
@@ -3731,7 +3733,7 @@ pub async fn admin_audit_logs_list(
     .bind(&cursor_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list audit logs"))?;
+    .map_err(ApiError::internal_from("list audit logs"))?;
     let (total,): (i64,) = sqlx::query_as(&format!(
         r#"SELECT COUNT(*) FROM audit_logs l
            LEFT JOIN users a ON a.id = l.actor_id
@@ -3745,7 +3747,7 @@ pub async fn admin_audit_logs_list(
     .bind(&q_like)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("count audit logs"))?;
+    .map_err(ApiError::internal_from("count audit logs"))?;
 
     let has_more = rows.len() > 50;
     let items: Vec<AuditLogItemDto> = rows

@@ -48,7 +48,7 @@ pub(crate) async fn load_inactivity_policy<'e>(
             .bind(INACTIVITY_POLICY_KEY)
             .fetch_optional(db)
             .await
-            .map_err(|_| ApiError::internal("load inactivity policy"))?;
+            .map_err(ApiError::internal_from("load inactivity policy"))?;
     let Some((raw, version)) = row else {
         return Ok(InactivityPolicy {
             days: DEFAULT_INACTIVITY_DAYS,
@@ -56,7 +56,7 @@ pub(crate) async fn load_inactivity_policy<'e>(
         });
     };
     let mut policy: InactivityPolicy =
-        serde_json::from_str(&raw).map_err(|_| ApiError::internal("decode inactivity policy"))?;
+        serde_json::from_str(&raw).map_err(ApiError::internal_from("decode inactivity policy"))?;
     policy.version = version;
     Ok(policy)
 }
@@ -72,7 +72,7 @@ pub(crate) async fn revoked_for_inactivity<'e>(
     .bind(user_id)
     .fetch_one(db)
     .await
-    .map_err(|_| ApiError::internal("check revoked reason"))?;
+    .map_err(ApiError::internal_from("check revoked reason"))?;
     Ok(found)
 }
 
@@ -87,7 +87,7 @@ pub(crate) async fn touch_activity_tx(
         .bind(user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("record account activity"))?;
+        .map_err(ApiError::internal_from("record account activity"))?;
     Ok(())
 }
 
@@ -107,7 +107,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .bind(&cutoff)
     .fetch_one(&state.db)
     .await
-    .map_err(|_| ApiError::internal("check account inactivity"))?;
+    .map_err(ApiError::internal_from("check account inactivity"))?;
     if !stale {
         return Ok(false);
     }
@@ -116,7 +116,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
         .db
         .begin()
         .await
-        .map_err(|_| ApiError::internal("begin deactivation tx"))?;
+        .map_err(ApiError::internal_from("begin deactivation tx"))?;
     // Writing first takes the write lock and checks the condition again.
     let locked = sqlx::query(&format!(
         "UPDATE users SET version = version WHERE id = ? AND status = 'ACTIVE' AND {BASELINE} < ?"
@@ -125,7 +125,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .bind(&cutoff)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("lock inactive account"))?;
+    .map_err(ApiError::internal_from("lock inactive account"))?;
     if locked.rows_affected() == 0 {
         return Ok(false);
     }
@@ -136,7 +136,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .bind(user_id)
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("check group leader"))?;
+    .map_err(ApiError::internal_from("check group leader"))?;
     let roles = load_user_roles_tx(&mut tx, user_id).await?;
     if leads
         || (roles.contains(&AdminRole::SystemAdmin)
@@ -150,7 +150,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
             .bind(user_id)
             .fetch_one(&mut *tx)
             .await
-            .map_err(|_| ApiError::internal("read last activity"))?;
+            .map_err(ApiError::internal_from("read last activity"))?;
     let now_iso = format_unix_utc(now_unix);
     sqlx::query(
         r#"UPDATE users
@@ -160,7 +160,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .bind(user_id)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("deactivate account"))?;
+    .map_err(ApiError::internal_from("deactivate account"))?;
     end_sessions_tx(&mut tx, user_id, now_unix).await?;
     release_all_tx(&mut tx, now_unix, None, user_id, "account_inactive").await?;
     sqlx::query(
@@ -172,7 +172,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .bind(&now_iso)
     .execute(&mut *tx)
     .await
-    .map_err(|_| ApiError::internal("insert deactivation history"))?;
+    .map_err(ApiError::internal_from("insert deactivation history"))?;
     record_audit_tx(
         &mut tx,
         now_unix,
@@ -187,7 +187,7 @@ pub(crate) async fn deactivate_if_stale(state: &AppState, user_id: &str) -> Resu
     .await?;
     tx.commit()
         .await
-        .map_err(|_| ApiError::internal("commit deactivation"))?;
+        .map_err(ApiError::internal_from("commit deactivation"))?;
     Ok(true)
 }
 
@@ -206,8 +206,9 @@ pub(crate) async fn dormant_error(state: &AppState, user_id: &str) -> ApiError {
     .bind(user_id)
     .fetch_optional(&state.db)
     .await;
-    let Ok(latest) = latest else {
-        return ApiError::internal("load latest reactivation request");
+    let latest = match latest {
+        Ok(latest) => latest,
+        Err(err) => return ApiError::internal_from("load latest reactivation request")(err),
     };
     let pending = latest
         .as_ref()
@@ -235,12 +236,12 @@ pub(crate) async fn end_sessions_tx(
     .bind(user_id)
     .execute(&mut **tx)
     .await
-    .map_err(|_| ApiError::internal("revoke app sessions"))?;
+    .map_err(ApiError::internal_from("revoke app sessions"))?;
     sqlx::query("DELETE FROM admin_sessions WHERE user_id = ?")
         .bind(user_id)
         .execute(&mut **tx)
         .await
-        .map_err(|_| ApiError::internal("revoke admin sessions"))?;
+        .map_err(ApiError::internal_from("revoke admin sessions"))?;
     Ok(())
 }
 
@@ -256,7 +257,7 @@ pub async fn run_once(state: &AppState) -> Result<usize, ApiError> {
     .bind(&cutoff)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| ApiError::internal("list inactive accounts"))?;
+    .map_err(ApiError::internal_from("list inactive accounts"))?;
     let mut count = 0;
     for (user_id,) in candidates {
         if deactivate_if_stale(state, &user_id).await? {
