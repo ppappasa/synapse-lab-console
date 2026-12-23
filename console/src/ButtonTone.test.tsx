@@ -159,6 +159,14 @@ describe("Status words and icons", () => {
       "FailureBanner",
       "UserSearchInput",
       "CandidateSearchInput",
+      "ConsoleDialog",
+      "OneTimeValueDialog",
+      "TempPasswordDialog",
+      "AvatarPickerDialog",
+      "ProfileEditDialog",
+      "PasswordChangeDialog",
+      "ContactVerificationDialog",
+      "RecoveryRequestDetail",
     ]) {
       expect(sources[`./components/${file}.tsx`], file).not.toMatch(/--status-|\bbtn-/);
     }

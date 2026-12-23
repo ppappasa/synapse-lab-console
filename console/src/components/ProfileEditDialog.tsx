@@ -1,6 +1,13 @@
-import { createPortal } from "react-dom";
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type {
   AdminAccountResponse,
   AdminAccountUpdateRequest,
@@ -15,6 +22,7 @@ import {
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { BusyButton } from "./BusyButton";
+import { ConsoleDialog } from "./ConsoleDialog";
 
 export interface ProfileEditDialogProps {
   api: AdminApiClient;
@@ -24,14 +32,10 @@ export interface ProfileEditDialogProps {
   locked?: boolean;
   /** A refusal said the checks are locked for this many seconds. */
   onLocked?: (seconds: number) => void;
-  onError: (failure: Failure) => void;
   /** The server confirmed the change and answered with the account as it now stands. */
   onSaved: (account: AdminAccountResponse) => void;
   onClose: () => void;
 }
-
-const FIELD_CLASS =
-  "w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
 
 /**
  * The account holder edits their own name, email, phone number and department in a dialog
@@ -47,7 +51,6 @@ export function ProfileEditDialog({
   lang = "ko",
   locked = false,
   onLocked,
-  onError,
   onSaved,
   onClose,
 }: ProfileEditDialogProps) {
@@ -60,20 +63,9 @@ export function ProfileEditDialog({
   const [password, setPassword] = useState("");
   const [passwordArmed, setPasswordArmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
   /** The refused current password, written under the fields in the dialog itself. */
   const [checkError, setCheckError] = useState<string | null>(null);
-
-  const tryClose = useCallback(() => {
-    if (!saving) onClose();
-  }, [saving, onClose]);
-
-  useEffect(() => {
-    function onKey(e: globalThis.KeyboardEvent) {
-      if (e.key === "Escape") tryClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [tryClose]);
 
   const changes: Pick<AdminAccountUpdateRequest, "name" | "email" | "phone" | "department"> = {};
   if (name.trim() !== account.name) changes.name = name.trim();
@@ -88,6 +80,7 @@ export function ProfileEditDialog({
   async function save() {
     if (!canSave) return;
     setSaving(true);
+    setFailure(null);
     setCheckError(null);
     try {
       const res = await api.updateAccount({ currentPassword: password, ...changes });
@@ -99,7 +92,7 @@ export function ProfileEditDialog({
         const seconds = passwordLockSeconds(e);
         if (seconds !== null) onLocked?.(seconds);
       } else {
-        onError(describeFailure(e, a.profileSaveFailed, lang));
+        setFailure(describeFailure(e, a.profileSaveFailed, lang));
       }
       setSaving(false);
     }
@@ -121,11 +114,9 @@ export function ProfileEditDialog({
     inputMode?: "email" | "tel"
   ) {
     return (
-      <div>
-        <label htmlFor={id} className="block text-[12px] font-semibold text-[var(--text-primary)]">
-          {label}
-        </label>
-        <input
+      <Field>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <Input
           id={id}
           type="text"
           value={value}
@@ -136,109 +127,71 @@ export function ProfileEditDialog({
           inputMode={inputMode}
           maxLength={maxLength}
           spellCheck={false}
-          className={`${FIELD_CLASS} mt-1.5`}
         />
-      </div>
+      </Field>
     );
   }
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="profile-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
+  return (
+    <ConsoleDialog
+      title={a.profileEdit}
+      failure={failure}
+      onDismissFailure={() => setFailure(null)}
+      busy={saving}
+      lang={lang}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            {t.common.cancel}
+          </Button>
+          <BusyButton
+            onClick={() => void save()}
+            disabled={!canSave}
+            busy={saving}
+            busyText={t.common.processing}
+            variant="default"
+          >
+            {a.profileSave}
+          </BusyButton>
+        </>
+      }
     >
-      <div
-        data-testid="profile-edit-dialog"
-        className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5"
-      >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2
-            id="profile-dialog-title"
-            className="text-[15px] font-semibold text-[var(--text-primary)]"
-          >
-            {a.profileEdit}
-          </h2>
-          <button
-            type="button"
-            onClick={tryClose}
+      <FieldGroup className="gap-4">
+        {field("profile-name", a.nameLabel, name, setName, 100)}
+        {field("profile-email", a.emailLabel, email, setEmail, 254, "email")}
+        {field("profile-phone", a.phoneLabel, phone, setPhone, 40, "tel")}
+        {field("profile-department", a.departmentLabel, department, setDepartment, 100)}
+        <Field data-invalid={checkError ? true : undefined}>
+          <FieldLabel htmlFor="profile-password">{t.settings.passwordCurrentLabel}</FieldLabel>
+          <Input
+            id="profile-password"
+            type="password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setCheckError(null);
+            }}
+            onKeyDown={onEnter}
+            onFocus={() => setPasswordArmed(true)}
+            readOnly={!passwordArmed}
             disabled={saving}
-            aria-label={t.common.close}
-            title={t.common.close}
-            className="rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
-          >
-            <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="space-y-4 text-[13px]">
-          {field("profile-name", a.nameLabel, name, setName, 100)}
-          {field("profile-email", a.emailLabel, email, setEmail, 254, "email")}
-          {field("profile-phone", a.phoneLabel, phone, setPhone, 40, "tel")}
-          {field("profile-department", a.departmentLabel, department, setDepartment, 100)}
-          <div>
-            <label
-              htmlFor="profile-password"
-              className="block text-[12px] font-semibold text-[var(--text-primary)]"
-            >
-              {t.settings.passwordCurrentLabel}
-            </label>
-            <input
-              id="profile-password"
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setCheckError(null);
-              }}
-              onKeyDown={onEnter}
-              onFocus={() => setPasswordArmed(true)}
-              readOnly={!passwordArmed}
-              disabled={saving}
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore
-              data-form-type="other"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={128}
-              aria-describedby="profile-password-help"
-              className={`${FIELD_CLASS} mt-1.5`}
-            />
-            <p id="profile-password-help" className="mt-1.5 text-[12px] text-[var(--text-muted)]">
-              {a.profileEditPasswordHelp}
-            </p>
-          </div>
-          {checkError && (
-            <p role="alert" className="text-[12px] text-[var(--status-danger)]">
-              {checkError}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={tryClose}
-              disabled={saving}
-              className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
-            >
-              {t.common.cancel}
-            </button>
-            <BusyButton
-              onClick={() => void save()}
-              disabled={!canSave}
-              busy={saving}
-              busyText={t.common.processing}
-              className="btn-outline rounded-[var(--radius-md)] px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-40"
-            >
-              {a.profileSave}
-            </BusyButton>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={128}
+            aria-invalid={checkError ? true : undefined}
+            aria-describedby="profile-password-help"
+          />
+          <FieldDescription id="profile-password-help">{a.profileEditPasswordHelp}</FieldDescription>
+          {checkError && <FieldError>{checkError}</FieldError>}
+        </Field>
+      </FieldGroup>
+    </ConsoleDialog>
   );
 }

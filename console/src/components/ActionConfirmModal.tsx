@@ -82,7 +82,6 @@ export function ActionConfirmModal({
       lang={lang}
       // Never the password: focusing it is what lets the browser fill it in.
       initialFocus={requireReason ? reasonInput : undefined}
-      className="max-h-[calc(100vh-2rem)] overflow-y-auto"
       onClose={onCancel}
       footer={
         <>

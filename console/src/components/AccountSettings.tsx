@@ -549,7 +549,6 @@ export function AccountSettings({
           lang={lang}
           locked={locked}
           onLocked={lockFor}
-          onError={onError}
           onSaved={(saved) => {
             setAccount(saved);
             setEditing(false);
@@ -565,7 +564,6 @@ export function AccountSettings({
           channel={verifying}
           account={account}
           lang={lang}
-          onError={onError}
           onVerified={(verified) => {
             setAccount(verified);
             setVerifying(null);
@@ -584,7 +582,6 @@ export function AccountSettings({
           loginId={account.loginId}
           current={account.avatar}
           lang={lang}
-          onError={onError}
           onSaved={(avatar) => {
             setAccount({ ...account, avatar });
             setAvatarOpen(false);
@@ -600,7 +597,6 @@ export function AccountSettings({
           lang={lang}
           locked={locked}
           onLocked={lockFor}
-          onError={onError}
           onChanged={() => void refreshActivity()}
           onClose={() => setPasswordOpen(false)}
         />

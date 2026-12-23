@@ -598,7 +598,9 @@ describe("Account page", () => {
     fireEvent.click(screen.getByRole("button", { name: "아바타 변경" }));
     fireEvent.click(screen.getByRole("radio", { name: "얼굴 1" }));
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(await screen.findByText("아바타를 바꾸지 못했습니다.")).toBeTruthy();
+    expect(
+      await within(screen.getByRole("dialog")).findByText("아바타를 바꾸지 못했습니다."),
+    ).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getAllByTestId("avatar")[0].getAttribute("data-avatar")).toBe(
       "initial",
@@ -715,7 +717,7 @@ describe("Account page", () => {
     expect(message.textContent).toBe(
       "현재 비밀번호를 여러 번 잘못 입력해 잠겼습니다 (5/5). 15분 뒤에 다시 시도해 주세요. 로그인은 유지되며 다른 화면은 그대로 쓸 수 있습니다.",
     );
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     expect(screen.queryByText("계정 정보를 바꾸지 못했습니다.")).toBeNull();
     // Nothing is lost: the dialog stays open with what was typed, and the session is not ended.
     expect((screen.getByLabelText("전화번호") as HTMLInputElement).value).toBe(
@@ -768,14 +770,14 @@ describe("Account page", () => {
     const api = fakeServer({});
     await openAccount(signedIn(["SYSTEM_ADMIN"]), api);
     fireEvent.click(await screen.findByRole("button", { name: "프로필 편집" }));
-    // A direct child of the body: not inside the settings page, whose entry animation would make
-    // it the frame of a fixed overlay and leave the menu beside it undimmed and clickable.
+    // Outside the settings page, whose entry animation would make it the frame of a fixed overlay
+    // and leave the menu beside it undimmed and clickable.
     const profile = screen.getByRole("dialog", { name: "프로필 편집" });
-    expect(profile.parentElement).toBe(document.body);
-    expect(profile.className).toContain("fixed inset-0");
+    expect(screen.getByTestId("account-page").contains(profile)).toBe(false);
+    expect(document.querySelector('[data-slot="dialog-overlay"]')!.className).toContain("fixed inset-0");
     fireEvent.click(within(profile).getByRole("button", { name: "취소" }));
     fireEvent.click(screen.getByRole("button", { name: "비밀번호 변경" }));
-    expect(screen.getByRole("dialog").parentElement).toBe(document.body);
+    expect(screen.getByTestId("account-page").contains(screen.getByRole("dialog"))).toBe(false);
   });
 
   it("has the buttons on and no tip when nothing is locked", async () => {
@@ -867,7 +869,7 @@ describe("Account page", () => {
     // In red under the fields of the dialog, with which try it was, not in the top notice.
     const message = await within(screen.getByRole("dialog")).findByRole("alert");
     expect(message.textContent).toBe("현재 비밀번호가 올바르지 않습니다. 다시 입력해 주세요. (2/5)");
-    expect(message.className).toContain("text-[var(--status-danger)]");
+    expect(message.className).toContain("text-destructive");
     expect(screen.queryByText("계정 정보를 바꾸지 못했습니다.")).toBeNull();
     expect((screen.getByLabelText("전화번호") as HTMLInputElement).value).toBe(
       "+82 10-0000-0000",
@@ -894,7 +896,7 @@ describe("Account page", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "프로필 편집" }));
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(api.patches()).toHaveLength(1);
   });
@@ -941,7 +943,7 @@ describe("Account page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(
-      await screen.findByText("계정 정보를 바꾸지 못했습니다."),
+      await within(screen.getByRole("dialog")).findByText("계정 정보를 바꾸지 못했습니다."),
     ).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(api.patches()[0].body).toEqual({

@@ -1,6 +1,7 @@
-import { createPortal } from "react-dom";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   ApiClientError,
   type AccountContactVerificationDto,
@@ -11,6 +12,7 @@ import { describeFailure, type Failure } from "../lib/admin-errors";
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { BusyButton } from "./BusyButton";
+import { ConsoleDialog } from "./ConsoleDialog";
 
 /** Which contact detail is being proven. */
 export type ContactChannel = "email" | "phone";
@@ -21,14 +23,10 @@ export interface ContactVerificationDialogProps {
   /** The account as the page last loaded it: the address or number and where a code stands. */
   account: AdminAccountResponse;
   lang?: ConsoleLanguage;
-  onError: (failure: Failure) => void;
   /** The server confirmed the code; the account comes back with the detail verified. */
   onVerified: (account: AdminAccountResponse) => void;
   onClose: () => void;
 }
-
-const FIELD_CLASS =
-  "w-40 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-2 text-center font-mono text-[15px] tracking-[0.3em] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
 
 /** How often the account is read again while a code is still being sent, and how many times. */
 const POLL_MS = 3000;
@@ -50,7 +48,6 @@ export function ContactVerificationDialog({
   channel,
   account,
   lang = "ko",
-  onError,
   onVerified,
   onClose,
 }: ContactVerificationDialogProps) {
@@ -66,23 +63,12 @@ export function ContactVerificationDialog({
   const [now, setNow] = useState(() => Date.now());
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [checking, setChecking] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const busy = sending || checking;
   const pending = state.pending ?? null;
   const delivery = pending?.delivery ?? null;
-
-  const tryClose = useCallback(() => {
-    if (!busy) onClose();
-  }, [busy, onClose]);
-
-  useEffect(() => {
-    function onKey(e: globalThis.KeyboardEvent) {
-      if (e.key === "Escape") tryClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [tryClose]);
 
   // A clock for the wait before another code may be asked for.
   useEffect(() => {
@@ -130,6 +116,7 @@ export function ContactVerificationDialog({
   async function send() {
     if (busy || waitSeconds > 0) return;
     setSending(true);
+    setFailure(null);
     setCodeError(null);
     try {
       await (channel === "email"
@@ -138,7 +125,7 @@ export function ContactVerificationDialog({
       setCode("");
       await reload();
     } catch (e) {
-      onError(describeFailure(e, v.requestFailed, lang));
+      setFailure(describeFailure(e, v.requestFailed, lang));
       // A refusal may mean the state on screen is stale (already verified, mail gone).
       void reload().catch(() => undefined);
     } finally {
@@ -149,6 +136,7 @@ export function ContactVerificationDialog({
   async function confirm() {
     if (busy || !/^\d{6}$/.test(code)) return;
     setChecking(true);
+    setFailure(null);
     setCodeError(null);
     try {
       const verified = await (channel === "email"
@@ -163,7 +151,7 @@ export function ContactVerificationDialog({
         setCode("");
         if (typeof left !== "number") void reload().catch(() => undefined);
       } else {
-        onError(describeFailure(e, v.confirmFailed, lang));
+        setFailure(describeFailure(e, v.confirmFailed, lang));
       }
     } finally {
       setChecking(false);
@@ -181,127 +169,84 @@ export function ContactVerificationDialog({
     delivery === "QUEUED" ? v.queued : delivery === "SENT" ? v.sent : delivery === "FAILED" ? v.failed : null;
   const sendLabel = pending ? v.resendButton : v.sendButton;
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={`${channel}-verification-title`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
+  return (
+    <ConsoleDialog
+      title={v.title}
+      description={<span className="break-words">{v.desc(destination)}</span>}
+      failure={failure}
+      onDismissFailure={() => setFailure(null)}
+      busy={busy}
+      lang={lang}
+      onClose={onClose}
+      footer={
+        <Button variant="outline" onClick={onClose} disabled={busy}>
+          {v.close}
+        </Button>
+      }
     >
-      <div className="w-full max-w-md rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h2
-            id={`${channel}-verification-title`}
-            className="text-[15px] font-semibold text-[var(--text-primary)]"
-          >
-            {v.title}
-          </h2>
-          <button
-            type="button"
-            onClick={tryClose}
-            disabled={busy}
-            aria-label={t.common.close}
-            title={t.common.close}
-            className="rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
-          >
-            <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-        <p className="mb-4 break-words text-[12.5px] leading-[1.6] text-[var(--text-muted)]">
-          {v.desc(destination)}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <BusyButton
-            onClick={() => void send()}
-            disabled={busy || waitSeconds > 0}
-            busy={sending}
-            busyText={t.common.processing}
-            className="btn-outline rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-60"
-          >
-            {sendLabel}
-          </BusyButton>
-          {waitSeconds > 0 && (
-            <span data-testid={`${channel}-resend-wait`} className="text-[12px] text-[var(--text-muted)]">
-              {v.resendWait(waitSeconds)}
-            </span>
-          )}
-        </div>
-
-        {deliveryText && (
-          <p
-            role="status"
-            data-testid={`${channel}-delivery`}
-            data-delivery={delivery ?? undefined}
-            className={`mt-3 text-[12.5px] leading-[1.6] ${
-              delivery === "FAILED" ? "text-[var(--status-danger)]" : "text-[var(--text-soft)]"
-            }`}
-          >
-            {deliveryText}
-          </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <BusyButton
+          onClick={() => void send()}
+          disabled={busy || waitSeconds > 0}
+          busy={sending}
+          busyText={t.common.processing}
+          variant="outline"
+        >
+          {sendLabel}
+        </BusyButton>
+        {waitSeconds > 0 && (
+          <span data-testid={`${channel}-resend-wait`} className="text-muted-foreground">
+            {v.resendWait(waitSeconds)}
+          </span>
         )}
-
-        {pending && delivery !== "FAILED" && (
-          <div className="mt-4">
-            <label
-              htmlFor={`${channel}-code`}
-              className="block text-[12px] font-semibold text-[var(--text-primary)]"
-            >
-              {v.codeLabel}
-            </label>
-            <div className="mt-1.5 flex items-center gap-2">
-              <input
-                id={`${channel}-code`}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="one-time-code"
-                maxLength={6}
-                spellCheck={false}
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  setCodeError(null);
-                }}
-                onKeyDown={onEnter}
-                aria-invalid={codeError ? true : undefined}
-                aria-describedby={codeError ? `${channel}-code-error` : undefined}
-                disabled={checking}
-                className={FIELD_CLASS}
-              />
-              <BusyButton
-                onClick={() => void confirm()}
-                disabled={busy || !/^\d{6}$/.test(code)}
-                busy={checking}
-                busyText={t.common.processing}
-                className="btn-outline rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-60"
-              >
-                {v.confirmButton}
-              </BusyButton>
-            </div>
-            {codeError && (
-              <p
-                id={`${channel}-code-error`}
-                role="alert"
-                className="mt-1.5 text-[12px] text-[var(--status-danger)]"
-              >
-                {codeError}
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="mt-5 flex justify-end">
-          <button
-            type="button"
-            onClick={tryClose}
-            disabled={busy}
-            className="btn-outline rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-60"
-          >
-            {v.close}
-          </button>
-        </div>
       </div>
-    </div>,
-    document.body,
+
+      {deliveryText && (
+        <p
+          role="status"
+          data-testid={`${channel}-delivery`}
+          data-delivery={delivery ?? undefined}
+          className={delivery === "FAILED" ? "text-destructive" : undefined}
+        >
+          {deliveryText}
+        </p>
+      )}
+
+      {pending && delivery !== "FAILED" && (
+        <Field data-invalid={codeError ? true : undefined}>
+          <FieldLabel htmlFor={`${channel}-code`}>{v.codeLabel}</FieldLabel>
+          <div className="flex items-center gap-2">
+            <Input
+              id={`${channel}-code`}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={6}
+              spellCheck={false}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                setCodeError(null);
+              }}
+              onKeyDown={onEnter}
+              aria-invalid={codeError ? true : undefined}
+              aria-describedby={codeError ? `${channel}-code-error` : undefined}
+              disabled={checking}
+              className="w-40 text-center font-mono tracking-[0.3em]"
+            />
+            <BusyButton
+              onClick={() => void confirm()}
+              disabled={busy || !/^\d{6}$/.test(code)}
+              busy={checking}
+              busyText={t.common.processing}
+              variant="default"
+            >
+              {v.confirmButton}
+            </BusyButton>
+          </div>
+          {codeError && <FieldError id={`${channel}-code-error`}>{codeError}</FieldError>}
+        </Field>
+      )}
+    </ConsoleDialog>
   );
 }

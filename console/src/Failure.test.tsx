@@ -217,13 +217,17 @@ describe("Temporary password dialog", () => {
     expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain(SECRET);
 
     const copy = within(dialog).getByRole("button", { name: "복사" });
-    expect(document.activeElement).toBe(copy);
+    await waitFor(() => expect(document.activeElement).toBe(copy));
     expect(within(dialog).queryByText("복사했습니다.")).toBeNull();
     fireEvent.click(copy);
     expect(await within(dialog).findByText("복사했습니다.")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(SECRET);
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "닫기" }));
+    // A stray key must not lose a password that cannot be shown again.
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByText(SECRET)).toBeTruthy();
+    // The X and the footer button both close it.
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "닫기" })[1]);
     expect(screen.queryByText(SECRET)).toBeNull();
   });
 

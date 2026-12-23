@@ -1,7 +1,11 @@
-import { createPortal } from "react-dom";
-import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, OctagonAlertIcon, Trash2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -20,6 +24,7 @@ import {
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { ActorName } from "./ActorName";
 import { BusyButton } from "./BusyButton";
+import { ConsoleDialog } from "./ConsoleDialog";
 
 export interface TermsSettingsProps {
   api: AdminApiClient;
@@ -27,15 +32,10 @@ export interface TermsSettingsProps {
   onError: (failure: Failure) => void;
 }
 
-const INPUT =
-  "w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
 const BUTTON =
   "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
 const PRIMARY =
   "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
-const QUIET =
-  "whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40";
-
 /** The add or edit dialog's contents. */
 interface Draft {
   /** The terms being edited; absent when adding. */
@@ -443,117 +443,79 @@ function TermsEditor({
   const common = getMessages(lang).common;
   const editing = draft.terms !== undefined;
   const ready = isValidTermsVersion(draft.version) && isValidTermsText(draft.text);
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="terms-editor-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4"
+  const versionInput = useRef<HTMLInputElement>(null);
+  return (
+    <ConsoleDialog
+      title={draft.terms ? t.editTitle(draft.terms.version) : t.addTitle}
+      description={editing ? t.editHelp : t.addHelp}
+      busy={busy}
+      // A stray key must not throw away a long text.
+      keepOnEscape
+      lang={lang}
+      initialFocus={versionInput}
+      className="sm:max-w-lg"
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="outline" onClick={onCancel} disabled={busy}>
+            {common.cancel}
+          </Button>
+          <BusyButton
+            busy={busy}
+            busyText={common.processing}
+            disabled={busy || !ready}
+            onClick={() => void onSave(false)}
+            variant="outline"
+          >
+            {t.save}
+          </BusyButton>
+          <Button disabled={busy || !ready} onClick={() => void onSave(true)}>
+            {t.saveAndPublish}
+          </Button>
+        </>
+      }
     >
-      <div className="w-full max-w-lg rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h2
-            id="terms-editor-title"
-            className="text-[15.5px] font-bold tracking-[-0.015em] text-[var(--text-primary)]"
-          >
-            {draft.terms ? t.editTitle(draft.terms.version) : t.addTitle}
-          </h2>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            aria-label={common.close}
-            className="rounded-[var(--radius-sm)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-        <p className="mt-1.5 text-[12.5px] text-[var(--text-secondary)]">
-          {editing ? t.editHelp : t.addHelp}
-        </p>
-
-        <div className="mt-4">
-          <label
-            htmlFor="terms-version-input"
-            className="block text-[12px] font-semibold text-[var(--text-primary)]"
-          >
-            {t.versionLabel}
-          </label>
-          {reference && (
-            <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
-              {t.latestWritten(reference.version)}
-            </p>
-          )}
-          <input
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor="terms-version-input">{t.versionLabel}</FieldLabel>
+          <Input
+            ref={versionInput}
             id="terms-version-input"
             type="text"
-            autoFocus
             value={draft.version}
             maxLength={MAX_TERMS_VERSION_CHARS}
             disabled={busy}
             onChange={(e) => onChange({ ...draft, version: e.target.value })}
-            className={`mt-1.5 ${INPUT}`}
           />
-          <p className="mt-1 text-[11.5px] text-[var(--text-muted)]">{t.versionHint}</p>
-        </div>
-
-        <div className="mt-3.5">
-          <label
-            htmlFor="terms-text-input"
-            className="block text-[12px] font-semibold text-[var(--text-primary)]"
-          >
-            {t.textLabel}
-          </label>
-          <textarea
+          <FieldDescription>{t.versionHint}</FieldDescription>
+          {reference && <FieldDescription>{t.latestWritten(reference.version)}</FieldDescription>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="terms-text-input">{t.textLabel}</FieldLabel>
+          <Textarea
             id="terms-text-input"
             rows={6}
             value={draft.text}
             maxLength={MAX_TERMS_TEXT_CHARS}
             disabled={busy}
             onChange={(e) => onChange({ ...draft, text: e.target.value })}
-            className={`mt-1.5 ${INPUT}`}
+            className="max-h-[50vh] min-h-36"
           />
-          <p className="mt-1 flex justify-between gap-3 text-[11.5px] text-[var(--text-muted)]">
+          <FieldDescription className="flex justify-between gap-3">
             <span>{t.textHint}</span>
-            <span className="tabular-nums">
+            <span className="shrink-0 tabular-nums">
               {[...draft.text].length.toLocaleString()} / {MAX_TERMS_TEXT_CHARS.toLocaleString()}
             </span>
-          </p>
-        </div>
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-3 rounded-[var(--radius-sm)] border border-[var(--status-danger)] bg-[var(--status-danger-soft)] px-3 py-2 text-[12px] text-[var(--status-danger)]"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="mt-5 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] pt-4">
-          <button type="button" onClick={onCancel} disabled={busy} className={QUIET}>
-            {common.cancel}
-          </button>
-          <BusyButton
-            busy={busy}
-            busyText={common.processing}
-            disabled={busy || !ready}
-            onClick={() => void onSave(false)}
-            className={BUTTON}
-          >
-            {t.save}
-          </BusyButton>
-          <button
-            type="button"
-            disabled={busy || !ready}
-            onClick={() => void onSave(true)}
-            className={PRIMARY}
-          >
-            {t.saveAndPublish}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
+      {error && (
+        <Alert variant="destructive">
+          <OctagonAlertIcon aria-hidden="true" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+    </ConsoleDialog>
   );
 }

@@ -4,17 +4,12 @@
 
 ## 0. 시작하기 전에
 
-- 구현은 로컬 커밋 `0398814`(결재 화면, 공용 부품), `841db6c`(사용자·그룹·스킬·사이드바), `56f04e0`(감사 로그, 처리 이력)에 있다. 그 아래에 이슈 #149 1~4단계 커밋 3개(`51a0896`, `9053d3c`, `c24866c`)가 있고, **모두 푸시와 PR 전이라 원격에 없다.**
-- 사용자는 확정 시안의 남은 부분인 [스킬 화면의 `읽기`·`관리` 전환](handoff-skill-read-manage-switch.md)을 이 문서의 남은 일보다 먼저 하기로 했다.
-- 작업 폴더는 `/Users/hoch/orca/workspaces/adehone-admin/bug-2`다. 다른 워크스페이스에서 하려면 `develop`이 아니라 이 브랜치에서 갈라야 한다. 두 창에서 이 폴더를 동시에 고치지 않는다.
-
-새 창에 붙여 넣을 첫 요청:
-
-> 콘솔 shadcn/ui 전환을 이어서 진행해줘. `docs/handoff-shadcn-ui-migration.md`와 `docs/adr/0064-shadcn-ui-components.md`를 먼저 읽어줘.
+- 앞선 작업(이슈 #149 1~5단계와 스킬 화면의 읽기·관리 전환)은 PR #151로 `develop`에 병합됐다. 남은 일(6단계)은 최신 `develop`에서 가른 `ppappasa/feat-shadcn-settings-and-dialogs`에서 한다.
+- 두 창에서 같은 폴더를 동시에 고치지 않는다.
 
 ## 1. 한 줄 요약
 
-결재 화면 2개, 사용자·그룹·스킬 화면, 감사 로그와 처리 이력, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. **남은 것은 계정과 설정의 팝업, 설정 화면, 스킬 읽기 검색, 가입·로그인 화면이다.**
+결재 화면 2개, 사용자·그룹·스킬 화면, 감사 로그와 처리 이력, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. 팝업도 모두 옮겼다. **남은 것은 설정 화면, 스킬 읽기, 가입·로그인 화면이다.**
 
 ## 2. 사용자가 정한 것 (다시 묻지 않는다)
 
@@ -35,7 +30,7 @@
 | 결재 화면 | `ApprovalDesk`, `ReviewPane`, `AccountReviewPanel`, `SkillReviewPanel`과 각 `*Detail` |
 | 공용 부품 | `FilterMenu`, `PeriodFilter`, `ToolbarSearch`, `Pager`, `ActionConfirmModal` |
 | 목록 화면 | `ListScreen.tsx`의 `ScreenHeader`, `LedgerTable`, `LedgerRow`, `LedgerCell`, `DETAIL_FACTS`. 사용자·그룹·스킬·감사 로그·처리 이력이 쓴다 |
-| 팝업의 틀 | `ConsoleDialog`. `ActionConfirmModal`과 그룹 생성·수정 팝업이 쓴다. 남은 팝업도 이것으로 만든다 |
+| 팝업의 틀 | `ConsoleDialog`. 모든 팝업이 쓴다. 요청이 실패하면 `failure`로 팝업 안에 알린다(뒤 화면은 흐려져 읽을 수 없다). 다시 볼 수 없는 내용이면 `keepOnEscape`를 준다. 한 번만 보이는 값은 `OneTimeValueDialog`다 |
 | 처리 중 버튼 | `BusyButton`에 `variant`와 `size`를 준다. `buttonVariants()`를 `className`에 넣지 않는다(외곽선이 투명해진다) |
 | 상태 글자와 아이콘 | `StatusIndicator`, `SummaryHeaderStrip`, `DecisionTimeline`. 빨강만 남겼다 |
 | 배지의 뜻 | `components/badge-variant.ts` |
@@ -46,10 +41,10 @@
 
 1. ~~상태 글자와 아이콘~~: 끝났다.
 2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)이다.
-3. **팝업**: `AvatarPickerDialog`, `ContactVerificationDialog`, `PasswordChangeDialog`, `ProfileEditDialog`, `TempPasswordDialog`와 `TermsSettings`, `RecoveryRequestDetail` 안의 팝업은 `ui/dialog`를 쓰지 않는다.
-4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `PasswordSettings`, `AccountSettings`와 공용 `ToggleSwitch`, `InfoTip`.
-5. **스킬의 `읽기`**: `ContentBrowser`의 큰 검색창. 버튼 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
-6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `LoginAccountParts.tsx`.
+3. ~~팝업~~: 옮겼다. `PasswordSettings`는 `PasswordChangeDialog`에 합쳤다.
+4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `AccountSettings`, `PolicySettings`, `SessionSettings`, `InactivitySettings`, `ServerInfoSettings`와 공용 `ToggleSwitch`, `InfoTip`, `SegmentedControl`.
+5. **스킬의 `읽기`**: `ContentReader`와 `ContentBrowser`의 큰 검색창. 검색창은 버튼이 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
+6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `signup/PageShell.tsx`, `LoginAccountParts.tsx`와 `App.tsx`의 로그인 화면.
 7. ~~이슈 #149 5단계(감사 로그와 처리 이력)~~: 끝났다. 34px 표는 `LedgerTable`의 `dense`, 날짜 줄은 `LedgerDay`다.
 8. **정리**: 쓰는 곳이 없어지면 `.btn-*` 클래스와 옛 토큰(`--surface-*`, `--text-*`, `--status-*` 등)을 지운다.
 
@@ -95,7 +90,3 @@ node tools/console-check/check.mjs <캡처 폴더>
 - 사용자, 그룹, 스킬은 라이트·다크·좁은 창(1100px)에서 임시 스크립트로 캡처해 확인했다(콘솔 오류와 가로 넘침 없음).
 - 화면으로 보지 못한 것: 감사 결과 `거부`·`실패` 배지, 입력란이 더 있는 확인 창, 가입 화면, 새 모양의 실패 알림과 설정 메뉴 목록, 그룹 리더와 감사자 계정의 화면. 1100px에서 상세를 열면 사용자 목록의 역할 이름과 `스킬 차단` 배지가 잘린다.
 - 콘솔 JavaScript는 약 172 kB에서 253 kB(gzip)로 늘었다(배지와 검색을 바꾸기 전 값).
-
-## 8. 아직 정하지 않은 것
-
-- **푸시와 PR**: 사용자가 요청할 때 한다. 이슈 #149 1~4단계를 먼저 병합하고 나머지를 별도 PR로 올리는 것을 권했으나 답은 받지 않았다. 5단계는 이 전환의 부품을 쓰므로 함께 올린다.

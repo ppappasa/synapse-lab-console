@@ -230,14 +230,14 @@ describe("Email verification on the account page", () => {
       { verified: false, available: true },
       { refuseRequest: [409, "mail_unavailable"] },
     );
-    const onError = renderAccount(server);
+    renderAccount(server);
     fireEvent.click(await screen.findByRole("button", { name: "인증하기" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "코드 보내기" }));
-    await waitFor(() => expect(onError).toHaveBeenCalled());
-    const failure = onError.mock.calls[0][0] as { title: string; details: string[] };
-    expect(failure.title).toBe("인증 코드를 요청하지 못했습니다.");
-    expect(failure.details.join(" ")).toContain("메일 연결");
+    // Told in the dialog: the page behind it is hidden while it is open.
+    const failure = await within(dialog).findByRole("alert");
+    expect(text(failure)).toContain("인증 코드를 요청하지 못했습니다.");
+    expect(text(failure)).toContain("메일 연결");
     expect(within(dialog).queryByLabelText("인증 코드 (6자리)")).toBeNull();
     // Closing needs no request of its own beyond reading the account again.
     // The X and the footer button both close it.
