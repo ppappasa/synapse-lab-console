@@ -41,6 +41,20 @@
 }
 
 /*
+ * The text sizes, a step below Tailwind's so that a dense screen reads comfortably (ADR-0064,
+ * decision 4). The parts in `components/ui` take them by name, so they stay unedited.
+ */
+@theme {
+  --text-xs: 0.71875rem; /* 11.5px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-base: 0.9375rem; /* 15px */
+  --text-lg: 1rem; /* 16px */
+  --text-xl: 1.125rem; /* 18px */
+  --text-2xl: 1.375rem; /* 22px */
+  --text-3xl: 1.625rem; /* 26px */
+}
+
+/*
  * Design tokens (docs/design-console.md, ADR-0064). The first group is shadcn/ui's neutral theme,
  * unchanged, used by its Tailwind names (`bg-background`, `text-muted-foreground`). The rest is
  * what the theme has no name for: the pane widths and the avatars.
@@ -339,7 +353,7 @@
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   background-color: var(--sidebar);
   color: var(--foreground);
@@ -664,7 +678,7 @@ button[aria-busy="true"]:disabled {
 
 /* A document written in Markdown, drawn by `lib/markdown.tsx` (ADR-0062). */
 .md {
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.75;
   color: var(--foreground);
   overflow-wrap: anywhere;
@@ -674,19 +688,19 @@ button[aria-busy="true"]:disabled {
 }
 .md :is(h2, h3, h4, h5, h6) {
   margin: 1.8em 0 0.5em;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.02em;
 }
 .md [data-depth="1"] {
-  font-size: 24px;
+  font-size: 22px;
 }
 .md [data-depth="2"] {
-  font-size: 20px;
+  font-size: 18px;
 }
 .md [data-depth="3"] {
-  font-size: 17.5px;
+  font-size: 16px;
 }
 .md :is(h2, h3, h4, h5, h6):focus {
   outline: none;
@@ -750,7 +764,7 @@ button[aria-busy="true"]:disabled {
 }
 .md table {
   border-collapse: collapse;
-  font-size: 14.5px;
+  font-size: 13.5px;
   overflow-wrap: normal;
 }
 .md :is(th, td) {
@@ -774,7 +788,7 @@ button[aria-busy="true"]:disabled {
   white-space: pre-wrap;
   color: var(--muted-foreground);
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 12.5px;
 }
 
 /*

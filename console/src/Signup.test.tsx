@@ -477,7 +477,7 @@ describe("Recovery pages (ADR-0044, ADR-0049)", () => {
     const { api, calls } = recoveryApi({}, []);
     render(<RecoveryPage kind="password" language="ko" client={api} />);
     expect(screen.getByText("Synapse Lab 비밀번호 찾기")).toBeTruthy();
-    expect(screen.getByText("지금은 관리자에게 요청해 주세요")).toBeTruthy();
+    expect(await screen.findByText("지금은 관리자에게 요청해 주세요")).toBeTruthy();
     expect(screen.getAllByText(/임시 비밀번호를 따로 전달/).length).toBeGreaterThan(0);
     await waitFor(() => expect(calls.length).toBe(1));
     // The administrator request is there without any other method (ADR-0053).
@@ -488,7 +488,7 @@ describe("Recovery pages (ADR-0044, ADR-0049)", () => {
     cleanup();
     render(<RecoveryPage kind="loginId" language="en" client={api} />);
     expect(screen.getByText("Synapse Lab ID help")).toBeTruthy();
-    expect(screen.getByText(/name and department/)).toBeTruthy();
+    expect(await screen.findByText(/name and department/)).toBeTruthy();
   });
 
   it("asks an administrator without any other method and says only that it was received", async () => {

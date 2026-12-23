@@ -83,7 +83,8 @@ describe("Theme", () => {
   });
 
   it("is the only one: no older token or button class is defined or used anywhere", () => {
-    const older = /--(surface|text|status|nav|confirm|btn|switch|overlay|tooltip|monolith)-|--accent-(primary|soft|ink)|--border-(default|strong|soft|faint)|--danger-|\bbtn-/;
+    // `--text-sm` and its like are the sizes of Tailwind, not the old text colours.
+    const older = /--(surface|text(?!-(?:xs|sm|base|lg|xl|2xl|3xl):)|status|nav|confirm|btn|switch|overlay|tooltip|monolith)-|--accent-(primary|soft|ink)|--border-(default|strong|soft|faint)|--danger-|\bbtn-/;
     expect(css).not.toMatch(older);
     expect(Object.keys(sources).length).toBeGreaterThan(20);
     for (const [file, text] of Object.entries(sources)) expect(text, file).not.toMatch(older);

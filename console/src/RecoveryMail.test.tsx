@@ -35,6 +35,20 @@ const ADMIN_PASSWORD = "POST /v1/synapse-lab/recovery/password/admin-request";
 const ACCEPTED = { codeValidMinutes: 10, resendAfterSeconds: 60 };
 
 describe("Recovery by mail on the open pages (ADR-0055)", () => {
+  it("draws no button until it knows which ways the server offers", async () => {
+    let answer: (r: Response) => void = () => {};
+    const settings = new Promise<Response>((resolve) => (answer = resolve));
+    const api = new SignupApi((() => settings) as typeof fetch);
+    render(<RecoveryPage kind="password" language="ko" client={api} />);
+    // A button drawn now would change its look, or its place, when the answer arrives.
+    expect(screen.queryByRole("button", { name: "관리자에게 요청" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("불러오는 중");
+    answer(json({ code: "internal_error", message: "x" }, 500));
+    // Without the settings the administrator is still there.
+    expect(await screen.findByRole("button", { name: "관리자에게 요청" })).toBeTruthy();
+    expect(screen.queryByText("불러오는 중")).toBeNull();
+  });
+
   it("offers the mail way only when the server does, beside the administrator", async () => {
     const { api } = recoveryApi({}, []);
     render(<RecoveryPage kind="password" language="ko" client={api} />);

@@ -119,7 +119,7 @@
 - `main.tsx`와 `signup/main.tsx`의 `CSPProvider disableStyleElements`를 지우지 않는다. 지우면 부품이 넣는 `<style>`이 CSP에 막힌다.
 - 배지: 새것과 긍정은 `secondary`, 변경과 단순 정보는 `outline`, 폐기·반려·비밀 정보 경고는 `destructive`. 뜻은 글자와 아이콘으로 전한다.
 - 버튼: 승인과 확정은 `default`(채움), 나머지는 `outline`, 반려와 폐기는 `destructive`.
-- 목록 화면: 제목 줄은 `ScreenHeader`, 표는 `LedgerTable`·`LedgerRow`·`LedgerCell`(`components/ListScreen.tsx`)로 만든다. 글자는 `14px`, 행은 `44px`이고 오른쪽 상세는 바탕색 면이다.
+- 목록 화면: 제목 줄은 `ScreenHeader`, 표는 `LedgerTable`·`LedgerRow`·`LedgerCell`(`components/ListScreen.tsx`)로 만든다. 글자는 `13px`(`text-sm`, 크기는 `tokens.css`의 `--text-*`에서 정한다), 행은 `44px`이고 오른쪽 상세는 바탕색 면이다.
 - 상태 글자와 아이콘: 목록에서는 기본 글자색에 회색 아이콘이고, 비활성화·반려·잠금·차단만 빨강이다. 상세의 머리와 스킬 버전은 같은 뜻의 배지로 보인다. 초록, 주황, 파랑은 쓰지 않는다.
 - 팝업: `ConsoleDialog`(`components/ConsoleDialog.tsx`)로 만든다. 바깥을 눌러도 닫히지 않고, 한글 조합 중 Escape와 처리 중에는 닫히지 않는다.
 - 처리 중 표시가 있는 버튼은 `BusyButton`에 `variant`와 `size`를 준다. `buttonVariants()` 글자를 `className`에 직접 넣으면 외곽선 버튼의 테두리가 투명해진다.

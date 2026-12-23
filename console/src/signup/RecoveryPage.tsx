@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BusyButton } from "../components/BusyButton";
 import { FormAlert } from "../components/FormAlert";
 import { isImeComposing } from "../lib/ime";
@@ -11,7 +12,7 @@ import { readStoredTheme } from "../lib/preferences";
 import { PageShell } from "./PageShell";
 import { initialLanguage, SIGNUP_LANGUAGE_KEY } from "./SignupPage";
 import { SignupApi, SignupApiError, type CodeWay, type RecoveryChallenge } from "./api";
-import { recoveryMessages, type SignupLanguage } from "./messages";
+import { recoveryMessages, signupMessages, type SignupLanguage } from "./messages";
 
 /** How often the page asks whether the linked client approved. */
 const POLL_MS = 3000;
@@ -58,6 +59,8 @@ export function RecoveryPage({
   const [language, setLanguage] = useState<SignupLanguage>(initial ?? initialLanguage());
   const t = recoveryMessages(language);
   const api = useMemo(() => client ?? new SignupApi(), [client]);
+  /** Whether it is known which ways the server offers; until then no button is drawn. */
+  const [ready, setReady] = useState(false);
   const [offersApp, setOffersApp] = useState(false);
   /** The way to send a code, when the server offers one. */
   const [codeWay, setCodeWay] = useState<CodeWay | null>(null);
@@ -92,6 +95,9 @@ export function RecoveryPage({
       })
       .catch(() => {
         // Without the settings the page shows the administrator route only.
+      })
+      .finally(() => {
+        if (live) setReady(true);
       });
     return () => {
       live = false;
@@ -346,20 +352,31 @@ export function RecoveryPage({
   const offersSelf = offersApp || codeWay !== null;
   // Alone, the administrator note is the page's answer. Beside another way it is shown only where
   // that way has no request button: while the number waits and after it expired (ADR-0049).
-  const showsAdminNote = offersSelf
+  const showsAdminNote = !ready
+    ? false
+    : offersSelf
     ? step.name === "waiting" || step.name === "expired"
     : !["done", "sent", "idSent", "changed"].includes(step.name);
 
   return (
     <PageShell
       title={t.title[kind]}
-      subtitle={offersSelf ? t.subtitleSelf : t.subtitle}
+      subtitle={!ready ? "\u00a0" : offersSelf ? t.subtitleSelf : t.subtitle}
       language={language}
       languageLabel={t.language}
       onLanguage={chooseLanguage}
     >
       <div className="flex flex-col gap-6">
-        {step.name === "form" && (
+        {!ready && (
+          <div role="status" className="flex flex-col gap-4">
+            <span className="sr-only">{signupMessages(language).loading}</span>
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        )}
+        {ready && step.name === "form" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();

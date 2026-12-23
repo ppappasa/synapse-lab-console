@@ -4835,14 +4835,14 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection, critical path
 - Source: issue #83, [ADR-0055](docs/adr/0055-recovery-by-mail.md) decision 9, [ADR-0044](docs/adr/0044-open-account-pages-and-recovery.md) decision 7
 - Representative input: Open both recovery pages with and without `email` in `recoveryChannels`; ask for a code, type a mismatching and a matching new password; get a wrong code, a refused password and the current password from the server; ask for the login ID and then an administrator; get `403 recovery_mail_unavailable`
-- Observable expectation: The mail button appears only when the server offers it, with no box for an address, and then neither the subtitle nor a note reads as if only an administrator could help; the code step reads "if there is a proven address", keeps the resend button off for the first minute, strips non-digits from the code and refuses mismatching passwords before any request; each refusal has its own words; nothing typed stays after the change; the login ID is never shown and the administrator is still offered; an unavailable connection removes the button
+- Observable expectation: The mail button appears only when the server offers it, with no box for an address, and then neither the subtitle nor a note reads as if only an administrator could help; the code step reads "if there is a proven address", keeps the resend button off for the first minute, strips non-digits from the code and refuses mismatching passwords before any request; each refusal has its own words; nothing typed stays after the change; the login ID is never shown and the administrator is still offered; an unavailable connection removes the button; until the server's answer the page draws no button, so none changes its look or place, and a failed answer leaves the administrator request
 - Level: unit (console)
 - Execution group: Consumer contract tests
 - Boundary: jsdom
 - Test file: `console/src/RecoveryMail.test.tsx`
 - Test node: `Recovery by mail on the open pages (ADR-0055)`
 - Command: `npm --prefix console test -- --run RecoveryMail`
-- Evidence: Exit 0 — 6 passed (2026-12-21); the whole console suite (375) passed, and `npm run build` and `check:csp` passed
+- Evidence: Exit 0 — the button-less wait added (2026-12-23); 6 passed (2026-12-21); the whole console suite (375) passed, and `npm run build` and `check:csp` passed
 
 ### TEST-RCVM-009 — Mail Recovery Works Only While `email` Is the Method, and Leaving It Drops What Waits
 
