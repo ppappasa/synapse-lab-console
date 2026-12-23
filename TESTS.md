@@ -1024,6 +1024,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cargo test -p synapse-lab-api --test e2e`
 - Evidence: Exit 0 — 2 passed with `SYNAPSE_LAB_REQUIRE_CONSOLE=1`, console embedded (2026-12-02)
 
+### TEST-PKG-005 — The Package Builds From Committed Files Alone
+
+- State: covered
+- Purpose: regression protection
+- Source: issue #145 (`console/package-lock.json` was never committed, so `npm ci` failed on a fresh checkout)
+- Representative input: Only the files git holds, exported to an empty directory, with a personal global gitignore that lists `package-lock.json`
+- Observable expectation: `npm ci`, type check, console tests, build, CSP check and the release build finish and leave the `.tar.gz` with its checksum
+- Level: smoke
+- Execution group: Package build
+- Boundary: Real npm registry and release build; the `Dockerfile` is not run
+- Test file: `packaging/build-package.sh`
+- Test node: whole script
+- Command: `git checkout-index -a --prefix=<empty dir>/ && sh <empty dir>/packaging/build-package.sh`
+- Evidence: Exit 0 — console 417 passed, package written on macOS arm64 (2026-12-23)
+
 ### TEST-BAK-001 — Backup/Restore Rehearsal With the Master Key Kept Apart
 
 - State: covered
