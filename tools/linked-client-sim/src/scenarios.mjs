@@ -471,7 +471,7 @@ export const scenarios = [
       expect(await client.withdrawDeviceReset(other.ensureDeviceId()), 403, "two_factor_device_mismatch", "다른 PC의 철회");
       expect(await client.withdrawDeviceReset(), 204, null, "등록된 PC의 철회");
       expect(await client.withdrawDeviceReset(), 409, "device_reset_request_closed", "대기 없는 철회");
-      ok(await ctx.adminApi.deviceResetRequest(loginId) === null, "철회한 요청이 결재함에 남음");
+      ok(await ctx.adminApi.deviceResetRequest(loginId) === null, "철회한 요청이 결재 목록에 남음");
       expect(await client.me(), 200, null, "철회해도 등록된 PC의 세션은 그대로");
       await other.login(loginId, PASSWORD);
       expect(await other.requestDeviceReset("기존 PC를 분실했습니다"), 202, null, "철회 뒤 다시 요청");

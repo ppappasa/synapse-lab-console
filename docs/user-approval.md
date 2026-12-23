@@ -79,7 +79,7 @@
 
 **활성화 요청**
 1. 콘솔 로그인 화면이 `account_dormant`를 받으면 사유(필수, 1~500자) 입력란을 보여 준다. 요청은 아이디와 비밀번호로 본인을 확인하며(`POST /v1/synapse-lab/reactivation-requests`), 틀린 비밀번호는 로그인 잠금에 함께 센다. 계정마다 대기 중인 요청은 하나다.
-2. 시스템 관리자, 사용자 관리자, 사용자 결재 대리자, 신청자가 속한 활성 그룹의 리더가 결재함 `활성화 요청` 구분에서 승인·반려한다. 관리자 역할이 있는 계정은 시스템 관리자만 결정한다.
+2. 시스템 관리자, 사용자 관리자, 사용자 결재 대리자, 신청자가 속한 활성 그룹의 리더가 `결재 > 계정·그룹 결재`의 `활성화 요청` 구분에서 승인·반려한다. 관리자 역할이 있는 계정은 시스템 관리자만 결정한다.
 3. 승인하면 `ACTIVE`가 되고 기간을 처음부터 센다. 반려는 사유가 필수이며 다음 로그인 때 보여 준다.
 
 - 비밀번호 연속 실패에 따른 **일시 잠금**(`locked_until`)과 **비밀번호 변경 필요**(`must_change_password`)는 상태와 분리한 속성이다.
@@ -165,7 +165,7 @@
 | POST `/v1/synapse-lab/me/deletion-request` | Bearer | `{reason}` | 201 `{request}`. 대기 중인 신청이 있으면 `409 deletion_request_pending` |
 | DELETE `/v1/synapse-lab/me/deletion-request/{requestId}` | Bearer | - | 204. 대기 중이 아니면 `409 deletion_request_closed` |
 | GET·POST `/v1/synapse-lab/two-factor/device`, POST `.../device/release` | Bearer | 등록 `{deviceId, deviceName, currentPassword}`, 해제 `{deviceId}` | 앱 숫자 매칭 2차 인증 기기를 계정당 1대 등록·해제한다. 등록 기기가 필수인 동안 등록은 로그인 창(`auth/device`)에서 하고 이 등록은 `기기 등록 필수`가 꺼진 동안의 선택 기능이다. GET은 `required`도 준다. 해제는 이 계정의 앱 세션을 모두 끝내고 대기 중인 초기화 요청을 거둔다. `deviceId`는 클라이언트가 만든 32바이트 난수(43자)이며 서버는 만들지 않고 SHA-256만 저장한다. 같은 값을 다시 보내면 200(멱등), 다른 기기가 있으면 비밀번호가 맞아도 덮어쓰지 않고 `409 two_factor_device_exists`, 다른 `deviceId`로 해제하면 `403 two_factor_device_mismatch` ([client-integration-auth.md](client-integration-auth.md) 7.7, [ADR-0049](adr/0049-app-number-matching-second-factor.md)) |
-| POST `/v1/synapse-lab/two-factor/device/reset-request/withdraw` | Bearer | `{deviceId}` | 등록된 PC가 자기 계정에 접수된 기기 초기화 요청을 철회한다("내가 요청하지 않았다"). 요청은 `WITHDRAWN`이 되어 결재함에서 사라지고 기기와 세션은 그대로다. 등록된 PC가 아니면 `403 two_factor_device_mismatch`, 대기 요청이 없으면 `409 device_reset_request_closed`, 감사 `two_factor.device_reset_withdrawn`. 요청이 접수되면 같은 트랜잭션에서 알림 `device.reset_requested`(접수 시각만, 사유·요청 PC 없음)가 알림함에 쌓이며 세션이 있는 등록된 PC만 읽는다. `GET /two-factor/device`는 대기 중이면 `resetRequest {id, requestedAt}`를 준다 |
+| POST `/v1/synapse-lab/two-factor/device/reset-request/withdraw` | Bearer | `{deviceId}` | 등록된 PC가 자기 계정에 접수된 기기 초기화 요청을 철회한다("내가 요청하지 않았다"). 요청은 `WITHDRAWN`이 되어 결재 목록에서 사라지고 기기와 세션은 그대로다. 등록된 PC가 아니면 `403 two_factor_device_mismatch`, 대기 요청이 없으면 `409 device_reset_request_closed`, 감사 `two_factor.device_reset_withdrawn`. 요청이 접수되면 같은 트랜잭션에서 알림 `device.reset_requested`(접수 시각만, 사유·요청 PC 없음)가 알림함에 쌓이며 세션이 있는 등록된 PC만 읽는다. `GET /two-factor/device`는 대기 중이면 `resetRequest {id, requestedAt}`를 준다 |
 | GET `/v1/synapse-lab/two-factor/challenges`, POST `.../challenges/{id}/approve`·`/deny` | Bearer | 승인 `{deviceId, code}`, 거부 `{deviceId}` | 앱이 대기 중인 요청을 보고 웹에 보이는 4자리 숫자를 입력해 승인한다. 숫자는 목록에 없다. 요청당 3번 틀리면 끝나고 연속 5번 틀리면 15분 동안 승인이 `429`다(거부는 항상 된다) |
 | POST `/v1/synapse-lab/recovery/password` · `/recovery/login-id` | - | 비밀번호 `{loginId, name}`, 아이디 `{name, department?}` | 202 `{challenge:{id, code, secret, expiresAt}}`. 같은 입력이든 아니든 같은 모양이다(승인할 수 있는 계정일 때만 진짜 요청, 아니면 가짜 요청). 승인할 수 있는 계정이 아니거나 같은 계정에 30초 안에 다시 요청해도(재발급 한도, 잠긴 기기 포함) 가짜 요청이다. 접수 제한은 접속 주소 1시간 5회, 아이디(아이디 찾기는 이름) 하루 3회, 전체 하루 200회이며(ADR-0052) 입력한 값이 있든 없든 같은 `429`다. 적용되는 방법이 `app`이 아니면 누구에게나 `403 two_factor_disabled`다 |
 | POST `/v1/synapse-lab/recovery/password/confirm` · `/recovery/login-id/confirm` | 요청 `secret` | `{challengeId, secret}` | 승인됐으면 200 `{temporaryPassword, expiresAt}`(24시간, 변경 강제, 세션 폐기) 또는 `{loginId}`. 한 번만 보여 주며 `no-store`. 그 밖에는 `409 two_factor_pending`, 시간이 지나면 `409 two_factor_expired`(거부·실패·다른 요청으로 바뀐 것도 만료 때까지는 `two_factor_pending`으로 보여 존재 여부가 드러나지 않는다. 다른 용도의 확인 주소나 틀린 `secret`은 요청을 쓰지 못한다. 감사 `user.password_recovery`·`user.login_id_recovery`는 값 없이 방법 `two_factor`만 남긴다) |
@@ -234,15 +234,16 @@ session = { accessToken, refreshToken, expiresAt /* epoch ms */ }
 
 ## 9. 관리 기능
 
-`결재함`(사용자 결재, 스킬 결재), `운영`의 처리 이력과 보존 기간 설정까지 구현했다([architecture.md](architecture.md) 9장 6단계).
+`결재`(계정·그룹 결재, 스킬 결재), `기록`의 처리 이력과 보존 기간 설정까지 구현했다([architecture.md](architecture.md) 9장 6단계).
 
 콘솔은 처리에 **실패했을 때만** 알리고 성공은 다시 불러온 화면으로 보여 준다. 승인, 재승인, 비밀번호 초기화, 세션 강제 종료, 잠금 해제처럼 한 번 눌러 실행하는 동작은 요청 중에 버튼을 잠그고, 사용자 상세의 동작은 끝나면 상세를 다시 불러온다([design-console.md](design-console.md) 7장, [ADR-0010](adr/0010-console-failure-notices-and-busy-buttons.md)).
 
 | 메뉴 그룹 | 메뉴 |
 |---|---|
-| 결재함 | 사용자 결재(대기 건수), 스킬 결재(대기 건수) |
-| 콘텐츠 통제 | 스킬, 감사 로그 |
-| 운영 | 사용자, 처리 이력 |
+| 결재 | 계정·그룹 결재(대기 건수), 스킬 결재(대기 건수) |
+| 콘텐츠 | 스킬 |
+| 운영 | 사용자, 그룹 |
+| 기록 | 처리 이력, 감사 로그 |
 
 | 화면 | 기능 |
 |---|---|

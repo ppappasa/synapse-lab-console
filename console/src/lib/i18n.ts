@@ -341,6 +341,7 @@ export interface ConsoleMessages {
       inbox: string;
       content: string;
       operations: string;
+      records: string;
     };
     tabs: {
       pending: string;
@@ -1614,9 +1615,10 @@ const KO_MESSAGES: ConsoleMessages = {
     infoSoon: "정보 (추후 제공)",
     permissionsMore: (first, more) => `${first} 외 ${more}`,
     groups: {
-      inbox: "결재함",
-      content: "콘텐츠 통제",
+      inbox: "결재",
+      content: "콘텐츠",
       operations: "운영",
+      records: "기록",
     },
     tabs: {
       pending: "계정·그룹 결재",
@@ -2387,7 +2389,7 @@ const KO_MESSAGES: ConsoleMessages = {
     pendingChip: (count) => `변경 대기 ${count}건`,
     pendingChipTip: (count) =>
       `지금 쓰는 버전은 그대로입니다. 변경 ${count}건이 스킬 결재를 기다리고 있습니다.`,
-    pendingNotice: "결재함의 스킬 결재에서 처리합니다.",
+    pendingNotice: "결재 > 스킬 결재에서 처리합니다.",
     unapprovedChip: "미승인",
     rejectionReasonPrefix: (reason) => `반려 사유: ${reason}`,
     unblockVersion: "차단 해제",
@@ -3229,8 +3231,9 @@ const EN_MESSAGES: ConsoleMessages = {
     permissionsMore: (first, more) => `${first} +${more}`,
     groups: {
       inbox: "Approvals",
-      content: "Content Governance",
+      content: "Content",
       operations: "Operations",
+      records: "Records",
     },
     tabs: {
       pending: "Account & Group Approvals",

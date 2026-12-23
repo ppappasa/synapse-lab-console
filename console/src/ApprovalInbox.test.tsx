@@ -246,6 +246,17 @@ function pickFilter(filter: string, value: string) {
   fireEvent.click(within(menu).getByRole("menuitemradio", { name: value }));
 }
 
+/** The rail's groups as shown: each subtitle with the menus under it. */
+function menuGroups() {
+  const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
+  return Array.from(nav.children).map((group) => [
+    group.firstElementChild?.textContent,
+    within(group as HTMLElement)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("title")?.split(",")[0]),
+  ]);
+}
+
 function menuLabels() {
   const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
   return within(nav)
@@ -254,21 +265,71 @@ function menuLabels() {
 }
 
 describe("Approval inbox navigation", () => {
-  it("groups the inbox first and puts user management and history under operations", async () => {
+  const DECIDE = ["계정·그룹 결재", "스킬 결재"];
+  const RECORDS = ["처리 이력", "감사 로그"];
+
+  it.each<[string, Partial<AdminMeResponse>, [string, string[]][]]>([
+    [
+      "a system administrator",
+      { roles: ["SYSTEM_ADMIN"] },
+      [["결재", DECIDE], ["콘텐츠", ["스킬"]], ["운영", ["사용자", "그룹"]], ["기록", RECORDS]],
+    ],
+    [
+      "a user administrator",
+      { roles: ["USER_ADMIN"] },
+      [["결재", ["계정·그룹 결재"]], ["운영", ["사용자", "그룹"]], ["기록", ["처리 이력"]]],
+    ],
+    [
+      "a skill administrator",
+      { roles: ["SKILL_ADMIN"] },
+      [["결재", ["스킬 결재"]], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+    ],
+    ["an auditor", { roles: ["AUDITOR"] }, [["운영", ["그룹"]], ["기록", RECORDS]]],
+    [
+      "a group leader",
+      { leaderGroups: [{ id: "grp_1", name: "프론트엔드팀", isLeader: true }] },
+      [["결재", DECIDE], ["콘텐츠", ["스킬"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+    ],
+    [
+      "a user deputy",
+      { delegations: ["user"] },
+      [["결재", ["계정·그룹 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+    ],
+    [
+      "a skill deputy",
+      { delegations: ["skill"] },
+      [["결재", ["스킬 결재"]], ["운영", ["그룹"]], ["기록", ["처리 이력"]]],
+    ],
+    ["a user with no permission", {}, [["운영", ["그룹"]]]],
+  ])("shows %s only the menu groups holding a permitted screen, in order", (_who, account, groups) => {
+    const { client } = fakeApi();
+    render(<App client={client} initialAdmin={{ ...adminWith(), ...account }} />);
+
+    expect(menuGroups()).toEqual(groups);
+  });
+
+  it("keeps the same groups on a rail that floats open from the strip", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      media: "(max-width: 1199px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     const { client } = fakeApi();
     render(<App client={client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
 
-    expect(menuLabels()).toEqual([
-      "계정·그룹 결재",
-      "스킬 결재",
-      "스킬",
-      "감사 로그",
-      "사용자",
-      "그룹",
-      "처리 이력",
-    ]);
-    expect(screen.getByText("결재함")).toBeTruthy();
-    expect(screen.queryByText("접근 통제")).toBeNull();
+    fireEvent.focus(screen.getByRole("button", { name: "사이드바 열기" }));
+    await screen.findByRole("navigation", { name: "관리 메뉴" });
+    expect(menuGroups().map(([name]) => name)).toEqual(["결재", "콘텐츠", "운영", "기록"]);
+  });
+
+  it("draws users as one person and groups as several", () => {
+    const { client } = fakeApi();
+    render(<App client={client} initialAdmin={adminWith("SYSTEM_ADMIN")} />);
+
+    const icon = (name: string) => screen.getByRole("button", { name }).querySelector("svg");
+    expect(icon("사용자")?.classList.contains("lucide-user-round")).toBe(true);
+    expect(icon("그룹")?.classList.contains("lucide-users-round")).toBe(true);
   });
 
   it("shows the server's exact pending count, also on a rail that floats open from the strip", async () => {
@@ -314,7 +375,7 @@ describe("Approval inbox navigation", () => {
     const { client, calls } = fakeApi({ pending: 5 });
     render(<App client={client} initialAdmin={adminWith("AUDITOR")} />);
 
-    expect(menuLabels()).toEqual(["감사 로그", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["그룹", "처리 이력", "감사 로그"]);
     fireEvent.click(screen.getByRole("button", { name: "처리 이력" }));
     fireEvent.click(await screen.findByText("(alice.kim)"));
     // Without access to the user screen, the flow stays here.

@@ -1210,7 +1210,7 @@ async fn test_grp_004_multi_group_skill_independent_review_and_version_isolation
 }
 
 /// TEST-GRP-005: Open contributor cannot alter skill scope; group leader has scoped access to
-/// `콘텐츠 통제 > 스킬` and can toggle only their own group; leader history is strictly isolated.
+/// `콘텐츠 > 스킬` and can toggle only their own group; leader history is strictly isolated.
 #[tokio::test]
 async fn test_grp_005_leader_scope_control_and_open_contributor_scope_lock() {
     let (server, admin, alice, bob) = world().await;

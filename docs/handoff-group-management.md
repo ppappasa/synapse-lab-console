@@ -18,11 +18,11 @@
 ## 3. 확정된 설계 결정 요약
 
 1. **콘솔 디자인 시안**: **시안 A (표준 원장 + 인라인 인스펙터)** 확정. 기존 `사용자`·`스킬` 화면과 동일한 3단 레이아웃·토큰 사용.
-2. **사이드바 결재함 2메뉴 상한 원칙 (기준 2)**:
-   - 추후 아티팩트·룰·설계문서 추가 시에도 사이드바 결재함이 늘어나지 않도록 결재함을 **2개 축**으로 고정한다:
+2. **사이드바 결재 2메뉴 상한 원칙 (기준 2)**:
+   - 추후 아티팩트·룰·설계문서 추가 시에도 사이드바 결재 메뉴가 늘어나지 않도록 `결재` 그룹을 **2개 축**으로 고정한다:
      - **`계정·그룹 결재`** *(기존 `사용자 결재` 확장: 가입 신청 · 재신청 · 계정 폐기 · 그룹 생성 · 그룹 삭제 통합)*
      - **`스킬 결재`** *(공유 자료 축; 추후 아티팩트·룰·문서 추가 시 `배포 결재`로 확장)*
-   - `운영` 메뉴 순서: `사용자` → **`그룹`** (`UsersRound` 아이콘) → `처리 이력`
+   - `운영` 메뉴 순서: `사용자` → **`그룹`** (`UsersRound` 아이콘). `처리 이력`은 `감사 로그`와 함께 `기록` 그룹에 둔다(이슈 #140)
 3. **그룹 및 리더 규칙**:
    - 다중 소속(`users` ↔ `groups` M:N) 및 1명의 다중 그룹 리더 겸임 허용.
    - **그룹별 리더는 최대 1명 고정**.
@@ -33,7 +33,7 @@
    - 직접 생성/삭제/최초 리더 지정은 관리자(`SYSTEM_ADMIN`, `USER_ADMIN`)만 가능.
    - 일반 사용자는 콘솔 `운영 > 그룹`에서 **`그룹 생성 요청`** (요청 시 본인 리더 지정 희망 여부 선택 가능; 미지정 요청 시 리더 없이 생성 후 관리자 추후 지정).
    - 그룹 리더는 자기 그룹에 대해 **`그룹 삭제 요청`** 가능.
-   - 두 요청 모두 `SYSTEM_ADMIN`/`USER_ADMIN`이 `결재함 > 계정·그룹 결재`에서 승인·반려.
+   - 두 요청 모두 `SYSTEM_ADMIN`/`USER_ADMIN`이 `결재 > 계정·그룹 결재`에서 승인·반려.
 5. **회원가입 그룹 선택 & 리더의 사용자 결재**:
    - `/signup`, `/signup/resubmit`에서 서버 그룹 목록을 받아 **단일 그룹 선택 또는 `미지정`** (재신청 시 변경 가능).
    - 선택한 그룹에 리더가 있으면 해당 그룹 리더가 `계정·그룹 결재`에서 승인·반려·일괄 승인. 미지정이거나 리더 없는 그룹은 글로벌 관리자가 결재. 승인 시 해당 그룹에 자동 편입.
@@ -52,7 +52,7 @@
 | **G1** | DB 마이그레이션 (`0028_groups.sql`) 및 업그레이드 테스트 작성 | `server/crates/storage/migrations/0028_groups.sql`, `server/crates/storage/tests/upgrade_groups.rs` |
 | **G2** | 도메인 규칙(`synapse-lab-domain`), `utoipa` DTO 갱신, `contract/openapi.json` & `console/src/generated/api.ts` 재생성 | `server/crates/domain/src/lib.rs`, `server/crates/api/src/dto.rs`, `openapi.rs`, `contract/openapi.json` |
 | **G3** | 백엔드 구현: `AdminAuth` 확장(모든 `ACTIVE` 로그인 + `leader_group_ids`/`member_group_ids`), `groups` 핸들러, `approvals` 통합 큐·스코핑, `admin_skills`·`skills` 그룹별 결재/가시성/범위 변경, `user_auth` 가입 그룹 처리, `delegation` 리더 보호, 계약 테스트 | `server/crates/api/src/auth_extractors.rs`, `delegation.rs`, `handlers/{groups,admin,approvals,admin_skills,skills,user_auth,admin_user_deletions}.rs`, `tests/contract/tests/` |
-| **G4** | 콘솔 & 가입 페이지 UI: `GroupsPanel`(시안 A), `App.tsx` 사이드바(`계정·그룹 결재`, `그룹`, 리더용 `스킬`) 및 통합 결재함, `SkillReviewPanel`·`SkillsPanel` 그룹별 결재/범위 편집, `SignupPage` 그룹 선택, `lib/i18n.ts` 한/영 문구, Vitest + CSP 검사 | `console/src/{App.tsx,components/GroupsPanel.tsx,components/SkillReviewPanel.tsx,components/SkillsPanel.tsx,signup/SignupPage.tsx,lib/i18n.ts}`, `console/src/*.test.tsx` |
+| **G4** | 콘솔 & 가입 페이지 UI: `GroupsPanel`(시안 A), `App.tsx` 사이드바(`계정·그룹 결재`, `그룹`, 리더용 `스킬`) 및 통합 결재 화면, `SkillReviewPanel`·`SkillsPanel` 그룹별 결재/범위 편집, `SignupPage` 그룹 선택, `lib/i18n.ts` 한/영 문구, Vitest + CSP 검사 | `console/src/{App.tsx,components/GroupsPanel.tsx,components/SkillReviewPanel.tsx,components/SkillsPanel.tsx,signup/SignupPage.tsx,lib/i18n.ts}`, `console/src/*.test.tsx` |
 | **G5** | 전체 검증, `TESTS.md` (`TEST-GRP-*`) 및 필요 시 `docs/adr/0045-*.md` 작성 | `TESTS.md`, `docs/adr/`, `tools/linked-client-sim/` |
 
 > **참고**: 기존 테스트 중 `"사용자 결재"` 라벨을 단언하는 테스트(`console/src/App.test.tsx`, `ApprovalInbox.test.tsx`, `UserDeletion.test.tsx`)는 `계정·그룹 결재`로 갱신이 필요하다.
@@ -63,7 +63,7 @@
 
 1. **다중 그룹 부분 승인 후 버전 교착 방지**: `v1`이 어느 1개 그룹이라도 승인되어 `ACTIVE`가 되면 새 버전 `v2` 예약을 허용(`409 skill_review_pending` 미차단)하고, `v2` 확정 시 이전 버전의 `PENDING` 그룹 리뷰는 자동 `WITHDRAWN` 처리한다.
 2. **버전 × 그룹 단위 가시성 격리**: `skills.visibility = 'groups'`일 때 사용자 API(`/v1/synapse-lab/skills*`)는 `ACTIVE` 버전이라도 호출자 소속 그룹에 대해 `skill_version_group_reviews.status = 'APPROVED'`인 버전만 반환·전달해야 한다(A 승인·B 반려 시 B 사용자에게 `v2` 노출 금지).
-3. **그룹 리더용 `스킬` 화면 스코핑**: 배포된 스킬의 범위 변경을 위해 리더에게 `콘텐츠 통제 > 스킬` 메뉴를 열되, 리더 그룹이 포함된 스킬만 조회되고 본인 그룹의 포함/제외만 조작할 수 있어야 한다(차단·소유자 변경·삭제 `403`).
+3. **그룹 리더용 `스킬` 화면 스코핑**: 배포된 스킬의 범위 변경을 위해 리더에게 `콘텐츠 > 스킬` 메뉴를 열되, 리더 그룹이 포함된 스킬만 조회되고 본인 그룹의 포함/제외만 조작할 수 있어야 한다(차단·소유자 변경·삭제 `403`).
 4. **그룹 리더의 PII·이력 격리**: 글로벌 역할·대리자 없는 그룹 리더의 `계정·그룹 결재`, `GET /users/{id}`, `POST /users/{id}/contact`, `GET /approvals/history*`, `스킬 평문 열람`은 `leader_group_ids` 대상만으로 제한하고 타 그룹·미지정 대상 접근은 `403` 처리한다.
 5. **`open` 기여 정책([ADR-0017](adr/0017-contribution-policy-and-publisher-based-visibility.md)) 범위 고정**: 비소유자 기여자가 새 버전을 올릴 때는 기존 스킬의 배포 범위를 변경할 수 없다.
 6. **`USER_ADMIN`의 리더 계정 수정 차단**: `require_may_modify_tx`에서 그룹 리더 계정에 대한 `USER_ADMIN`의 비밀번호 초기화·정보변경·세션종료를 차단(`403 privilege_escalation_forbidden`)한다(리더가 가진 스킬 결재 권한으로의 권한 상승 방지). 또한 그룹 삭제 시 남은 허용 그룹이 0개가 된 스킬은 절대 `org`로 풀지 않고 빈 스코프(미배포) 상태로 보호한다.

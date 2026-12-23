@@ -48,7 +48,7 @@ The admin console (`/console`) is an embedded static React SPA served directly b
     - Executable script present → `Terminal` (`--status-warn`)
     - HPKE key issuance audit → `KeyRound` (`--status-info`)
 - **Enterprise governance shell**:
-  - Left rail: brand mark, grouped navigation (`결재함` / `콘텐츠 통제` / `운영`; see `docs/design-console.md` §3), bottom admin session footer with theme toggle & logout.
+  - Left rail: brand mark, grouped navigation (`결재` / `콘텐츠` / `운영` / `기록`; see `docs/design-console.md` §3), bottom admin session footer with theme toggle & logout.
   - Main sheet: page header (`h1` + one-line description + optional secondary bulk action), unified 4-column telemetry ribbon (no shadowed KPI cards), toolbar (search with IME guard + status filter), and split ledger + right inspector.
 - **Copy & motion discipline**:
   - No ALL-CAPS eyebrow labels, no decorative em-dashes (`—`), no trailing `→` arrows on buttons, no `01/02/03` numbering for non-sequential items.
