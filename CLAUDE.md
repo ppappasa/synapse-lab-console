@@ -58,10 +58,12 @@ Read these before designing or implementing features:
 | Auth, sessions, RBAC, crypto, archive parsing | `be-security-custom` |
 | Admin console React/TS/Tailwind/CSP UI | `ui-admin-custom` |
 | Visual design direction, typography, UI copy | `ui-design-anthropic` (selected for Proposal 1; `docs/design-console.md`) |
+| Layout, typography, colour, motion, accessibility and copy checks | `better-layout`, `better-typography` and the other `better-*` skills |
+| shadcn/ui composition rules (reference only; the library is not installed) | `shadcn` |
 | OpenAPI boundary & client/server sync | `be-api-ecc` |
 | Test registry, coverage & stage sign-off | `test-registry-ecc` |
 | Architectural trade-offs & D1–D22 decisions | `doc-adr-ecc` |
 | Scoping new capabilities / Phase 2 specs | `doc-capability-ecc` |
 
-> Skill folders are named `{area}-{topic}-{source}` (`.claude/skills/README.md`). `ui-admin-custom` and `docs/architecture.md` §4.6 win over any `ui-design-anthropic` guidance.
-> Do not edit the `*-ecc`, `*-anthropic` or `*-google` skills (see the `*-NOTICE.md` files in `.claude/skills/`); put project rules in the `*-custom` skills or this file.
+> Skill folders are named `{area}-{topic}-{source}` (`.claude/skills/README.md`). `ui-admin-custom` and `docs/architecture.md` §4.6 win over any `ui-design-anthropic`, `better-*` or `shadcn` guidance.
+> Do not edit the `*-ecc`, `*-anthropic` or `*-google` skills, or the ones kept under their upstream names (`better-*`, `shadcn` and others; see the `*-NOTICE.md` files in `.claude/skills/`); put project rules in the `*-custom` skills or this file.
