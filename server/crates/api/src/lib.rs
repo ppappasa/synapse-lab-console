@@ -6,6 +6,7 @@ pub mod client_ip;
 pub mod console_assets;
 mod contact;
 mod delegation;
+mod denial_audit;
 pub mod dto;
 pub mod entry_limit;
 pub mod error;
@@ -661,6 +662,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/console/", get(console_assets::console_asset))
         .route("/console/*path", get(console_assets::console_asset))
         .fallback(fallback_not_found)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            denial_audit::record_denials,
+        ))
         .layer(SetResponseHeaderLayer::overriding(
             HeaderName::from_static("content-security-policy"),
             csp,

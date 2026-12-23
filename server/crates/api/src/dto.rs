@@ -1742,6 +1742,10 @@ pub struct AuditLogItemDto {
     /// account was deleted (its login ID then is a tombstone).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_login_id: Option<String>,
+    /// The actor's name, shown with the login ID. Absent when `actorLoginId` is, or the account has
+    /// no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_name: Option<String>,
     pub action: String,
     pub target_type: String,
     #[serde(default)]

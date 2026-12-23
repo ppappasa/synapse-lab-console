@@ -133,9 +133,15 @@ impl From<DomainError> for ApiError {
     }
 }
 
+/// The code of an error response, left on it for the layers above (ADR-0058).
+#[derive(Debug, Clone)]
+pub(crate) struct ErrorCode(pub String);
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let code = ErrorCode(self.body.code.clone());
         let mut resp = (self.status, Json(self.body)).into_response();
+        resp.extensions_mut().insert(code);
         if let Some(secs) = self.retry_after_seconds {
             if let Ok(val) = HeaderValue::from_str(&secs.to_string()) {
                 resp.headers_mut()

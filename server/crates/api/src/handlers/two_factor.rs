@@ -101,10 +101,8 @@ pub async fn v1_two_factor_device_get(
         registered: device.is_some(),
         device_name: device.as_ref().map(|d| d.name.clone()),
         registered_at: device.map(|d| format_unix_utc(d.registered_at)),
-        reset_request: pending.map(|(id, requested_at)| TwoFactorResetRequestState {
-            id,
-            requested_at,
-        }),
+        reset_request: pending
+            .map(|(id, requested_at)| TwoFactorResetRequestState { id, requested_at }),
     }))
 }
 
@@ -148,7 +146,14 @@ pub async fn v1_two_factor_device_register(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&body.current_password, hash_ref) {
-        record_failed_login_attempt(&state, &auth.user_id, now).await?;
+        record_failed_login_attempt(
+            &state,
+            &auth.user_id,
+            now,
+            Some(&auth.user_id),
+            "auth.password_check",
+        )
+        .await?;
         return Err(ApiError::unauthorized(
             "invalid_credentials",
             "Current password is incorrect",

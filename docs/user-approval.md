@@ -258,6 +258,17 @@ session = { accessToken, refreshToken, expiresAt /* epoch ms */ }
 | 설정 | 가입 항목, 약관(버전별 작성·편집·배포·삭제), 비밀번호 정책, 가입 접수 중지, 자동 삭제 여부와 보존 기간, 대리 승인자 지정, 내 계정 화면(프로필·아바타·권한·활동 목록, 내 비밀번호 변경, 모든 콘솔 계정) |
 | 감사 로그 | 행위자·대상·기간 검색 (내보내기는 이후 단계, [architecture.md](architecture.md) 8장) |
 
+**거부된 시도의 기록**([ADR-0058](adr/0058-audit-refused-attempts.md)). 접속 IP는 남기지 않는다.
+
+| 일 | 감사 행위 | 결과 | 범위 |
+|---|---|---|---|
+| 있는 계정의 틀린 로그인 비밀번호 | `admin.login`(콘솔), `auth.login`(앱) | `FAILURE` | 콘솔은 계정+접속 주소당 15분에 5건까지(주소는 메모리에서만 센다). 앱은 연속 실패 횟수와 잠김 여부를 남긴다 |
+| 같은 횟수에 세는 다른 비밀번호 확인(재신청, 활성화 요청, 비밀번호 변경, 기기 등록) | `auth.password_check` | `FAILURE` | 연속 실패 횟수와 잠김 여부 |
+| 계정이 잠기는 순간 | `auth.locked` | `FAILURE` | 잠길 때마다 1건 |
+| 로그인한 호출자의 `403` | `access.denied` | `DENIED` | 라우트 형태·메서드·오류 코드만. 같은 호출자·라우트·메서드·코드는 10분에 1건 |
+
+없는 아이디, 잠긴 동안의 `429`, 입력한 비밀번호·아이디·본문은 남기지 않는다.
+
 ### 처리 이력
 
 목록은 **처리 1건이 1행**이며 최신 순이다. 열은 `종류`(사용자·스킬, 각 메뉴의 아이콘과 글자), `처리`(상태 아이콘과 글자), `대상`(사용자는 처리자와 같은 `이름(아이디)`, 이름이 없으면 아이디만, 삭제된 사용자는 `삭제된 사용자`, 스킬은 번들 이름), `처리 시각` 순이다. 처리자, 사유, 스킬 게시자는 상세 패널에서 본다. 행을 선택하면 우측 상세 패널에 선택한 처리의 내용을 보여 준다. 대상의 전체 흐름은 사용자·스킬 상세 패널에서 본다([ADR-0016](adr/0016-signup-submissions-in-decision-history.md)).
@@ -568,7 +579,7 @@ session = { accessToken, refreshToken, expiresAt /* epoch ms */ }
 | PATCH `/terms/{id}` | 배포 전 약관 편집 `{version, text, revision}`. 배포한 약관은 `409 terms_not_editable`. 감사 `terms.update`(이전·새 이름, 본문 변경 여부) |
 | POST `/terms/{id}/publish` | 배포 `{revision}`. 같은 트랜잭션에서 배포 순번 `seq`(최대값 + 1)를 부여하고 배포 중이던 약관을 이력으로 옮긴다. 배포 전 약관만 가능(`409 terms_not_publishable`). 감사 `terms.publish` |
 | DELETE `/terms/{id}` | 삭제 `{revision, reason}`. 배포 전·이력 약관만 가능, 배포 중이면 `409 terms_published`. 감사 `terms.delete`. 동의 기록의 본문 사본은 남는다 |
-| GET `/audit-logs?actor=&target=&outcome=&q=&from=&to=&cursor=` | 감사 로그. `outcome`은 `success`(성공) 또는 `other`(성공 외), `q`는 행위자 아이디 또는 대상 ID. 시각 조건은 `YYYY-MM-DDTHH:MM:SSZ` 형식만 받는다 |
+| GET `/audit-logs?actor=&target=&outcome=&q=&from=&to=&cursor=` | 감사 로그. 항목에는 행위자의 `actorLoginId`와 `actorName`이 함께 오고(삭제된 계정은 둘 다 생략) 콘솔은 `이름(아이디)`로 적는다. `outcome`은 `success`·`failure`·`denied`·`revoked`, `q`는 행위자의 아이디·이름, 대상 ID 또는 대상의 이름(계정의 아이디·이름, 스킬, 그룹)을 찾는다(삭제된 계정의 이름은 제외). 시각 조건은 `YYYY-MM-DDTHH:MM:SSZ` 형식만 받는다 |
 | GET `/system/status` | 용량, 서버 버전, 백업 상태, 마스터 키 상태 |
 
 상태·정보를 바꾸는 요청은 모두 `version`을, 반려·철회·삭제·버전 차단은 `reason`도 포함한다. 약관은 이름이 `version`이므로 잠금 값을 `revision`이라 부른다.

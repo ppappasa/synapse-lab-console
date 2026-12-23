@@ -91,6 +91,7 @@ import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
 import { IntegrationSettings } from "./components/IntegrationSettings";
 import { TwoFactorSettings } from "./components/TwoFactorSettings";
+import { ActorName } from "./components/ActorName";
 import { ReactivationDetail } from "./components/ReactivationDetail";
 import { DeviceResetDetail } from "./components/DeviceResetDetail";
 import { RecoveryRequestDetail } from "./components/RecoveryRequestDetail";
@@ -406,7 +407,7 @@ function Console({
   });
   const [auditSearch, setAuditSearch] = useState("");
   const [auditFilters, setAuditFilters] = useState<{
-    outcome: "" | "success" | "other";
+    outcome: "" | "success" | "failure" | "denied" | "revoked";
     q: string;
     period: Period;
   }>({ outcome: "", q: "", period: AUDIT_DEFAULT_PERIOD });
@@ -3117,7 +3118,9 @@ function Console({
                   options={[
                     { value: "", label: t.audit.outcomeAll },
                     { value: "success", label: t.audit.outcomeSuccess },
-                    { value: "other", label: t.audit.outcomeOther },
+                    { value: "failure", label: t.audit.outcomeFailure },
+                    { value: "denied", label: t.audit.outcomeDenied },
+                    { value: "revoked", label: t.audit.outcomeRevoked },
                   ]}
                   onChange={(outcome) => setAuditFilters((f) => ({ ...f, outcome }))}
                 />
@@ -3188,8 +3191,16 @@ function Console({
                                   <td className="px-4 py-2.5 font-mono text-[var(--text-primary)]">
                                     {log.action}
                                   </td>
-                                  <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
-                                    {log.actorLoginId ?? log.actorId ?? "-"}
+                                  <td className="px-4 py-2.5 text-[var(--text-secondary)]">
+                                    {log.actorLoginId ? (
+                                      <ActorName
+                                        actorLoginId={log.actorLoginId}
+                                        actorName={log.actorName}
+                                        lang={language}
+                                      />
+                                    ) : (
+                                      <span className="font-mono">{log.actorId ?? "-"}</span>
+                                    )}
                                   </td>
                                   <td className="px-4 py-2.5 font-mono text-[var(--text-secondary)]">
                                     {log.targetType}
@@ -3238,10 +3249,18 @@ function Console({
                             {selectedAudit.id}
                           </dd>
                           <dt className="text-[var(--text-muted)]">{t.audit.actorLabel}</dt>
-                          <dd className="break-all font-mono text-[var(--text-secondary)]">
-                            {selectedAudit.actorLoginId ?? selectedAudit.actorId ?? "-"}
+                          <dd className="break-all text-[var(--text-secondary)]">
+                            {selectedAudit.actorLoginId ? (
+                              <ActorName
+                                actorLoginId={selectedAudit.actorLoginId}
+                                actorName={selectedAudit.actorName}
+                                lang={language}
+                              />
+                            ) : (
+                              <span className="font-mono">{selectedAudit.actorId ?? "-"}</span>
+                            )}
                             {selectedAudit.actorLoginId && selectedAudit.actorId ? (
-                              <span className="block text-[11px] text-[var(--text-muted)]">
+                              <span className="block font-mono text-[11px] text-[var(--text-muted)]">
                                 {selectedAudit.actorId}
                               </span>
                             ) : null}

@@ -12,6 +12,7 @@ use synapse_lab_crypto::{generate_prefixed_id, hash_token};
 use synapse_lab_domain::{format_unix_utc, AdminRole, DelegateKind};
 
 use crate::delegation::active_delegations;
+use crate::denial_audit::note_caller;
 use crate::dto::AdminSettingsDto;
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -248,6 +249,7 @@ impl FromRequestParts<Arc<AppState>> for AppAuth {
             ));
         }
 
+        note_caller(parts, &user_id);
         Ok(Self {
             session_id,
             user_id,
@@ -377,6 +379,9 @@ async fn authenticate_admin(
             "Admin session has expired",
         ));
     }
+
+    // Named before the CSRF check, so a request refused there is on record too.
+    note_caller(parts, &user_id);
 
     // Enforce CSRF token header on all mutating requests.
     if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) {

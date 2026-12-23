@@ -52,6 +52,9 @@ pub enum Entry {
     PasswordRecoverySms,
     LoginIdRecoverySms,
     PasswordRecoverySmsCode,
+    /// Not a door: how many wrong console passwords are written to the audit log, counted per
+    /// account and address (ADR-0058). Going over it only stops the record.
+    ConsoleFailureRecord,
 }
 
 impl Entry {
@@ -71,6 +74,7 @@ impl Entry {
             Entry::PasswordRecoverySms => "password_recovery_sms",
             Entry::LoginIdRecoverySms => "login_id_recovery_sms",
             Entry::PasswordRecoverySmsCode => "password_recovery_sms_code",
+            Entry::ConsoleFailureRecord => "console_failure_record",
         }
     }
 }
@@ -115,6 +119,7 @@ pub fn default_rule(entry: Entry, scope: Scope) -> Option<Rule> {
         (Entry::Resubmit, Scope::LoginId) => rule(10, HOUR),
         (Entry::Resubmit, Scope::All) => rule(600, HOUR),
         (Entry::AppLogin | Entry::ConsoleLogin, Scope::Ip) => rule(50, 10 * MINUTE),
+        (Entry::ConsoleFailureRecord, Scope::Ip) => rule(5, 15 * MINUTE),
         (
             Entry::PasswordRecovery
             | Entry::LoginIdRecovery

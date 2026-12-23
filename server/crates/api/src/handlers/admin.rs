@@ -134,7 +134,7 @@ pub async fn admin_auth_login(
     {
         return Err(refuse(&state, Entry::ConsoleLogin, &client, blocked).await);
     }
-    let result = admin_login_checked(state.clone(), req).await;
+    let result = admin_login_checked(state.clone(), &client, req).await;
     if matches!(&result, Err(e) if e.body.code == "invalid_credentials") {
         state.entry_limiter.record_failure(
             state.clock.now_unix(),
@@ -147,6 +147,7 @@ pub async fn admin_auth_login(
 
 async fn admin_login_checked(
     state: Arc<AppState>,
+    client: &ClientIp,
     req: AdminLoginRequest,
 ) -> Result<axum::response::Response, ApiError> {
     let now_unix = state.clock.now_unix();
@@ -192,6 +193,7 @@ async fn admin_login_checked(
         .as_deref()
         .unwrap_or(state.dummy_password_hash.as_str());
     if !verify_password(&req.password, hash_ref) {
+        record_console_login_failure(&state, client, &user_id, now_unix).await?;
         return Err(ApiError::unauthorized(
             "invalid_credentials",
             "Invalid login ID or password",
@@ -313,6 +315,45 @@ async fn admin_login_checked(
         Json(body),
     )
         .into_response())
+}
+
+/// Audits one wrong password at the console. The console has no account lock (ADR-0052), so
+/// what stops the never deleted log from growing is a cap of five records per account and address
+/// in 15 minutes (ADR-0058). The address is only counted in memory, never stored.
+async fn record_console_login_failure(
+    state: &AppState,
+    client: &ClientIp,
+    user_id: &str,
+    now_unix: i64,
+) -> Result<(), ApiError> {
+    let counted_as = format!("{user_id} {}", client.key());
+    if state
+        .entry_limiter
+        .admit(now_unix, Entry::ConsoleFailureRecord, &counted_as, None)
+        .is_err()
+    {
+        return Ok(());
+    }
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|_| ApiError::internal("begin console login failure tx"))?;
+    record_audit_tx(
+        &mut tx,
+        now_unix,
+        None,
+        "admin.login",
+        "user",
+        Some(user_id),
+        None,
+        "FAILURE",
+        None,
+    )
+    .await?;
+    tx.commit()
+        .await
+        .map_err(|_| ApiError::internal("commit console login failure"))
 }
 
 /// Logs out the current admin session and clears the session cookie.
@@ -3572,13 +3613,31 @@ pub struct AuditLogsQuery {
 }
 
 /// The audit list's filters; the list and its total share them. `a` is the acting account.
+/// The search matches what the list shows: the actor's login ID and name, the target ID, and what
+/// the target is called (an account's login ID and name, a skill, a group or a requested group). A
+/// deleted account has no name to find.
 const AUDIT_FILTERS: &str = r#"(?1 IS NULL OR l.actor_id = ?1)
              AND (?2 IS NULL OR l.target_id = ?2)
              AND (?3 IS NULL OR l.created_at >= ?3)
              AND (?4 IS NULL OR l.created_at <= ?4)
-             AND (?5 IS NULL OR (?5 = 'success') = (l.result = 'SUCCESS'))
+             AND (?5 IS NULL OR l.result = ?5)
              AND (?6 IS NULL OR LOWER(COALESCE(a.login_id, '')) LIKE ?6
-                  OR LOWER(COALESCE(l.target_id, '')) LIKE ?6)"#;
+                  OR (a.status != 'DELETED' AND LOWER(COALESCE(a.name, '')) LIKE ?6)
+                  OR LOWER(COALESCE(l.target_id, '')) LIKE ?6
+                  OR (l.target_type = 'user' AND EXISTS(
+                        SELECT 1 FROM users t WHERE t.id = l.target_id AND t.status != 'DELETED'
+                           AND (LOWER(t.login_id) LIKE ?6 OR LOWER(COALESCE(t.name, '')) LIKE ?6)))
+                  OR (l.target_type = 'skill' AND EXISTS(
+                        SELECT 1 FROM skills s WHERE s.id = l.target_id AND LOWER(s.name) LIKE ?6))
+                  OR (l.target_type = 'skill_version' AND EXISTS(
+                        SELECT 1 FROM skill_versions v JOIN skills s ON s.id = v.skill_id
+                         WHERE v.id = l.target_id AND LOWER(s.name) LIKE ?6))
+                  OR (l.target_type = 'group' AND EXISTS(
+                        SELECT 1 FROM groups g WHERE g.id = l.target_id AND LOWER(g.name) LIKE ?6))
+                  OR (l.target_type = 'group_request' AND EXISTS(
+                        SELECT 1 FROM group_requests r LEFT JOIN groups g ON g.id = r.group_id
+                         WHERE r.id = l.target_id
+                           AND LOWER(COALESCE(r.requested_name, g.name, '')) LIKE ?6)))"#;
 
 #[utoipa::path(
     get,
@@ -3589,8 +3648,8 @@ const AUDIT_FILTERS: &str = r#"(?1 IS NULL OR l.actor_id = ?1)
         ("target" = Option<String>, Query, description = "Target ID"),
         ("from" = Option<String>, Query, description = "Earliest time, `YYYY-MM-DDTHH:MM:SSZ`"),
         ("to" = Option<String>, Query, description = "Latest time, `YYYY-MM-DDTHH:MM:SSZ`"),
-        ("outcome" = Option<String>, Query, description = "`success`, or `other` for every result but `SUCCESS`"),
-        ("q" = Option<String>, Query, description = "Actor login ID or target ID contains this text, ignoring case"),
+        ("outcome" = Option<String>, Query, description = "`success`, `failure`, `denied` or `revoked`"),
+        ("q" = Option<String>, Query, description = "The actor's login ID or name, the target ID or the target's name (an account's login ID or name, a skill, a group) contains this text, ignoring case"),
         ("cursor" = Option<String>, Query, description = "`nextCursor` of the previous page")
     ),
     responses(
@@ -3606,7 +3665,12 @@ pub async fn admin_audit_logs_list(
     admin.require_role(&[AdminRole::SystemAdmin, AdminRole::Auditor])?;
     let from = parse_timestamp(q.from.as_deref())?;
     let to = parse_timestamp(q.to.as_deref())?;
-    let outcome = parse_choice(q.outcome.as_deref(), &["success", "other"], "outcome")?;
+    let outcome = parse_choice(
+        q.outcome.as_deref(),
+        &["success", "failure", "denied", "revoked"],
+        "outcome",
+    )?
+    .map(str::to_ascii_uppercase);
     let q_like =
         q.q.as_deref()
             .map(str::trim)
@@ -3629,6 +3693,7 @@ pub async fn admin_audit_logs_list(
             Option<String>,
             Option<String>,
             Option<String>,
+            Option<String>,
         ),
     >(&format!(
         r#"SELECT l.id, l.created_at, l.actor_id, l.action, l.target_type, l.target_id,
@@ -3640,7 +3705,8 @@ pub async fn admin_audit_logs_list(
                       WHEN 'skill_version' THEN tvs.name || COALESCE(' v' || tv.version_number, '')
                       WHEN 'group' THEN tg.name
                       WHEN 'group_request' THEN COALESCE(tr.requested_name, trg.name)
-                  END
+                  END,
+                  CASE WHEN a.status = 'DELETED' THEN NULL ELSE NULLIF(a.name, '') END
            FROM audit_logs l
            LEFT JOIN users a ON a.id = l.actor_id
            LEFT JOIN users tu ON l.target_type = 'user' AND tu.id = l.target_id
@@ -3659,7 +3725,7 @@ pub async fn admin_audit_logs_list(
     .bind(&q.target)
     .bind(from)
     .bind(to)
-    .bind(outcome)
+    .bind(&outcome)
     .bind(&q_like)
     .bind(&cursor_created_at)
     .bind(&cursor_id)
@@ -3675,7 +3741,7 @@ pub async fn admin_audit_logs_list(
     .bind(&q.target)
     .bind(from)
     .bind(to)
-    .bind(outcome)
+    .bind(&outcome)
     .bind(&q_like)
     .fetch_one(&state.db)
     .await
@@ -3698,12 +3764,14 @@ pub async fn admin_audit_logs_list(
                 meta,
                 actor_login_id,
                 target_name,
+                actor_name,
             )| {
                 AuditLogItemDto {
                     id,
                     created_at,
                     actor_id,
                     actor_login_id,
+                    actor_name,
                     action,
                     target_type,
                     target_id,
