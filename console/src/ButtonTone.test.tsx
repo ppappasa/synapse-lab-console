@@ -181,6 +181,10 @@ describe("Status words and icons", () => {
       "DelegateSettings",
       "TermsSettings",
       "AccountSettings",
+      "FilterRuleSettings",
+      "IntegrationCard",
+      "IntegrationSettings",
+      "SmsSettings",
     ]) {
       expect(sources[`./components/${file}.tsx`], file).not.toMatch(/--status-|\bbtn-/);
     }

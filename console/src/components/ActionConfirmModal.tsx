@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { OctagonAlertIcon, TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ export interface ActionConfirmModalProps {
   children?: ReactNode;
   /** Holds the confirm button back until those choices are complete. */
   confirmBlocked?: boolean;
+  /** What has the focus on opening, for a form whose first field is among those choices. */
+  initialFocus?: RefObject<HTMLElement | null>;
   submitting: boolean;
   errorMessage?: string | null;
   lang?: ConsoleLanguage;
@@ -40,6 +42,7 @@ export function ActionConfirmModal({
   requireReauth = false,
   children,
   confirmBlocked = false,
+  initialFocus,
   submitting,
   errorMessage,
   lang = "ko",
@@ -81,7 +84,7 @@ export function ActionConfirmModal({
       busy={submitting}
       lang={lang}
       // Never the password: focusing it is what lets the browser fill it in.
-      initialFocus={requireReason ? reasonInput : undefined}
+      initialFocus={initialFocus ?? (requireReason ? reasonInput : undefined)}
       onClose={onCancel}
       footer={
         <>

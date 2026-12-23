@@ -112,6 +112,10 @@ async function openFilterRules(roles: ApiAdminRole[], api = fakeApi()) {
 
 const row = (id: string) => screen.getByTestId(`filter-rule-${id}`);
 
+/** The block and warn segments of a rule. */
+const choices = (id: string, name: string) =>
+  within(within(row(id)).getByRole("group", { name: `${name} 동작` })).getAllByRole("button");
+
 function confirmModal(reason: string) {
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("사유 (필수)"), {
@@ -136,15 +140,10 @@ describe("Settings > Filter rules", () => {
     // A built-in rule offers the allow-list and test only; there is no clone.
     expect(within(aws).getByRole("button", { name: "예외 편집" })).toBeTruthy();
     expect(within(aws).queryByRole("button", { name: "복제" })).toBeNull();
-    const radios = within(
-      within(aws).getByRole("radiogroup", { name: "AWS 액세스 키 ID 동작" })
-    ).getAllByRole("radio");
-    expect(radios.map((r) => r.textContent)).toEqual(["차단", "경고"]);
-    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(radios.every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
-    // Lower than before (16 px line + 2 px padding each side), closer to the switch beside it.
-    expect(radios[0].className).toContain("py-0.5");
-    expect(radios[0].className).toContain("leading-4");
+    const segments = choices("aws_access_key_id", "AWS 액세스 키 ID");
+    expect(segments.map((r) => r.textContent)).toEqual(["차단", "경고"]);
+    expect(segments.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(segments.every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
     const toggle = within(aws).getByRole("switch", {
       name: "AWS 액세스 키 ID 검사",
     });
@@ -175,10 +174,10 @@ describe("Settings > Filter rules", () => {
       name: "GitHub 토큰 검사",
     });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
-    const radios = within(github).getAllByRole("radio");
-    expect(radios.every((r) => (r as HTMLButtonElement).disabled)).toBe(true);
+    const segments = choices("github_token", "GitHub 토큰");
+    expect(segments.every((r) => (r as HTMLButtonElement).disabled)).toBe(true);
     // It shows what switching on will use: block for a built-in rule.
-    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(segments.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
 
     fireEvent.click(toggle);
     const dialog = confirmModal("다시 검사");
@@ -243,8 +242,8 @@ describe("Settings > Filter rules", () => {
 
   it("raising protection asks for a reason without the lowering warning", async () => {
     await openFilterRules(["SYSTEM_ADMIN"]);
-    const radios = within(row("custom_a")).getAllByRole("radio");
-    fireEvent.click(radios[0]);
+    const segments = choices("custom_a", "사내 도메인");
+    fireEvent.click(segments[0]);
     expect(within(screen.getByRole("dialog")).queryByRole("note")).toBeNull();
   });
 
@@ -374,8 +373,8 @@ describe("Settings > Filter rules", () => {
     ).toEqual(["계정", "콘솔 표시", "로그인 세션", "필터 규칙"]);
     // No note says so; the disabled controls show it.
     expect(screen.queryByText(/조회만 할 수 있습니다/)).toBeNull();
-    for (const radio of within(row("aws_access_key_id")).getAllByRole("radio")) {
-      expect((radio as HTMLButtonElement).disabled).toBe(true);
+    for (const segment of choices("aws_access_key_id", "AWS 액세스 키 ID")) {
+      expect((segment as HTMLButtonElement).disabled).toBe(true);
     }
     expect(
       (within(row("aws_access_key_id")).getByRole("switch") as HTMLButtonElement).disabled

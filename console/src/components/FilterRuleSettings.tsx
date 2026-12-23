@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -19,6 +30,8 @@ import { ActionConfirmModal } from "./ActionConfirmModal";
 import { BusyButton } from "./BusyButton";
 import { FilterMenu } from "./FilterMenu";
 import { InfoTip } from "./InfoTip";
+import { SegmentedControl } from "./SegmentedControl";
+import { SettingsCard, SettingsSection } from "./SettingsList";
 import { ToggleSwitch } from "./ToggleSwitch";
 
 export interface FilterRuleSettingsProps {
@@ -30,7 +43,7 @@ export interface FilterRuleSettingsProps {
 }
 
 /** What a rule that is on does; off is the switch beside them. */
-const CHOICES: ApiSecretScanAction[] = ["REJECT", "WARN"];
+const CHOICES = ["REJECT", "WARN"] as const;
 const STRENGTH: Record<ApiSecretScanAction, number> = {
   REJECT: 2,
   WARN: 1,
@@ -39,14 +52,6 @@ const STRENGTH: Record<ApiSecretScanAction, number> = {
 
 /** Catches a password assignment only when it carries a value (no `${…}`, `<…>` or blank). */
 export const PASSWORD_REGEX_EXAMPLE = `(?i)password\\s*[:=]\\s*["']?[^\\s"'$<]{6,}`;
-
-/** Shared look of inputs and selects. Each use sets its own width. */
-const INPUT =
-  "rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-2.5 py-1.5 text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
-const BUTTON =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
-const QUIET =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] px-1.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40";
 
 interface Draft {
   mode: "add" | "edit";
@@ -264,14 +269,17 @@ export function FilterRuleSettings({
 
   function renderRule(rule: SecretScanRuleDto) {
     const open = expanded === rule.id;
+    const Chevron = open ? ChevronDown : ChevronRight;
     return (
-      <li key={rule.id} className="px-4 py-3.5" data-testid={`filter-rule-${rule.id}`}>
+      <li
+        key={rule.id}
+        className="flex flex-col gap-2 px-4 py-3.5"
+        data-testid={`filter-rule-${rule.id}`}
+      >
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                {rule.name}
-              </span>
+              <span className="font-medium">{rule.name}</span>
               {rule.kind === "CUSTOM" && (
                 <Badge variant="outline">
                   {t.matchTypes[rule.matchType]} ·{" "}
@@ -279,11 +287,9 @@ export function FilterRuleSettings({
                 </Badge>
               )}
             </div>
-            {rule.description && (
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{rule.description}</p>
-            )}
+            {rule.description && <p className="text-muted-foreground">{rule.description}</p>}
             {rule.kind === "CUSTOM" && (
-              <code className="mt-1 block whitespace-pre-wrap break-all font-mono text-[11.5px] text-[var(--text-secondary)]">
+              <code className="font-mono break-all whitespace-pre-wrap text-muted-foreground">
                 {rule.pattern}
               </code>
             )}
@@ -295,22 +301,20 @@ export function FilterRuleSettings({
             onChoose={(to) => choose({ type: "action", rule, to })}
           />
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          <button type="button" aria-expanded={open} onClick={() => toggle(rule)} className={QUIET}>
-            {open ? (
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{open ? t.hideDetails : canEdit ? t.editExceptions : t.viewExceptions}</span>
+        {/* Pulled left so that the words, not the padding, line up with the rule's name. */}
+        <div className="-ml-2 flex flex-wrap items-center gap-1">
+          <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => toggle(rule)}>
+            <Chevron data-icon="inline-start" aria-hidden="true" />
+            {open ? t.hideDetails : canEdit ? t.editExceptions : t.viewExceptions}
             {rule.allow.length > 0 && (
-              <span className="tabular-nums text-[var(--text-muted)]">({rule.allow.length})</span>
+              <span className="text-muted-foreground tabular-nums">({rule.allow.length})</span>
             )}
-          </button>
+          </Button>
           {canEdit && rule.kind === "CUSTOM" && (
             <>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() =>
                   openEditor({
@@ -324,66 +328,64 @@ export function FilterRuleSettings({
                     action: rule.action,
                   })
                 }
-                className={QUIET}
               >
                 {t.edit}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 disabled={busy}
+                aria-label={t.remove}
+                title={t.remove}
                 onClick={() => choose({ type: "delete", rule })}
-                className={`${QUIET} text-[var(--status-danger)]`}
               >
-                {t.remove}
-              </button>
+                <Trash2 aria-hidden="true" />
+              </Button>
             </>
           )}
         </div>
         {open && (
-          <div className="mt-3 space-y-4 rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface-subtle)] p-3">
-            <AllowListEditor
-              entries={allowDraft}
-              disabled={!canEdit || busy}
-              lang={lang}
-              onChange={setAllowDraft}
-              onSave={
-                canEdit ? () => choose({ type: "allow", rule, allow: allowDraft }) : undefined
-              }
-              changed={JSON.stringify(allowDraft) !== JSON.stringify(rule.allow)}
-            />
-          </div>
+          <AllowListEditor
+            entries={allowDraft}
+            disabled={!canEdit || busy}
+            lang={lang}
+            onChange={setAllowDraft}
+            onSave={canEdit ? () => choose({ type: "allow", rule, allow: allowDraft }) : undefined}
+            changed={JSON.stringify(allowDraft) !== JSON.stringify(rule.allow)}
+          />
         )}
       </li>
     );
   }
 
   return (
-    <div>
-      <section aria-label={t.builtinTitle}>
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <h3 className="text-[12px] font-semibold text-[var(--text-muted)]">{t.builtinTitle}</h3>
-          <ActionColumnHeading lang={lang} />
-        </div>
-        <ul className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-          {builtin.map(renderRule)}
-        </ul>
-      </section>
+    <div className="flex flex-col gap-6">
+      <SettingsSection
+        id="filter-rules-builtin"
+        title={t.builtinTitle}
+        action={<ActionColumnHeading lang={lang} />}
+      >
+        <SettingsCard>
+          <ul className="divide-y">{builtin.map(renderRule)}</ul>
+        </SettingsCard>
+      </SettingsSection>
 
-      <section aria-label={t.customTitle} className="mt-5">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <h3 className="text-[12px] font-semibold text-[var(--text-muted)]">{t.customTitle}</h3>
-          {canEdit && (
-            <button
-              type="button"
+      <SettingsSection
+        id="filter-rules-custom"
+        title={t.customTitle}
+        action={
+          canEdit && (
+            <Button
+              variant="outline"
               aria-label={t.addAria}
               disabled={busy || full || draft !== null}
               onClick={() => openEditor(emptyDraft())}
-              className={BUTTON}
             >
               {t.add}
-            </button>
-          )}
-        </div>
+            </Button>
+          )
+        }
+      >
         {draft && (
           <RuleEditor
             api={api}
@@ -398,11 +400,11 @@ export function FilterRuleSettings({
         )}
         {/* Without custom rules the section shows only its title and the add button. */}
         {custom.length > 0 && (
-          <ul className="divide-y divide-[var(--border-soft)] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)]">
-            {custom.map(renderRule)}
-          </ul>
+          <SettingsCard>
+            <ul className="divide-y">{custom.map(renderRule)}</ul>
+          </SettingsCard>
         )}
-      </section>
+      </SettingsSection>
 
       {pending && modal && (
         <ActionConfirmModal
@@ -432,12 +434,10 @@ function ActionColumnHeading({ lang }: { lang: ConsoleLanguage }) {
   const t = getMessages(lang).filterRules;
   return (
     <InfoTip label={t.actionColumn} align="end">
-      <ul className="space-y-1.5">
+      <ul className="flex flex-col gap-1.5">
         {(["REJECT", "WARN", "OFF"] as const).map((action) => (
           <li key={action}>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {t.legend[action].label}
-            </span>
+            <span className="font-medium text-foreground">{t.legend[action].label}</span>
             {" · "}
             {t.legend[action].hint}
           </li>
@@ -448,7 +448,7 @@ function ActionColumnHeading({ lang }: { lang: ConsoleLanguage }) {
 }
 
 /** The action a rule gets when it is switched on: built-in rules block, custom rules warn. */
-function onAction(rule: SecretScanRuleDto): ApiSecretScanAction {
+function onAction(rule: SecretScanRuleDto): (typeof CHOICES)[number] {
   return rule.kind === "BUILTIN" ? "REJECT" : "WARN";
 }
 
@@ -469,40 +469,19 @@ function ActionSwitch({
 }) {
   const t = getMessages(lang).filterRules;
   const on = rule.action !== "OFF";
-  const shown = on ? rule.action : onAction(rule);
+  const shown = rule.action === "OFF" ? onAction(rule) : rule.action;
   return (
     <div className="flex shrink-0 items-center gap-3">
-      <div
-        role="radiogroup"
-        aria-label={t.actionGroupAria(rule.name)}
-        aria-disabled={!on || disabled}
-        className={`inline-flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-subtle)] p-0.5 ${
-          on ? "" : "opacity-50"
-        }`}
-      >
-        {CHOICES.map((action) => {
-          const checked = shown === action;
-          return (
-            <button
-              key={action}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              disabled={disabled || !on}
-              onClick={() => {
-                if (!checked) onChoose(action);
-              }}
-              className={`whitespace-nowrap rounded-[var(--radius-sm)] border px-3 py-0.5 text-[12px] leading-4 disabled:cursor-default ${
-                checked
-                  ? "border-[var(--border-default)] bg-[var(--surface-sheet)] font-semibold text-[var(--text-primary)]"
-                  : "border-transparent text-[var(--text-secondary)] enabled:hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {t.actions[action].label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        label={t.actionGroupAria(rule.name)}
+        value={shown}
+        options={CHOICES.map((action) => ({ value: action, label: t.actions[action].label }))}
+        onChange={(action) => {
+          if (action !== shown) onChoose(action);
+        }}
+        segmentWidth="w-14"
+        disabled={disabled || !on}
+      />
       <ToggleSwitch
         checked={on}
         disabled={disabled}
@@ -533,14 +512,14 @@ function AllowListEditor({
     onChange(entries.map((e, i) => (i === index ? { ...e, ...patch } : e)));
   const valid = entries.every((e) => e.value.length > 0 && e.value.length <= 500);
   return (
-    <div>
-      <div className="text-[12px] font-semibold text-[var(--text-primary)]">{t.allowTitle}</div>
-      <div className="mt-1 space-y-1 text-[12px] text-[var(--text-secondary)]">
+    <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div className="flex flex-col gap-1 text-muted-foreground">
+        <p className="font-medium text-foreground">{t.allowTitle}</p>
         <p>{t.allowHelpIntro}</p>
-        <ul className="space-y-0.5 pl-1">
+        <ul className="flex flex-col gap-0.5">
           {(["VALUE", "PATH"] as const).map((kind) => (
             <li key={kind}>
-              <span className="font-semibold text-[var(--text-primary)]">{t.allowKinds[kind]}</span>
+              <span className="font-medium text-foreground">{t.allowKinds[kind]}</span>
               {" · "}
               {t.allowHelpKinds[kind]}
             </li>
@@ -548,23 +527,22 @@ function AllowListEditor({
         </ul>
       </div>
       {entries.length > 0 && (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="flex flex-col gap-2">
           {entries.map((entry, index) => (
             <li key={index} className="flex items-center gap-2">
-              <div className="shrink-0">
-                <FilterMenu<ApiSecretScanAllowKind>
-                  menuLabel={t.allowKindAria}
-                  value={entry.kind}
-                  options={[
-                    { value: "VALUE", label: t.allowKinds.VALUE },
-                    { value: "PATH", label: t.allowKinds.PATH },
-                  ]}
-                  onChange={(kind) => update(index, { kind })}
-                  emphasizeChange={false}
-                  disabled={disabled}
-                />
-              </div>
-              <input
+              <FilterMenu<ApiSecretScanAllowKind>
+                menuLabel={t.allowKindAria}
+                value={entry.kind}
+                options={[
+                  { value: "VALUE", label: t.allowKinds.VALUE },
+                  { value: "PATH", label: t.allowKinds.PATH },
+                ]}
+                onChange={(kind) => update(index, { kind })}
+                emphasizeChange={false}
+                disabled={disabled}
+              />
+              <Input
+                aria-label={t.allowKinds[entry.kind]}
                 value={entry.value}
                 disabled={disabled}
                 maxLength={500}
@@ -572,40 +550,35 @@ function AllowListEditor({
                   entry.kind === "PATH" ? t.allowPathPlaceholder : t.allowValuePlaceholder
                 }
                 onChange={(e) => update(index, { value: e.target.value })}
-                className={`${INPUT} min-w-0 flex-1 font-mono`}
+                className="flex-1 font-mono"
               />
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 disabled={disabled}
                 aria-label={t.allowRemove}
                 title={t.allowRemove}
                 onClick={() => onChange(entries.filter((_, i) => i !== index))}
-                className="inline-flex shrink-0 items-center justify-center rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--status-danger-soft)] hover:text-[var(--status-danger)] disabled:opacity-40"
               >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              </button>
+                <Trash2 aria-hidden="true" />
+              </Button>
             </li>
           ))}
         </ul>
       )}
       {onSave && (
-        <div className="mt-2 flex gap-2">
-          <button
-            type="button"
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
             disabled={disabled || entries.length >= 50}
             onClick={() => onChange([...entries, { kind: "VALUE", value: "" }])}
-            className={BUTTON}
           >
             {t.allowAdd}
-          </button>
-          <button
-            type="button"
-            disabled={disabled || !changed || !valid}
-            onClick={onSave}
-            className={BUTTON}
-          >
+          </Button>
+          <Button size="sm" disabled={disabled || !changed || !valid} onClick={onSave}>
             {t.allowSave}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -661,56 +634,59 @@ function RuleTester({
 
   const lines = result ? result.sample.split(/\r?\n/) : [];
   return (
-    <div>
-      <div className="text-[12px] font-semibold text-[var(--text-primary)]">{t.testTitle}</div>
-      <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">{t.testHelp}</p>
-      <label className="mt-2 block text-[11.5px] text-[var(--text-muted)]">
-        {t.testSampleLabel}
-        <textarea
-          rows={4}
+    <FieldGroup className="gap-4 rounded-lg border p-3">
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{t.testTitle}</p>
+        <p className="text-muted-foreground">{t.testHelp}</p>
+      </div>
+      <Field>
+        <FieldLabel htmlFor="filter-test-sample">{t.testSampleLabel}</FieldLabel>
+        <Textarea
+          id="filter-test-sample"
           value={sample}
           onChange={(e) => setSample(e.target.value)}
-          className={`${INPUT} mt-1 w-full font-mono`}
+          className="max-h-72 min-h-24 font-mono"
         />
-      </label>
-      <div className="mt-2 flex items-end gap-2">
-        <label className="block flex-1 text-[11.5px] text-[var(--text-muted)]">
-          {t.testPathLabel}
-          <input
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="filter-test-path">{t.testPathLabel}</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            id="filter-test-path"
             value={path}
             onChange={(e) => setPath(e.target.value)}
             placeholder="skills/example/scripts/run.sh"
-            className={`${INPUT} mt-1 w-full font-mono`}
+            className="flex-1 font-mono"
           />
-        </label>
-        <BusyButton
-          onClick={() => void run()}
-          disabled={running || pattern.trim().length === 0 || sample.length === 0}
-          busy={running}
-          busyText={t.testRun}
-          className={BUTTON}
-        >
-          {t.testRun}
-        </BusyButton>
-      </div>
+          <BusyButton
+            variant="outline"
+            onClick={() => void run()}
+            disabled={running || pattern.trim().length === 0 || sample.length === 0}
+            busy={running}
+            busyText={t.testRun}
+          >
+            {t.testRun}
+          </BusyButton>
+        </div>
+      </Field>
       {result && (
-        <div className="mt-2 text-[12px]" aria-live="polite">
-          <p className="text-[var(--text-secondary)]">
+        <div className="flex flex-col gap-1.5" aria-live="polite">
+          <p>
             {result.response.matches.length === 0
               ? t.testNoMatch
               : t.testResult(result.response.matches.length, result.response.truncated)}
           </p>
-          <ul className="mt-1 space-y-1">
+          <ul className="flex flex-col gap-1">
             {result.response.matches.map((m, i) => {
               const line = lines[m.line - 1] ?? "";
               return (
                 <li key={i} className="flex items-baseline gap-2">
-                  <span className="w-[44px] shrink-0 tabular-nums text-[var(--text-muted)]">
+                  <span className="w-12 shrink-0 text-muted-foreground tabular-nums">
                     {t.lineLabel(m.line)}
                   </span>
-                  <code className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-[11.5px] text-[var(--text-secondary)]">
+                  <code className="min-w-0 flex-1 font-mono break-all whitespace-pre-wrap text-muted-foreground">
                     {line.slice(0, m.start)}
-                    <mark className="rounded-[2px] bg-[var(--status-warn-soft)] text-[var(--text-primary)]">
+                    <mark className="rounded-sm bg-primary/15 text-foreground">
                       {line.slice(m.start, m.end)}
                     </mark>
                     {line.slice(m.end)}
@@ -722,7 +698,7 @@ function RuleTester({
           </ul>
         </div>
       )}
-    </div>
+    </FieldGroup>
   );
 }
 
@@ -755,110 +731,109 @@ function RuleEditor({
     draft.description.trim().length <= 500;
   const title = draft.mode === "edit" ? t.editorEditTitle : t.editorAddTitle;
   return (
-    <section
-      aria-label={title}
-      className="mb-3 space-y-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-4"
-    >
-      <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">{title}</h4>
-      <label className="block text-[12px] text-[var(--text-muted)]">
-        {t.nameLabel}
-        <input
-          value={draft.name}
-          maxLength={100}
-          onChange={(e) => set({ name: e.target.value })}
-          className={`${INPUT} mt-1 w-full`}
-        />
-      </label>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="text-[12px] text-[var(--text-muted)]">
-          <div className="mb-1">{t.matchTypeLabel}</div>
-          <FilterMenu<ApiSecretScanMatchType>
-            menuLabel={t.matchTypeLabel}
-            value={draft.matchType}
-            options={[
-              { value: "TEXT", label: t.matchTypes.TEXT },
-              { value: "REGEX", label: t.matchTypes.REGEX },
-            ]}
-            onChange={(matchType) => set({ matchType })}
-            emphasizeChange={false}
+    <SettingsCard role="region" aria-label={title} className="divide-y-0 p-4">
+      <FieldGroup className="gap-4">
+        <h4 className="font-medium">{title}</h4>
+        <Field>
+          <FieldLabel htmlFor="filter-rule-name">{t.nameLabel}</FieldLabel>
+          <Input
+            id="filter-rule-name"
+            value={draft.name}
+            maxLength={100}
+            onChange={(e) => set({ name: e.target.value })}
           />
+        </Field>
+        <Field>
+          <FieldTitle>{t.matchTypeLabel}</FieldTitle>
+          <div className="flex flex-wrap items-center gap-4">
+            <FilterMenu<ApiSecretScanMatchType>
+              menuLabel={t.matchTypeLabel}
+              value={draft.matchType}
+              options={[
+                { value: "TEXT", label: t.matchTypes.TEXT },
+                { value: "REGEX", label: t.matchTypes.REGEX },
+              ]}
+              onChange={(matchType) => set({ matchType })}
+              emphasizeChange={false}
+            />
+            <Field orientation="horizontal" className="w-auto">
+              <Checkbox
+                id="filter-rule-case"
+                checked={draft.caseInsensitive}
+                onCheckedChange={(caseInsensitive) => set({ caseInsensitive })}
+              />
+              <FieldLabel htmlFor="filter-rule-case">{t.caseInsensitive}</FieldLabel>
+            </Field>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                set({
+                  matchType: "REGEX",
+                  caseInsensitive: false,
+                  pattern: PASSWORD_REGEX_EXAMPLE,
+                })
+              }
+            >
+              {t.regexExample}
+            </Button>
+          </div>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="filter-rule-pattern">{t.patternLabel}</FieldLabel>
+          <Input
+            id="filter-rule-pattern"
+            value={draft.pattern}
+            maxLength={500}
+            onChange={(e) => set({ pattern: e.target.value })}
+            className="font-mono"
+          />
+          <FieldDescription>
+            {draft.matchType === "REGEX" ? t.regexHint : t.commonWordHint}
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="filter-rule-description">{t.descriptionLabel}</FieldLabel>
+          <Input
+            id="filter-rule-description"
+            value={draft.description}
+            maxLength={500}
+            onChange={(e) => set({ description: e.target.value })}
+          />
+        </Field>
+        {draft.mode !== "edit" && (
+          <Field>
+            <FieldTitle>{t.actionLabel}</FieldTitle>
+            <ActionSwitch
+              rule={{
+                ...placeholderRule,
+                name: draft.name,
+                action: draft.action,
+              }}
+              disabled={busy}
+              lang={lang}
+              onChoose={(action) => set({ action })}
+            />
+          </Field>
+        )}
+        <RuleTester
+          api={api}
+          lang={lang}
+          pattern={draft.pattern}
+          matchType={draft.matchType}
+          caseInsensitive={draft.caseInsensitive}
+          allow={draft.rule?.allow ?? []}
+          onError={onError}
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" disabled={busy} onClick={onCancel}>
+            {t.cancel}
+          </Button>
+          <Button disabled={busy || !ready} onClick={onSave}>
+            {t.save}
+          </Button>
         </div>
-        <label className="flex items-center gap-1.5 pb-1.5 text-[12px] text-[var(--text-secondary)]">
-          <input
-            type="checkbox"
-            checked={draft.caseInsensitive}
-            onChange={(e) => set({ caseInsensitive: e.target.checked })}
-          />
-          {t.caseInsensitive}
-        </label>
-        <button
-          type="button"
-          onClick={() =>
-            set({
-              matchType: "REGEX",
-              caseInsensitive: false,
-              pattern: PASSWORD_REGEX_EXAMPLE,
-            })
-          }
-          className={`${QUIET} mb-0.5`}
-        >
-          {t.regexExample}
-        </button>
-      </div>
-      <label className="block text-[12px] text-[var(--text-muted)]">
-        {t.patternLabel}
-        <input
-          value={draft.pattern}
-          maxLength={500}
-          onChange={(e) => set({ pattern: e.target.value })}
-          className={`${INPUT} mt-1 w-full font-mono`}
-        />
-      </label>
-      <p className="text-[11.5px] text-[var(--text-muted)]">
-        {draft.matchType === "REGEX" ? t.regexHint : t.commonWordHint}
-      </p>
-      <label className="block text-[12px] text-[var(--text-muted)]">
-        {t.descriptionLabel}
-        <input
-          value={draft.description}
-          maxLength={500}
-          onChange={(e) => set({ description: e.target.value })}
-          className={`${INPUT} mt-1 w-full`}
-        />
-      </label>
-      {draft.mode !== "edit" && (
-        <div className="text-[12px] text-[var(--text-muted)]">
-          <div className="mb-1">{t.actionLabel}</div>
-          <ActionSwitch
-            rule={{
-              ...placeholderRule,
-              name: draft.name,
-              action: draft.action,
-            }}
-            disabled={busy}
-            lang={lang}
-            onChoose={(action) => set({ action })}
-          />
-        </div>
-      )}
-      <RuleTester
-        api={api}
-        lang={lang}
-        pattern={draft.pattern}
-        matchType={draft.matchType}
-        caseInsensitive={draft.caseInsensitive}
-        allow={draft.rule?.allow ?? []}
-        onError={onError}
-      />
-      <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] pt-3">
-        <button type="button" disabled={busy} onClick={onCancel} className={QUIET}>
-          {t.cancel}
-        </button>
-        <button type="button" disabled={busy || !ready} onClick={onSave} className={BUTTON}>
-          {t.save}
-        </button>
-      </div>
-    </section>
+      </FieldGroup>
+    </SettingsCard>
   );
 }
 

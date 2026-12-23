@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { Trash2, TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -15,6 +26,11 @@ import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { FilterMenu } from "./FilterMenu";
 import { InfoTip } from "./InfoTip";
+import {
+  IntegrationCard,
+  type IntegrationDialog,
+  type IntegrationFact,
+} from "./IntegrationCard";
 import { SegmentedControl } from "./SegmentedControl";
 import { Timestamp } from "./Timestamp";
 
@@ -61,18 +77,6 @@ interface Draft {
   /** The overall limit of texts in 24 hours, as typed. */
   dailyLimit: string;
 }
-
-type Dialog = "edit" | "test" | "remove";
-
-const INPUT =
-  "mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
-const CODE_INPUT = `${INPUT} font-mono text-[11.5px]`;
-const LABEL = "block text-[12px] font-semibold text-[var(--text-primary)]";
-const HELP = "mt-1 text-[11.5px] text-[var(--text-muted)]";
-const BUTTON =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
-const ICON_BUTTON =
-  "rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--status-danger)] disabled:opacity-40";
 
 function emptyDraft(): Draft {
   return {
@@ -217,11 +221,13 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
   const t = getMessages(lang);
   const m = t.settings.sms;
   const [saved, setSaved] = useState<AdminSmsSettingsDto | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<IntegrationDialog | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [testTo, setTestTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const urlInput = useRef<HTMLInputElement>(null);
+  const testInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -237,7 +243,7 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
 
   if (!saved) return null;
 
-  function open(next: Dialog) {
+  function open(next: IntegrationDialog) {
     if (!saved) return;
     setModalError(null);
     if (next === "edit") setDraft(draftOf(saved));
@@ -342,92 +348,17 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
     }
   }
 
-  const status = !saved.configured
-    ? m.statusNone
-    : saved.available
-      ? m.statusAvailable
-      : m.statusUntested;
-
   return (
-    <section aria-labelledby="sms-heading" className="space-y-2">
-      <h3
-        id="sms-heading"
-        className="text-[12px] font-semibold text-[var(--text-muted)]"
-      >
-        {m.heading}
-      </h3>
-      <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-4 py-3.5 text-[13px]">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p
-              data-testid="sms-status"
-              className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]"
-            >
-              {saved.configured &&
-                (saved.available ? (
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]"
-                    strokeWidth={2.1}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Clock
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--status-warn)]"
-                    strokeWidth={2.1}
-                    aria-hidden="true"
-                  />
-                ))}
-              {status}
-            </p>
-            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-              {m.help}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {saved.configured ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => open("test")}
-                  className={BUTTON}
-                >
-                  {m.test}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => open("edit")}
-                  className={BUTTON}
-                >
-                  {m.edit}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => open("remove")}
-                  aria-label={m.remove}
-                  title={m.remove}
-                  className={ICON_BUTTON}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => open("edit")}
-                className={BUTTON}
-              >
-                {m.register}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {saved.configured && <Summary saved={saved} lang={lang} />}
-      </div>
+    <>
+      <IntegrationCard
+        name="sms"
+        words={m}
+        configured={saved.configured}
+        available={saved.available}
+        busy={busy}
+        facts={saved.configured ? factsOf(saved, lang) : []}
+        onOpen={open}
+      />
 
       {dialog === "edit" && (
         <ActionConfirmModal
@@ -436,6 +367,7 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
           confirmLabel={m.editConfirm}
           requireReason
           requireReauth
+          initialFocus={urlInput}
           confirmBlocked={!draftReady(draft, saved)}
           submitting={busy}
           errorMessage={modalError}
@@ -451,6 +383,7 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
             saved={saved}
             lang={lang}
             disabled={busy}
+            firstInput={urlInput}
             onChange={setDraft}
           />
         </ActionConfirmModal>
@@ -462,6 +395,7 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
           description={m.testDesc}
           confirmLabel={m.testConfirm}
           requireReauth
+          initialFocus={testInput}
           confirmBlocked={testTo.trim() === ""}
           submitting={busy}
           errorMessage={modalError}
@@ -469,22 +403,19 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
           onCancel={() => setDialog(null)}
           onConfirm={confirmTest}
         >
-          <div className="mt-4">
-            <label htmlFor="sms-test-to" className={LABEL}>
-              {m.testToLabel}
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="sms-test-to">{m.testToLabel}</FieldLabel>
+            <Input
+              ref={testInput}
               id="sms-test-to"
               type="tel"
-              autoFocus
               autoComplete="off"
               maxLength={30}
               value={testTo}
               disabled={busy}
               onChange={(e) => setTestTo(e.target.value)}
-              className={INPUT}
             />
-          </div>
+          </Field>
         </ActionConfirmModal>
       )}
 
@@ -503,17 +434,11 @@ export function SmsSettings({ api, lang = "ko", onError }: SmsSettingsProps) {
           onConfirm={confirmRemove}
         />
       )}
-    </section>
+    </>
   );
 }
 
-function Summary({
-  saved,
-  lang,
-}: {
-  saved: AdminSmsSettingsDto;
-  lang: ConsoleLanguage;
-}) {
+function factsOf(saved: AdminSmsSettingsDto, lang: ConsoleLanguage): IntegrationFact[] {
   const m = getMessages(lang).settings.sms;
   const format = NUMBER_FORMATS.find((v) => v === saved.numberFormat);
   const rows: [string, React.ReactNode][] = [
@@ -549,19 +474,7 @@ function Summary({
   if (lastFailure)
     rows.push([m.outboxLastFailure, m.outboxFailures[lastFailure] ?? lastFailure]);
 
-  return (
-    <dl
-      data-testid="sms-summary"
-      className="mt-3 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[var(--border-soft)] pt-3 text-[12.5px]"
-    >
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-[var(--text-muted)]">{label}</dt>
-          <dd className="break-all text-[var(--text-primary)]">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return rows.map(([label, value]) => ({ label, value }));
 }
 
 /** Name and value rows: headers, form fields or secrets. */
@@ -589,14 +502,14 @@ function Rows<T extends Row>({
   const set = (index: number, patch: Partial<Row>) =>
     onChange(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   return (
-    <div role="group" aria-label={title}>
-      <p className={LABEL}>{title}</p>
+    <Field aria-label={title}>
+      <FieldTitle>{title}</FieldTitle>
       {rows.map((row, index) => (
         <div
           key={index}
-          className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-end gap-2"
+          className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2"
         >
-          <input
+          <Input
             aria-label={m.nameLabel(title, index + 1)}
             type="text"
             autoComplete="off"
@@ -606,9 +519,9 @@ function Rows<T extends Row>({
             value={row.name}
             disabled={disabled}
             onChange={(e) => set(index, { name: e.target.value })}
-            className={CODE_INPUT}
+            className="font-mono"
           />
-          <input
+          <Input
             id={`${id}-${index}`}
             aria-label={m.valueLabel(title, index + 1)}
             type={secret ? "password" : "text"}
@@ -618,34 +531,34 @@ function Rows<T extends Row>({
             data-bwignore
             spellCheck={false}
             maxLength={secret ? 4096 : 1024}
-            placeholder={
-              secret?.keeps(row) ? m.secretKeepPlaceholder : m.valuePlaceholder
-            }
+            placeholder={secret?.keeps(row) ? m.secretKeepPlaceholder : m.valuePlaceholder}
             value={row.value}
             disabled={disabled}
             onChange={(e) => set(index, { value: e.target.value })}
-            className={CODE_INPUT}
+            className="font-mono"
           />
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             disabled={disabled}
             aria-label={m.removeRow(title, index + 1)}
             onClick={() => onChange(rows.filter((_, i) => i !== index))}
-            className={ICON_BUTTON}
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+            <Trash2 aria-hidden="true" />
+          </Button>
         </div>
       ))}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange([...rows, { ...blank }])}
-        className={`${BUTTON} mt-1.5`}
-      >
-        {m.addRow(title)}
-      </button>
-    </div>
+      <div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() => onChange([...rows, { ...blank }])}
+        >
+          {m.addRow(title)}
+        </Button>
+      </div>
+    </Field>
   );
 }
 
@@ -654,12 +567,14 @@ function SmsForm({
   saved,
   lang,
   disabled,
+  firstInput,
   onChange,
 }: {
   draft: Draft;
   saved: AdminSmsSettingsDto;
   lang: ConsoleLanguage;
   disabled: boolean;
+  firstInput: RefObject<HTMLInputElement | null>;
   onChange: (draft: Draft) => void;
 }) {
   const m = getMessages(lang).settings.sms;
@@ -672,15 +587,13 @@ function SmsForm({
     originOf(draft.url) !== null &&
     draft.secrets.some((s) => s.saved);
   return (
-    <div data-testid="sms-form" className="mt-4 space-y-3.5">
-      <div>
-        <label htmlFor="sms-url" className={LABEL}>
-          {m.urlLabel}
-        </label>
-        <input
+    <FieldGroup data-testid="sms-form" className="gap-4">
+      <Field>
+        <FieldLabel htmlFor="sms-url">{m.urlLabel}</FieldLabel>
+        <Input
+          ref={firstInput}
           id="sms-url"
           type="url"
-          autoFocus
           autoComplete="off"
           spellCheck={false}
           maxLength={2048}
@@ -688,17 +601,16 @@ function SmsForm({
           value={draft.url}
           disabled={disabled}
           onChange={(e) => set({ url: e.target.value })}
-          className={INPUT}
         />
-        <p className={HELP}>{m.urlHelp}</p>
-      </div>
+        <FieldDescription>{m.urlHelp}</FieldDescription>
+      </Field>
 
-      <div>
+      <Field>
         <div className="flex items-center justify-between gap-2">
-          <p className={LABEL}>{m.bodyFormatLabel}</p>
+          <FieldTitle>{m.bodyFormatLabel}</FieldTitle>
           <InfoTip label={m.slotsLabel}>{m.slotsHelp}</InfoTip>
         </div>
-        <div className="mt-1.5">
+        <div>
           <SegmentedControl
             label={m.bodyFormatLabel}
             value={draft.bodyFormat}
@@ -711,24 +623,21 @@ function SmsForm({
             disabled={disabled}
           />
         </div>
-      </div>
+      </Field>
 
       {draft.bodyFormat === "JSON" ? (
-        <div>
-          <label htmlFor="sms-json" className={LABEL}>
-            {m.jsonBodyLabel}
-          </label>
-          <textarea
+        <Field>
+          <FieldLabel htmlFor="sms-json">{m.jsonBodyLabel}</FieldLabel>
+          <Textarea
             id="sms-json"
-            rows={6}
             spellCheck={false}
             maxLength={8192}
             value={draft.jsonBody}
             disabled={disabled}
             onChange={(e) => set({ jsonBody: e.target.value })}
-            className={CODE_INPUT}
+            className="max-h-72 min-h-32 font-mono"
           />
-        </div>
+        </Field>
       ) : (
         <Rows
           id="sms-field"
@@ -752,9 +661,9 @@ function SmsForm({
       />
 
       {plain ? (
-        <p className={HELP}>{m.secretsNeedHttps}</p>
+        <FieldDescription>{m.secretsNeedHttps}</FieldDescription>
       ) : (
-        <div>
+        <>
           <Rows
             id="sms-secret"
             title={m.secretsLabel}
@@ -774,20 +683,18 @@ function SmsForm({
             }
           />
           {retype && (
-            <p
-              role="note"
-              className="mt-2 rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-            >
-              {m.secretsRetype}
-            </p>
+            <Alert role="note">
+              <TriangleAlertIcon aria-hidden="true" />
+              <AlertDescription>{m.secretsRetype}</AlertDescription>
+            </Alert>
           )}
-        </div>
+        </>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-3">
-        <div>
-          <p className={LABEL}>{m.numberFormatLabel}</p>
-          <div className="mt-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+        <Field>
+          <FieldTitle>{m.numberFormatLabel}</FieldTitle>
+          <div>
             <FilterMenu
               menuLabel={m.numberFormatLabel}
               value={draft.numberFormat}
@@ -800,12 +707,10 @@ function SmsForm({
               disabled={disabled}
             />
           </div>
-        </div>
-        <div>
-          <label htmlFor="sms-country" className={LABEL}>
-            {m.countryLabel}
-          </label>
-          <input
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="sms-country">{m.countryLabel}</FieldLabel>
+          <Input
             id="sms-country"
             type="text"
             inputMode="numeric"
@@ -813,21 +718,16 @@ function SmsForm({
             maxLength={3}
             value={draft.countryCode}
             disabled={disabled}
-            onChange={(e) =>
-              set({ countryCode: e.target.value.replace(/\D/g, "") })
-            }
-            className={INPUT}
+            onChange={(e) => set({ countryCode: e.target.value.replace(/\D/g, "") })}
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
+      <div className="flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="sms-pointer" className={LABEL}>
-              {m.successPointerLabel}
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="sms-pointer">{m.successPointerLabel}</FieldLabel>
+            <Input
               id="sms-pointer"
               type="text"
               autoComplete="off"
@@ -836,14 +736,12 @@ function SmsForm({
               value={draft.successPointer}
               disabled={disabled}
               onChange={(e) => set({ successPointer: e.target.value })}
-              className={CODE_INPUT}
+              className="font-mono"
             />
-          </div>
-          <div>
-            <label htmlFor="sms-values" className={LABEL}>
-              {m.successValuesLabel}
-            </label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="sms-values">{m.successValuesLabel}</FieldLabel>
+            <Input
               id="sms-values"
               type="text"
               autoComplete="off"
@@ -851,49 +749,46 @@ function SmsForm({
               value={draft.successValues}
               disabled={disabled}
               onChange={(e) => set({ successValues: e.target.value })}
-              className={CODE_INPUT}
+              className="font-mono"
             />
-          </div>
+          </Field>
         </div>
-        <p className={HELP}>{m.successHelp}</p>
+        <FieldDescription>{m.successHelp}</FieldDescription>
       </div>
 
-      <div>
-        <label htmlFor="sms-limit" className={LABEL}>
-          {m.dailyLimitLabel}
-        </label>
-        <input
-          id="sms-limit"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={5}
-          value={draft.dailyLimit}
-          disabled={disabled}
-          onChange={(e) => set({ dailyLimit: e.target.value.replace(/\D/g, "") })}
-          className={`${INPUT} w-28`}
-        />
-        <p className={HELP}>{m.dailyLimitHelp}</p>
-      </div>
+      <Field>
+        <FieldLabel htmlFor="sms-limit">{m.dailyLimitLabel}</FieldLabel>
+        <div>
+          <Input
+            id="sms-limit"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={5}
+            value={draft.dailyLimit}
+            disabled={disabled}
+            onChange={(e) => set({ dailyLimit: e.target.value.replace(/\D/g, "") })}
+            className="w-28"
+          />
+        </div>
+        <FieldDescription>{m.dailyLimitHelp}</FieldDescription>
+      </Field>
 
       {!plain && (
-        <div>
-          <label htmlFor="sms-ca" className={LABEL}>
-            {m.caLabel}
-          </label>
-          <textarea
+        <Field>
+          <FieldLabel htmlFor="sms-ca">{m.caLabel}</FieldLabel>
+          <Textarea
             id="sms-ca"
-            rows={3}
             spellCheck={false}
             maxLength={16384}
             value={draft.caPem}
             disabled={disabled}
             onChange={(e) => set({ caPem: e.target.value })}
-            className={CODE_INPUT}
+            className="max-h-48 min-h-20 font-mono"
           />
-          <p className={HELP}>{m.caHelp}</p>
-        </div>
+          <FieldDescription>{m.caHelp}</FieldDescription>
+        </Field>
       )}
-    </div>
+    </FieldGroup>
   );
 }

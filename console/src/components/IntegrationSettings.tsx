@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Clock, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { TriangleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ApiClientError,
   type AdminApiClient,
@@ -14,6 +24,11 @@ import {
 import { getMessages, type ConsoleLanguage } from "../lib/i18n";
 import { ActionConfirmModal } from "./ActionConfirmModal";
 import { FilterMenu } from "./FilterMenu";
+import {
+  IntegrationCard,
+  type IntegrationDialog,
+  type IntegrationFact,
+} from "./IntegrationCard";
 import { SmsSettings } from "./SmsSettings";
 import { Timestamp } from "./Timestamp";
 
@@ -44,14 +59,6 @@ interface Draft {
   fromName: string;
   caPem: string;
 }
-
-type Dialog = "edit" | "test" | "remove";
-
-const INPUT =
-  "mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-3 py-1.5 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60";
-const LABEL = "block text-[12px] font-semibold text-[var(--text-primary)]";
-const BUTTON =
-  "btn-outline whitespace-nowrap rounded-[var(--radius-md)] px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40";
 
 function emptyDraft(): Draft {
   return {
@@ -113,11 +120,13 @@ export function IntegrationSettings({
   const t = getMessages(lang);
   const m = t.settings.mail;
   const [saved, setSaved] = useState<AdminMailSettingsDto | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<IntegrationDialog | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [testTo, setTestTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const hostInput = useRef<HTMLInputElement>(null);
+  const testInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -133,7 +142,7 @@ export function IntegrationSettings({
 
   if (!saved) return null;
 
-  function open(next: Dialog) {
+  function open(next: IntegrationDialog) {
     if (!saved) return;
     setModalError(null);
     if (next === "edit") setDraft(draftOf(saved));
@@ -232,151 +241,17 @@ export function IntegrationSettings({
     }
   }
 
-  const status = !saved.configured
-    ? m.statusNone
-    : saved.available
-      ? m.statusAvailable
-      : m.statusUntested;
-
   return (
-    <div data-testid="integration-settings" className="space-y-5">
-      <section aria-labelledby="mail-heading" className="space-y-2">
-        <h3
-          id="mail-heading"
-          className="text-[12px] font-semibold text-[var(--text-muted)]"
-        >
-          {m.heading}
-        </h3>
-        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-sheet)] px-4 py-3.5 text-[13px]">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p
-                data-testid="mail-status"
-                className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]"
-              >
-                {saved.configured &&
-                  (saved.available ? (
-                    <CheckCircle2
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]"
-                      strokeWidth={2.1}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Clock
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--status-warn)]"
-                      strokeWidth={2.1}
-                      aria-hidden="true"
-                    />
-                  ))}
-                {status}
-              </p>
-              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                {m.help}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {saved.configured ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => open("test")}
-                    className={BUTTON}
-                  >
-                    {m.test}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => open("edit")}
-                    className={BUTTON}
-                  >
-                    {m.edit}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => open("remove")}
-                    aria-label={m.remove}
-                    title={m.remove}
-                    className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--status-danger)] disabled:opacity-40"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => open("edit")}
-                  className={BUTTON}
-                >
-                  {m.register}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {saved.configured && (
-            <dl
-              data-testid="mail-summary"
-              className="mt-3 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[var(--border-soft)] pt-3 text-[12.5px]"
-            >
-              <dt className="text-[var(--text-muted)]">{m.serverRow}</dt>
-              <dd className="break-all text-[var(--text-primary)]">
-                {saved.host}:{saved.port}
-              </dd>
-              <dt className="text-[var(--text-muted)]">{m.securityRow}</dt>
-              <dd className="text-[var(--text-primary)]">
-                {m.securityNames[(saved.security as Security) ?? "NONE"] ??
-                  saved.security}
-              </dd>
-              <dt className="text-[var(--text-muted)]">{m.accountRow}</dt>
-              <dd className="break-all text-[var(--text-primary)]">
-                {saved.username
-                  ? `${saved.username}${saved.hasPassword ? ` (${m.passwordSaved})` : ""}`
-                  : m.noAccount}
-              </dd>
-              <dt className="text-[var(--text-muted)]">{m.fromRow}</dt>
-              <dd className="break-all text-[var(--text-primary)]">
-                {saved.fromName
-                  ? `${saved.fromName} <${saved.fromAddress}>`
-                  : saved.fromAddress}
-              </dd>
-              {saved.caPem && (
-                <>
-                  <dt className="text-[var(--text-muted)]">{m.caRow}</dt>
-                  <dd className="text-[var(--text-primary)]">{m.caSaved}</dd>
-                </>
-              )}
-              {saved.testedAt && (
-                <>
-                  <dt className="text-[var(--text-muted)]">{m.testedAt}</dt>
-                  <dd className="text-[var(--text-primary)]">
-                    <Timestamp value={saved.testedAt} />
-                  </dd>
-                </>
-              )}
-              <dt className="text-[var(--text-muted)]">{m.outboxRow}</dt>
-              <dd data-testid="mail-outbox" className="text-[var(--text-primary)]">
-                {m.outboxText(
-                  saved.outbox.queued,
-                  saved.outbox.sentLast24Hours,
-                  saved.outbox.failedLast24Hours,
-                )}
-              </dd>
-              {saved.outbox.lastFailure && (
-                <>
-                  <dt className="text-[var(--text-muted)]">{m.outboxLastFailure}</dt>
-                  <dd data-testid="mail-outbox-failure" className="text-[var(--text-primary)]">
-                    {m.outboxFailures[saved.outbox.lastFailure] ?? saved.outbox.lastFailure}
-                  </dd>
-                </>
-              )}
-            </dl>
-          )}
-        </div>
-      </section>
+    <div data-testid="integration-settings" className="flex flex-col gap-6">
+      <IntegrationCard
+        name="mail"
+        words={m}
+        configured={saved.configured}
+        available={saved.available}
+        busy={busy}
+        facts={saved.configured ? factsOf(saved, lang) : []}
+        onOpen={open}
+      />
 
       <SmsSettings api={api} lang={lang} onError={onError} />
 
@@ -387,6 +262,7 @@ export function IntegrationSettings({
           confirmLabel={m.editConfirm}
           requireReason
           requireReauth
+          initialFocus={hostInput}
           confirmBlocked={!draftReady(draft, saved.hasPassword)}
           submitting={busy}
           errorMessage={modalError}
@@ -402,6 +278,7 @@ export function IntegrationSettings({
             hasPassword={saved.hasPassword}
             lang={lang}
             disabled={busy}
+            firstInput={hostInput}
             onChange={setDraft}
           />
         </ActionConfirmModal>
@@ -413,6 +290,7 @@ export function IntegrationSettings({
           description={m.testDesc}
           confirmLabel={m.testConfirm}
           requireReauth
+          initialFocus={testInput}
           confirmBlocked={testTo.trim() === ""}
           submitting={busy}
           errorMessage={modalError}
@@ -420,21 +298,18 @@ export function IntegrationSettings({
           onCancel={() => setDialog(null)}
           onConfirm={confirmTest}
         >
-          <div className="mt-4">
-            <label htmlFor="mail-test-to" className={LABEL}>
-              {m.testToLabel}
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="mail-test-to">{m.testToLabel}</FieldLabel>
+            <Input
+              ref={testInput}
               id="mail-test-to"
               type="email"
-              autoFocus
               autoComplete="off"
               value={testTo}
               disabled={busy}
               onChange={(e) => setTestTo(e.target.value)}
-              className={INPUT}
             />
-          </div>
+          </Field>
         </ActionConfirmModal>
       )}
 
@@ -457,47 +332,81 @@ export function IntegrationSettings({
   );
 }
 
+function factsOf(saved: AdminMailSettingsDto, lang: ConsoleLanguage): IntegrationFact[] {
+  const m = getMessages(lang).settings.mail;
+  const facts: IntegrationFact[] = [
+    { label: m.serverRow, value: `${saved.host}:${saved.port}` },
+    {
+      label: m.securityRow,
+      value: m.securityNames[(saved.security as Security) ?? "NONE"] ?? saved.security,
+    },
+    {
+      label: m.accountRow,
+      value: saved.username
+        ? `${saved.username}${saved.hasPassword ? ` (${m.passwordSaved})` : ""}`
+        : m.noAccount,
+    },
+    {
+      label: m.fromRow,
+      value: saved.fromName ? `${saved.fromName} <${saved.fromAddress}>` : saved.fromAddress,
+    },
+  ];
+  if (saved.caPem) facts.push({ label: m.caRow, value: m.caSaved });
+  if (saved.testedAt)
+    facts.push({ label: m.testedAt, value: <Timestamp value={saved.testedAt} /> });
+  const { queued, sentLast24Hours, failedLast24Hours, lastFailure } = saved.outbox;
+  facts.push({
+    label: m.outboxRow,
+    value: m.outboxText(queued, sentLast24Hours, failedLast24Hours),
+    testId: "mail-outbox",
+  });
+  if (lastFailure)
+    facts.push({
+      label: m.outboxLastFailure,
+      value: m.outboxFailures[lastFailure] ?? lastFailure,
+      testId: "mail-outbox-failure",
+    });
+  return facts;
+}
+
 function MailForm({
   draft,
   hasPassword,
   lang,
   disabled,
+  firstInput,
   onChange,
 }: {
   draft: Draft;
   hasPassword: boolean;
   lang: ConsoleLanguage;
   disabled: boolean;
+  firstInput: RefObject<HTMLInputElement | null>;
   onChange: (draft: Draft) => void;
 }) {
   const m = getMessages(lang).settings.mail;
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const account = draft.username.trim() !== "";
   return (
-    <div data-testid="mail-form" className="mt-4 space-y-3.5">
+    <FieldGroup data-testid="mail-form" className="gap-4">
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-        <div>
-          <label htmlFor="mail-host" className={LABEL}>
-            {m.hostLabel}
-          </label>
-          <input
+        <Field>
+          <FieldLabel htmlFor="mail-host">{m.hostLabel}</FieldLabel>
+          <Input
+            ref={firstInput}
             id="mail-host"
             type="text"
-            autoFocus
             autoComplete="off"
             spellCheck={false}
             maxLength={253}
             value={draft.host}
             disabled={disabled}
             onChange={(e) => set({ host: e.target.value })}
-            className={INPUT}
           />
-        </div>
-        <div>
-          <label htmlFor="mail-port" className={LABEL}>
-            {m.portLabel}
-          </label>
-          <input
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="mail-port">{m.portLabel}</FieldLabel>
+          <Input
             id="mail-port"
             type="text"
             inputMode="numeric"
@@ -506,14 +415,13 @@ function MailForm({
             value={draft.port}
             disabled={disabled}
             onChange={(e) => set({ port: e.target.value.replace(/\D/g, "") })}
-            className={INPUT}
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
-        <p className={LABEL}>{m.securityLabel}</p>
-        <div className="mt-1.5">
+      <Field>
+        <FieldTitle>{m.securityLabel}</FieldTitle>
+        <div>
           <FilterMenu
             menuLabel={m.securityLabel}
             value={draft.security}
@@ -535,22 +443,18 @@ function MailForm({
           />
         </div>
         {draft.security === "NONE" && (
-          <p
-            role="note"
-            className="mt-2 rounded-[var(--radius-sm)] border border-[var(--status-warn)] bg-[var(--status-warn-soft)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
-          >
-            {m.securityNoneWarning}
-          </p>
+          <Alert role="note">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertDescription>{m.securityNoneWarning}</AlertDescription>
+          </Alert>
         )}
-      </div>
+      </Field>
 
       {draft.security !== "NONE" && (
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="mail-username" className={LABEL}>
-              {m.usernameLabel}
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="mail-username">{m.usernameLabel}</FieldLabel>
+            <Input
               id="mail-username"
               type="text"
               autoComplete="off"
@@ -564,17 +468,12 @@ function MailForm({
                   ...(e.target.value ? {} : { password: "" }),
                 })
               }
-              className={INPUT}
             />
-            <p className="mt-1 text-[11.5px] text-[var(--text-muted)]">
-              {m.usernameHelp}
-            </p>
-          </div>
-          <div>
-            <label htmlFor="mail-password" className={LABEL}>
-              {m.passwordLabel}
-            </label>
-            <input
+            <FieldDescription>{m.usernameHelp}</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="mail-password">{m.passwordLabel}</FieldLabel>
+            <Input
               id="mail-password"
               type="password"
               autoComplete="new-password"
@@ -584,22 +483,17 @@ function MailForm({
               maxLength={512}
               value={draft.password}
               disabled={disabled || !account}
-              placeholder={
-                hasPassword && account ? m.passwordKeepPlaceholder : undefined
-              }
+              placeholder={hasPassword && account ? m.passwordKeepPlaceholder : undefined}
               onChange={(e) => set({ password: e.target.value })}
-              className={INPUT}
             />
-          </div>
+          </Field>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="mail-from-address" className={LABEL}>
-            {m.fromAddressLabel}
-          </label>
-          <input
+        <Field>
+          <FieldLabel htmlFor="mail-from-address">{m.fromAddressLabel}</FieldLabel>
+          <Input
             id="mail-from-address"
             type="email"
             autoComplete="off"
@@ -608,14 +502,11 @@ function MailForm({
             value={draft.fromAddress}
             disabled={disabled}
             onChange={(e) => set({ fromAddress: e.target.value })}
-            className={INPUT}
           />
-        </div>
-        <div>
-          <label htmlFor="mail-from-name" className={LABEL}>
-            {m.fromNameLabel}
-          </label>
-          <input
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="mail-from-name">{m.fromNameLabel}</FieldLabel>
+          <Input
             id="mail-from-name"
             type="text"
             autoComplete="off"
@@ -623,29 +514,23 @@ function MailForm({
             value={draft.fromName}
             disabled={disabled}
             onChange={(e) => set({ fromName: e.target.value })}
-            className={INPUT}
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
-        <label htmlFor="mail-ca" className={LABEL}>
-          {m.caLabel}
-        </label>
-        <textarea
+      <Field>
+        <FieldLabel htmlFor="mail-ca">{m.caLabel}</FieldLabel>
+        <Textarea
           id="mail-ca"
-          rows={3}
           spellCheck={false}
           maxLength={16384}
           value={draft.caPem}
           disabled={disabled}
           onChange={(e) => set({ caPem: e.target.value })}
-          className={`${INPUT} font-mono text-[11.5px]`}
+          className="max-h-48 min-h-20 font-mono"
         />
-        <p className="mt-1 text-[11.5px] text-[var(--text-muted)]">
-          {m.caHelp}
-        </p>
-      </div>
-    </div>
+        <FieldDescription>{m.caHelp}</FieldDescription>
+      </Field>
+    </FieldGroup>
   );
 }

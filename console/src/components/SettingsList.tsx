@@ -14,19 +14,25 @@ export function SettingsSection({
   id,
   title,
   description,
+  action,
   children,
 }: {
   /** The heading's id, which names the section. */
   id: string;
   title: string;
   description?: ReactNode;
+  /** A control for the whole group, at the right end of the heading. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="text-sm font-medium">
-        {title}
-      </h3>
+      <div className={cn("flex items-center justify-between gap-4", action && "min-h-8")}>
+        <h3 id={id} className="text-sm font-medium">
+          {title}
+        </h3>
+        {action}
+      </div>
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {children}
     </section>
