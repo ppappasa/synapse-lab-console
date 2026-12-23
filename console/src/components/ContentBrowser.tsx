@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Package, Search, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Item } from "@/components/ui/item";
+import { Kbd } from "@/components/ui/kbd";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/cn";
 import type {
   AdminApiClient,
   ContentSkillSort,
@@ -176,22 +189,21 @@ export function ContentBrowser({
         className="min-h-0 flex-1 overflow-auto"
       >
         <div className="mx-auto max-w-[1160px] px-10 pb-16 pt-11">
-          <h1 className="text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="text-3xl font-semibold tracking-tight">
             {t.browse.title}
           </h1>
-          <p className="mt-2 text-[15px] text-[var(--text-secondary)]">{t.browse.subtitle}</p>
+          <p className="mt-2 text-base text-muted-foreground">{t.browse.subtitle}</p>
 
           {blocked === "denied" ? (
             <EmptyNote title={t.browse.deniedTitle} body={t.browse.deniedBody} />
           ) : (
             <>
-              <label className="mt-6 flex h-[52px] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-sheet)] px-4 focus-within:border-[var(--text-primary)] focus-within:ring-1 focus-within:ring-[var(--text-primary)]">
-                <Search
-                  className="h-5 w-5 shrink-0 text-[var(--text-muted)]"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <input
+              {/* Finding is what this page is for, so its search keeps a size of its own. */}
+              <InputGroup className="mt-6 h-[52px]">
+                <InputGroupAddon className="pl-4">
+                  <Search className="size-5" aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
                   ref={searchRef}
                   type="search"
                   value={search}
@@ -205,19 +217,16 @@ export function ContentBrowser({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !isImeComposing(e)) setQ(search.trim());
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  className="h-full px-3 md:text-base"
                 />
-                <kbd
-                  aria-hidden="true"
-                  className="rounded-[var(--radius-sm)] border border-[var(--border-default)] px-2 font-sans text-[12px] text-[var(--text-muted)]"
-                >
-                  /
-                </kbd>
-              </label>
+                <InputGroupAddon align="inline-end" className="pr-4">
+                  <Kbd aria-hidden="true">/</Kbd>
+                </InputGroupAddon>
+              </InputGroup>
 
               <div className="mb-4 mt-6 flex items-center justify-between gap-4">
                 {q ? (
-                  <h2 className="min-w-0 truncate text-[18px] font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+                  <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight">
                     {t.browse.resultsFor(q)}
                   </h2>
                 ) : (
@@ -241,7 +250,7 @@ export function ContentBrowser({
               {items === null ? (
                 <div role="status" aria-label={t.browse.loading} className="content-grid">
                   {Array.from({ length: 6 }, (_, i) => (
-                    <div key={i} className="h-[196px] rounded-[14px] bg-[var(--surface-subtle)]" />
+                    <SkillCardSkeleton key={i} />
                   ))}
                 </div>
               ) : items.length > 0 ? (
@@ -259,8 +268,8 @@ export function ContentBrowser({
                         busy={loadingMore}
                         busyText={t.common.processing}
                         disabled={loadingMore}
+                        variant="outline"
                         onClick={() => void loadMore()}
-                        className="btn-outline rounded-[var(--radius-md)] px-5 py-2 text-[13px] font-medium"
                       >
                         {t.browse.more}
                       </BusyButton>
@@ -290,6 +299,29 @@ export function ContentBrowser({
   );
 }
 
+/** The frame of a skill's card, shared with its placeholder so that nothing moves once it loads. */
+const SKILL_CARD = "min-h-[180px] flex-col flex-nowrap items-stretch gap-3 rounded-xl bg-card p-4";
+
+/** Holds the place of a `SkillCard` while the list loads. */
+function SkillCardSkeleton() {
+  return (
+    <Item variant="outline" aria-hidden="true" className={SKILL_CARD}>
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-10 shrink-0 rounded-lg" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3.5 w-1/4" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 pt-1">
+        <Skeleton className="h-3.5 w-full" />
+        <Skeleton className="h-3.5 w-4/5" />
+      </div>
+      <Skeleton className="mt-auto h-3 w-1/2" />
+    </Item>
+  );
+}
+
 function SkillCard({
   skill,
   lang,
@@ -302,47 +334,54 @@ function SkillCard({
   const t = getMessages(lang);
   const groups = skill.visibility === "groups" ? (skill.allowedGroups ?? []) : [];
   return (
-    <button
-      type="button"
+    <Item
+      variant="outline"
       data-skill={skill.id}
-      onClick={onOpen}
-      className="flex min-h-[196px] w-full flex-col rounded-[14px] border border-[var(--border-default)] bg-[var(--surface-sheet)] p-5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
+      render={<button type="button" onClick={onOpen} />}
+      className={cn(SKILL_CARD, "text-left hover:bg-muted/50")}
     >
-      <span className="flex w-full items-center gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[11px] bg-[var(--nav-selected)] text-[var(--text-primary)]">
-          <Package className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+      <span className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted">
+          <Package className="size-5" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <span className="block text-[16px] font-semibold leading-[1.3] text-[var(--text-primary)] [overflow-wrap:anywhere]">
+          <span className="block text-base leading-snug font-medium [overflow-wrap:anywhere]">
             {skill.name}
           </span>
-          <span className="block truncate text-[12.5px] text-[var(--text-muted)]">
+          <span className="block truncate text-muted-foreground">
             {skill.owner.name || skill.owner.loginId}
           </span>
         </span>
       </span>
-      <span className="mb-4 mt-3.5 line-clamp-3 text-[14px] leading-[1.6] text-[var(--text-secondary)] [overflow-wrap:anywhere]">
+      <span className="line-clamp-3 leading-relaxed [overflow-wrap:anywhere]">
         {skill.description || t.browse.noDescription}
       </span>
-      <span className="mt-auto flex w-full items-center gap-3 text-[12.5px] tabular-nums text-[var(--text-muted)]">
+      <span className="mt-auto flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
         {skill.latestVersionNumber != null && (
-          <span>{t.browse.version(skill.latestVersionNumber)}</span>
+          <span className="shrink-0">{t.browse.version(skill.latestVersionNumber)}</span>
         )}
-        <span>{t.browse.recentUsers(skill.stats.recentInstallerCount)}</span>
-        <time dateTime={skill.updatedAt}>{formatDate(skill.updatedAt)}</time>
+        <span className="shrink-0">{t.browse.recentUsers(skill.stats.recentInstallerCount)}</span>
+        <time className="shrink-0" dateTime={skill.updatedAt}>
+          {formatDate(skill.updatedAt)}
+        </time>
         {groups.length > 0 && (
-          <Badge variant="outline" className="ml-auto min-w-0 shrink" title={groups.map((g) => g.name).join(", ")}>
-            <UsersRound className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <Badge
+            variant="outline"
+            className="ml-auto min-w-0 shrink"
+            title={groups.map((g) => g.name).join(", ")}
+          >
+            <UsersRound aria-hidden="true" />
             <span className="truncate">
               {t.browse.sharedWith(groups[0]!.name, groups.length - 1)}
             </span>
           </Badge>
         )}
       </span>
-    </button>
+    </Item>
   );
 }
 
+/** Says why there is nothing to show, with the way on when there is one. */
 export function EmptyNote({
   title,
   body,
@@ -353,18 +392,18 @@ export function EmptyNote({
   action?: { label: string; run: () => void };
 }) {
   return (
-    <div className="py-16 text-center">
-      <p className="text-[16px] font-semibold text-[var(--text-primary)]">{title}</p>
-      <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">{body}</p>
+    <Empty className="py-16">
+      <EmptyHeader>
+        <EmptyTitle className="text-base">{title}</EmptyTitle>
+        <EmptyDescription>{body}</EmptyDescription>
+      </EmptyHeader>
       {action && (
-        <button
-          type="button"
-          onClick={action.run}
-          className="btn-outline mt-4 rounded-[var(--radius-md)] px-4 py-2 text-[13px] font-medium"
-        >
-          {action.label}
-        </button>
+        <EmptyContent>
+          <Button variant="outline" onClick={action.run}>
+            {action.label}
+          </Button>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }

@@ -188,6 +188,8 @@ describe("Status words and icons", () => {
       "BrandHeading",
       "FormAlert",
       "LoginAccountParts",
+      "ContentBrowser",
+      "ContentReader",
       "../signup/PageShell",
       "../signup/SignupPage",
       "../signup/RecoveryPage",
