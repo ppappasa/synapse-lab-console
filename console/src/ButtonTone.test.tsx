@@ -171,3 +171,43 @@ describe("Button colour classes", () => {
     expect(own).toEqual([]);
   });
 });
+
+// TEST-UI-052: the dark theme takes the VS Code Dark+ colours and stays readable (issue #72).
+describe("Dark theme (VS Code Dark+)", () => {
+  const dark = tokens(block(".dark"));
+
+  it("takes the five Dark+ UI colours from the adehone theme file", () => {
+    expect(dark.get("--surface-sheet")).toBe("#1e1e1e");
+    expect(dark.get("--surface-rail")).toBe("#252526");
+    expect(dark.get("--border-default")).toBe("#303031");
+    expect(dark.get("--text-primary")).toBe("#d4d4d4");
+    expect(dark.get("--text-secondary")).toBe("#cccccc");
+  });
+
+  it("keeps the orange accent and has no blue-cast greys in its surfaces and borders", () => {
+    // The VS Code list hover face (#2a2d2e) is the widest, four steps; the old slate was 20.
+    expect(dark.get("--accent-primary")).toBe("#f07b32");
+    for (const name of [
+      "--surface-canvas", "--surface-rail", "--surface-sheet", "--surface-subtle", "--surface-hover",
+      "--border-default", "--border-strong", "--border-soft", "--border-faint",
+    ]) {
+      const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(dark.get(name) ?? "");
+      expect(hex, `${name} is a hex colour`).not.toBeNull();
+      const [r, g, b] = [1, 2, 3].map((i) => parseInt(hex![i]!, 16));
+      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${name} is neutral`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("keeps text and status colours at 4.5:1 on the sheet, the rail and the hover face", () => {
+    for (const bg of ["--surface-sheet", "--surface-rail", "--surface-hover"]) {
+      for (const fg of [
+        "--text-primary", "--text-secondary", "--text-muted", "--text-soft", "--accent-ink",
+        "--text-link", "--status-ok", "--status-warn", "--status-danger", "--status-info",
+      ]) {
+        expect(contrast(dark.get(fg)!, dark.get(bg)!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(dark.get("--accent-primary-fg")!, dark.get("--accent-primary")!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.get("--monolith-muted")!, dark.get("--monolith-bg")!)).toBeGreaterThanOrEqual(4.5);
+  });
+});

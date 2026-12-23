@@ -30,6 +30,7 @@ Controlled purposes: `rule protection`, `critical path`, `regression protection`
 | Console account page: own details, avatar, own activity, lock after five wrong current passwords (`/admin/api/auth/account`, `/avatar`, `/activity`, `/password`, `/reauth`) | contract | rule protection, specialized protection | Provider contract tests | None | `tests/contract/tests/admin_account.rs` | required |
 | Console account page UI and avatar drawing | unit | rule protection, specialized protection | Consumer contract tests | None | `console/src/Account.test.tsx`, `console/src/ActivityGroups.test.tsx`, `console/src/RailFooter.test.tsx` | required |
 | Console light theme tone (neutral greys, ink-black key colour), shared button classes and pills (issue #81, ADR-0037, ADR-0038) | unit | rule protection | Consumer contract tests | None (reads `tokens.css` off disk) | `console/src/ButtonTone.test.tsx` | required |
+| Console dark theme takes the VS Code Dark+ colours, keeps the orange accent and stays readable (issue #72) | unit | rule protection | Consumer contract tests | None (reads `tokens.css` off disk) | `console/src/ButtonTone.test.tsx` | required |
 | Open-page links: `links` from `SYNAPSE_LAB_PUBLIC_URL`, bare origins only (issue #78, ADR-0042, ADR-0044) | unit, integration, contract | rule protection, specialized protection | Provider contract tests, Default server tests | SQLite tempdir | `server/crates/api/src/state.rs`, `tests/contract/tests/signup_department.rs` | required |
 | Console sign-in tells an unapproved account its state only after the password matched; the login screen's notices, resubmit link and account links; recovery guidance pages (ADR-0044) | integration, contract, unit, e2e | rule protection, specialized protection | Provider contract tests, Consumer contract tests, Default server tests | SQLite tempdir, jsdom, shipped binary | `tests/contract/tests/signup_contact.rs`, `console/src/App.test.tsx`, `console/src/Signup.test.tsx`, `server/crates/api/tests/e2e.rs` | required |
 | Signup web page at `/signup`: both forms, terms as plain text, field refusals in the page's words, idempotency key, language, embedding and headers (issue #78, ADR-0035, ADR-0042) | unit, e2e | rule protection, critical path, specialized protection | Consumer contract tests, Default server tests | jsdom, shipped binary | `console/src/Signup.test.tsx`, `server/crates/api/tests/e2e.rs` | required |
@@ -3694,6 +3695,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Test node: `test_ui_049_the_console_names_every_action_an_account_can_have_in_its_activity`
 - Command: `cargo test -p synapse-lab-contract-tests --test console_activity_labels`
 - Evidence: Exit 0 — failed on 11 actions before the fix, passes after it (2026-12-18)
+
+### TEST-UI-052 — The Dark Theme Uses the VS Code Dark+ Colours and Stays Readable
+
+- State: covered
+- Purpose: rule protection
+- Source: owner's request 2026-12-23 (issue #72), `docs/design-console.md` §4
+- Representative input: the `.dark` block of `console/src/styles/tokens.css`
+- Observable expectation: The sheet is `#1e1e1e`, the rail and cards `#252526`, borders `#303031`, text `#d4d4d4` and secondary text `#cccccc` (the five Dark+ UI colours); the accent stays orange `#f07b32`; every dark surface and border is a neutral grey (channels within four steps, no blue cast); text, link, accent ink and the four status colours keep 4.5:1 on the sheet, the rail and the hover face; the label on the orange button and the muted text in the code viewer are readable too
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom; the stylesheet is read from disk because Vitest does not load CSS
+- Test file: `console/src/ButtonTone.test.tsx`
+- Test node: `takes the five Dark+ UI colours from the adehone theme file`, `keeps the orange accent and has no blue-cast greys in its surfaces and borders`, `keeps text and status colours at 4.5:1 on the sheet, the rail and the hover face`
+- Command: `cd console && npx vitest run src/ButtonTone.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
 
 ### TEST-MAIL-001 — Only the System Administrator Reads or Changes the Mail Connection
 
