@@ -345,7 +345,6 @@ export interface ConsoleMessages {
       records: string;
     };
     tabs: {
-      browse: string;
       pending: string;
       reviews: string;
       history: string;
@@ -935,13 +934,11 @@ export interface ConsoleMessages {
     rolesModalDesc: (loginId: string, nextRolesText: string) => string;
     rolesModalConfirm: string;
   };
-  /** 콘텐츠 > 둘러보기 and the reading screen (ADR-0061). */
+  /** 콘텐츠 > 스킬, the read side, and the reading screen (ADR-0061, ADR-0065). */
   browse: {
     title: string;
     subtitle: string;
     searchLabel: string;
-    skills: string;
-    skillsAbout: string;
     sortLabel: string;
     sortRecent: string;
     sortPopular: string;
@@ -966,6 +963,7 @@ export interface ConsoleMessages {
     blockedTitle: string;
     blockedBody: string;
     backToList: string;
+    backToManage: string;
     tabsLabel: string;
     tabBody: string;
     tabVersions: string;
@@ -1001,6 +999,11 @@ export interface ConsoleMessages {
     statusFilterLabel: string;
     title: string;
     subtitle: string;
+    subtitleLeader: string;
+    modeLabel: string;
+    modeRead: string;
+    modeManage: string;
+    readText: string;
     inspectorResizeLabel: string;
     summaryTotalLabel: string;
     summaryTotalCount: (count: number) => string;
@@ -1695,7 +1698,6 @@ const KO_MESSAGES: ConsoleMessages = {
       records: "기록",
     },
     tabs: {
-      browse: "둘러보기",
       pending: "계정·그룹 결재",
       reviews: "콘텐츠 결재",
       history: "처리 이력",
@@ -2381,11 +2383,9 @@ const KO_MESSAGES: ConsoleMessages = {
     rolesModalConfirm: "역할 저장",
   },
   browse: {
-    title: "둘러보기",
-    subtitle: "사내에 공유된 콘텐츠를 찾아 읽습니다.",
+    title: "스킬",
+    subtitle: "연결된 앱에서 설치해 쓰는 작업 도구입니다.",
     searchLabel: "스킬 이름 검색",
-    skills: "스킬",
-    skillsAbout: "연결된 앱에서 설치해 쓰는 작업 도구입니다.",
     sortLabel: "정렬",
     sortRecent: "최신순",
     sortPopular: "많이 받은 순",
@@ -2410,6 +2410,7 @@ const KO_MESSAGES: ConsoleMessages = {
     blockedTitle: "지금은 읽을 수 없는 스킬입니다.",
     blockedBody: "승인된 버전이 없거나 관리자가 차단했습니다.",
     backToList: "목록으로",
+    backToManage: "관리로 돌아가기",
     tabsLabel: "스킬 내용",
     tabBody: "본문",
     tabVersions: "버전 이력",
@@ -2445,6 +2446,11 @@ const KO_MESSAGES: ConsoleMessages = {
     statusFilterLabel: "상태",
     title: "스킬",
     subtitle: "암호화 보관된 사내 스킬 번들을 감사 열람하고, 위험 버전을 차단하거나 소유자를 변경합니다.",
+    subtitleLeader: "내가 이끄는 그룹에 배포된 스킬을 확인하고, 배포에서 제외하거나 다시 포함합니다.",
+    modeLabel: "스킬 화면 전환",
+    modeRead: "읽기",
+    modeManage: "관리",
+    readText: "본문 읽기",
     inspectorResizeLabel: "스킬 상세 패널 너비 조절",
     summaryTotalLabel: "총",
     summaryTotalCount: (count) => `${count}개`,
@@ -3417,7 +3423,6 @@ const EN_MESSAGES: ConsoleMessages = {
       records: "Records",
     },
     tabs: {
-      browse: "Browse",
       pending: "Account & Group Approvals",
       reviews: "Content Approvals",
       history: "Decision History",
@@ -4111,11 +4116,9 @@ const EN_MESSAGES: ConsoleMessages = {
     rolesModalConfirm: "Save Roles",
   },
   browse: {
-    title: "Browse",
-    subtitle: "Find and read content shared in your organization.",
+    title: "Skills",
+    subtitle: "Working tools you install and use from the linked app.",
     searchLabel: "Search skill names",
-    skills: "Skills",
-    skillsAbout: "Working tools you install from a linked app.",
     sortLabel: "Sort",
     sortRecent: "Newest",
     sortPopular: "Most installed",
@@ -4140,6 +4143,7 @@ const EN_MESSAGES: ConsoleMessages = {
     blockedTitle: "This skill cannot be read right now.",
     blockedBody: "It has no approved version, or an administrator blocked it.",
     backToList: "Back to the list",
+    backToManage: "Back to managing",
     tabsLabel: "Skill content",
     tabBody: "Text",
     tabVersions: "Versions",
@@ -4175,6 +4179,11 @@ const EN_MESSAGES: ConsoleMessages = {
     statusFilterLabel: "Status",
     title: "Skills",
     subtitle: "Audit encrypted skill bundles in plaintext, block unsafe versions, or transfer ownership.",
+    subtitleLeader: "See the skills deployed to the groups you lead, and exclude or include them again.",
+    modeLabel: "Skill screen side",
+    modeRead: "Read",
+    modeManage: "Manage",
+    readText: "Read text",
     inspectorResizeLabel: "Resize skill detail panel",
     summaryTotalLabel: "Total",
     summaryTotalCount: (count) => String(count),

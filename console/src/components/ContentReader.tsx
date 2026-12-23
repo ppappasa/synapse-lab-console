@@ -68,12 +68,15 @@ export function ContentReader({
   lang = "ko",
   skillId,
   onBack,
+  backLabel,
   onError,
 }: {
   api: AdminApiClient;
   lang?: ConsoleLanguage;
   skillId: string;
   onBack: () => void;
+  /** Where `onBack` leads, when that is not the list of skills. */
+  backLabel?: string;
   onError: (failure: Failure) => void;
 }) {
   const t = getMessages(lang);
@@ -191,7 +194,7 @@ export function ContentReader({
           className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] py-1 pr-2 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline hover:underline-offset-[3px]"
         >
           <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          {t.browse.title}
+          {backLabel ?? t.browse.title}
         </button>
 
         {gone ? (
@@ -210,7 +213,7 @@ export function ContentReader({
                   ? t.browse.goneBody
                   : t.browse.failedBody
             }
-            action={{ label: t.browse.backToList, run: onBack }}
+            action={{ label: backLabel ?? t.browse.backToList, run: onBack }}
           />
         ) : !detail || !version ? (
           <p role="status" className="py-16 text-center text-[14px] text-[var(--text-secondary)]">

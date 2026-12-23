@@ -5368,6 +5368,21 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Command: `cd console && npx vitest run src/AuditLogNames.test.tsx src/ListFilters.test.tsx`
 - Evidence: Exit 0 (2026-12-23)
 
+### TEST-UI-058 — Reading and Managing Skills Are Two Sides of One Screen
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #149, ADR-0065, `docs/design-console.md` §7 and §8
+- Representative input: a system administrator, a group leader, an auditor and a plain user; a managed skill the account may not read; a skill being read that the account does not manage
+- Observable expectation: The menu opens on `읽기`; only those who may manage skills get the switch, and switching reads no text; `본문 읽기` leads to the text and back to the same detail; `관리` opens the detail of the skill being read, or only the list without a failure notice; each side stays as it was left until the menu is used again; back and closing the settings return to the side that was left. In Chrome the switch keeps its place and one text is read per opening
+- Level: integration, browser
+- Execution group: Consumer contract tests
+- Boundary: Vitest jsdom, API client stubbed; `tools/console-check/check.mjs` with a real server and Chrome
+- Test file: `console/src/ContentBrowser.test.tsx`
+- Test node: `Reading and managing on one screen` (all)
+- Command: `cd console && npx vitest run src/ContentBrowser.test.tsx`
+- Evidence: Exit 0 (2026-12-23)
+
 ## 5. Manual Verification Exits
 
 Use only when automation is genuinely unavailable.

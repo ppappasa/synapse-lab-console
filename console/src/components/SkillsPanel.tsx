@@ -16,6 +16,7 @@ import type {
   ApiSkillScope,
   GroupSummaryDto,
 } from "../lib/api-client";
+import { ApiClientError } from "../lib/api-client";
 import { describeFailure, errorMessage, isConflict, type Failure } from "../lib/admin-errors";
 import { formatDateTime } from "../lib/datetime";
 import {
@@ -44,6 +45,10 @@ export interface SkillsPanelProps {
   lang?: ConsoleLanguage;
   /** A skill to show on arrival, for links from other screens. */
   initialSkillId?: string;
+  /** The skill on arrival may be outside what this account manages; the list alone is then shown. */
+  initialOptional?: boolean;
+  /** Opens a skill's text on the read side, which has its own rules on who may read (ADR-0061). */
+  onRead?: (skillId: string) => void;
   restore?: SkillsPanelView;
   onView?: (view: SkillsPanelView) => void;
   /** True for `SYSTEM_ADMIN` / `SKILL_ADMIN`; false for group leaders (scope-only view). */
@@ -136,6 +141,8 @@ export function SkillsPanel({
   api,
   lang = "ko",
   initialSkillId,
+  initialOptional = false,
+  onRead,
   restore,
   onView,
   canManageAll = true,
@@ -205,7 +212,7 @@ export function SkillsPanel({
   }, [loadList]);
 
   useEffect(() => {
-    if (opened?.selectedId) void loadDetail(opened.selectedId);
+    if (opened?.selectedId && !initialSkillId) void loadDetail(opened.selectedId);
   }, []);
 
   useEffect(() => {
@@ -215,7 +222,7 @@ export function SkillsPanel({
   useEffect(() => {
     if (initialSkillId) {
       setSelectedId(initialSkillId);
-      void loadDetail(initialSkillId);
+      void loadDetail(initialSkillId, initialOptional);
     }
     // Only the arrival matters; later reloads follow the selection on screen.
   }, [initialSkillId]);
@@ -225,7 +232,7 @@ export function SkillsPanel({
     setFile(null);
   }
 
-  async function loadDetail(skillId: string) {
+  async function loadDetail(skillId: string, optional = false) {
     const seq = ++detailSeq.current;
     try {
       const res = await api.getSkillDetail(skillId);
@@ -235,6 +242,7 @@ export function SkillsPanel({
       // Nothing to show, so the detail closes rather than wait on screen.
       setSelectedId(null);
       setDetail(null);
+      if (optional && e instanceof ApiClientError && (e.status === 403 || e.status === 404)) return;
       onError(describeFailure(e, t.skills.detailLoadFailed, lang));
     }
   }
@@ -408,7 +416,7 @@ export function SkillsPanel({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ScreenHeader title={t.skills.title} description={t.skills.subtitle}>
+      <ScreenHeader title={t.skills.title} description={canManageAll ? t.skills.subtitle : t.skills.subtitleLeader}>
         <HeaderSummaryPill
           testId="skill-summary"
           items={[
@@ -589,9 +597,14 @@ export function SkillsPanel({
                     status={detail.skill.status}
                     blockedVersionCount={detail.skill.blockedVersionCount}
                   />
-                  <h2 className="break-all font-mono text-lg font-semibold tracking-tight">
+                  <h2 className="min-w-0 flex-1 break-all font-mono text-lg font-semibold tracking-tight">
                     {detail.skill.name}
                   </h2>
+                  {live && onRead && (
+                    <Button variant="outline" size="sm" onClick={() => onRead(detail.skill.id)}>
+                      {t.skills.readText}
+                    </Button>
+                  )}
                 </div>
               }
               footer={

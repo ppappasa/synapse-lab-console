@@ -30,17 +30,20 @@ export interface ContentBrowserProps {
   /** The skill being read, if any; the store stays behind it as it was. */
   readingId: string | null;
   onRead: (skillId: string | null) => void;
+  /** Given when the skill was opened from its detail on the manage side: its way back leads there. */
+  onBackToManage?: () => void;
   restore?: ContentBrowserView;
   onView?: (view: ContentBrowserView) => void;
   onError: (failure: Failure) => void;
 }
 
-/** 콘텐츠 > 둘러보기: the skills this account may use, to find and read (ADR-0061). */
+/** 콘텐츠 > 스킬, the read side: the skills this account may use, to find and read (ADR-0061, ADR-0065). */
 export function ContentBrowser({
   api,
   lang = "ko",
   readingId,
   onRead,
+  onBackToManage,
   restore,
   onView,
   onError,
@@ -89,6 +92,10 @@ export function ContentBrowser({
 
   useEffect(() => {
     void load();
+    return () => {
+      // A failure that comes after leaving belongs to no screen.
+      seq.current += 1;
+    };
   }, [load]);
 
   async function loadMore() {
@@ -155,7 +162,8 @@ export function ContentBrowser({
           api={api}
           lang={lang}
           skillId={readingId}
-          onBack={() => onRead(null)}
+          onBack={onBackToManage ?? (() => onRead(null))}
+          backLabel={onBackToManage && t.browse.backToManage}
           onError={onError}
         />
       )}
@@ -207,17 +215,14 @@ export function ContentBrowser({
                 </kbd>
               </label>
 
-              <div className="mb-4 mt-9 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="truncate text-[18px] font-bold tracking-[-0.01em] text-[var(--text-primary)]">
-                    {q ? t.browse.resultsFor(q) : t.browse.skills}
+              <div className="mb-4 mt-6 flex items-center justify-between gap-4">
+                {q ? (
+                  <h2 className="min-w-0 truncate text-[18px] font-bold tracking-[-0.01em] text-[var(--text-primary)]">
+                    {t.browse.resultsFor(q)}
                   </h2>
-                  {!q && (
-                    <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
-                      {t.browse.skillsAbout}
-                    </p>
-                  )}
-                </div>
+                ) : (
+                  <span />
+                )}
                 <FilterMenu
                   label={t.browse.sortLabel}
                   menuLabel={t.browse.sortLabel}

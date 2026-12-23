@@ -97,10 +97,10 @@ afterEach(() => {
 describe("Content store", () => {
   it("is the first screen of a plain user, who is not offered skill administration", async () => {
     render(<App client={client().api} initialAdmin={me()} />);
-    expect(await screen.findByRole("heading", { level: 1, name: "둘러보기" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "스킬" })).toBeTruthy();
     const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
-    expect(within(nav).getByRole("button", { name: /둘러보기/ })).toBeTruthy();
-    expect(within(nav).queryByRole("button", { name: /^스킬/ })).toBeNull();
+    expect(within(nav).getByRole("button", { name: "스킬" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "스킬 화면 전환" })).toBeNull();
     expect((await card("a")).textContent).toContain("3명 설치");
   });
 
@@ -110,7 +110,7 @@ describe("Content store", () => {
     expect(
       within(nav).getByRole("button", { name: /계정·그룹 결재/ }).getAttribute("aria-current")
     ).toBe("page");
-    fireEvent.click(within(nav).getByRole("button", { name: /둘러보기/ }));
+    fireEvent.click(within(nav).getByRole("button", { name: "스킬" }));
     expect(await card("a")).toBeTruthy();
   });
 
@@ -208,5 +208,161 @@ describe("Reading a skill", () => {
     await waitFor(() => expect(screen.queryByRole("tabpanel")).toBeNull());
     expect(document.activeElement).toBe(await card("a"));
     expect(list).toHaveBeenCalledTimes(1);
+  });
+});
+
+// TEST-UI-058: reading and managing skills are two sides of one screen (ADR-0065).
+describe("Reading and managing on one screen", () => {
+  const managed = (id: string) => ({
+    skill: {
+      id,
+      name: `skill-${id}`,
+      ownerId: "o1",
+      ownerLoginId: "owner",
+      ownerName: "김소유",
+      ownerStatus: "ACTIVE",
+      status: "ACTIVE",
+      version: 1,
+      visibility: "org",
+      allowedGroups: [],
+      contributionPolicy: "open",
+      stats: { ...stats, popularityRank: 1 },
+      versionCount: 1,
+      approvedVersionCount: 1,
+      blockedVersionCount: 0,
+      pendingVersionCount: 0,
+    },
+    versions: [],
+  });
+  function start(admin: Partial<AdminMeResponse> = { roles: ["SYSTEM_ADMIN"] }) {
+    const c = client();
+    const adminList = vi
+      .spyOn(c.api, "listSkills")
+      .mockResolvedValue({ items: [managed("a").skill, managed("z").skill] } as never);
+    vi.spyOn(c.api, "getSkillSummary").mockResolvedValue({ total: 2, blockedVersions: 0 } as never);
+    vi.spyOn(c.api, "getApprovalHistoryDetail").mockResolvedValue({ entries: [] } as never);
+    const adminGet = vi
+      .spyOn(c.api, "getSkillDetail")
+      .mockImplementation(async (id) => managed(id) as never);
+    render(<App client={c.api} initialAdmin={me(admin)} />);
+    menu();
+    return { ...c, adminList, adminGet };
+  }
+  const menu = () =>
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "관리 메뉴" })).getByRole("button", { name: "스킬" })
+    );
+  const side = () => within(screen.getByRole("group", { name: "스킬 화면 전환" }));
+  const press = (name: "읽기" | "관리") => fireEvent.click(side().getByRole("button", { name }));
+  const shown = () =>
+    side().getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true")?.textContent;
+  const header = () => screen.findByTestId("inspector-header");
+  const row = (id: string) => screen.findByRole("button", { name: `skill-${id}` });
+
+  it("opens on 읽기, and switching reads no text", async () => {
+    const { text, adminList } = start();
+    await card("a");
+    expect(shown()).toBe("읽기");
+    expect(adminList).not.toHaveBeenCalled();
+    press("관리");
+    await row("z");
+    press("읽기");
+    await card("a");
+    expect(text).not.toHaveBeenCalled();
+  });
+
+  it("offers the switch to a group leader but not to an auditor or a plain user", async () => {
+    start({ leaderGroups: [{ id: "g", name: "설계팀" }] } as never);
+    await card("a");
+    expect(side().getAllByRole("button")).toHaveLength(2);
+    cleanup();
+    start({ roles: ["AUDITOR"] });
+    await card("a");
+    expect(screen.queryByRole("group", { name: "스킬 화면 전환" })).toBeNull();
+  });
+
+  it("reads a skill from its detail and comes back to that detail", async () => {
+    const { text } = start();
+    press("관리");
+    fireEvent.click(await row("a"));
+    fireEvent.click(await screen.findByRole("button", { name: "본문 읽기" }));
+    await screen.findByRole("heading", { level: 2, name: "시작" });
+    expect(shown()).toBe("읽기");
+    expect(text).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "관리로 돌아가기" }));
+    expect(within(await header()).getByText("skill-a")).toBeTruthy();
+    expect(shown()).toBe("관리");
+  });
+
+  it("explains a managed skill that this account may not read, without widening the rule", async () => {
+    const { get, text } = start();
+    get.mockRejectedValue(new ApiClientError(404, { code: "not_found", message: "no" }));
+    press("관리");
+    fireEvent.click(await row("z"));
+    fireEvent.click(await screen.findByRole("button", { name: "본문 읽기" }));
+    expect(await screen.findByText("볼 수 없는 스킬입니다.")).toBeTruthy();
+    expect(text).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("button", { name: "관리로 돌아가기" })).toHaveLength(2);
+  });
+
+  it("opens the detail of the skill being read, or only the list when it is not theirs", async () => {
+    const { adminGet } = start();
+    fireEvent.click(await card("a"));
+    await screen.findByRole("heading", { level: 2, name: "시작" });
+    press("관리");
+    expect(within(await header()).getByText("skill-a")).toBeTruthy();
+
+    press("읽기");
+    fireEvent.click(await card("b"));
+    await screen.findByRole("heading", { level: 2, name: "시작" });
+    adminGet.mockRejectedValue(new ApiClientError(403, { code: "forbidden", message: "no" }));
+    press("관리");
+    await row("z");
+    await waitFor(() => expect(screen.queryByTestId("inspector-header")).toBeNull());
+    expect(screen.queryByText("스킬 상세 조회에 실패했습니다.")).toBeNull();
+  });
+
+  it("keeps each side as it was left, and starts afresh from the menu", async () => {
+    const { list } = start();
+    await card("a");
+    const box = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "스킬 이름 검색" });
+    fireEvent.change(box(), { target: { value: "skill" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ q: "skill" })));
+    press("관리");
+    fireEvent.click(await row("z"));
+    await header();
+    press("읽기");
+    await card("a");
+    expect(box().value).toBe("skill");
+    press("관리");
+    expect(within(await header()).getByText("skill-z")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "그룹" }));
+    menu();
+    await card("a");
+    expect(shown()).toBe("읽기");
+    expect(box().value).toBe("");
+    press("관리");
+    await row("z");
+    expect(screen.queryByTestId("inspector-header")).toBeNull();
+  });
+
+  it("follows the browser's back through both sides, and the settings return to the side they left", async () => {
+    start();
+    press("관리");
+    fireEvent.click(await row("z"));
+    fireEvent.click(await screen.findByRole("button", { name: "본문 읽기" }));
+    await screen.findByRole("tabpanel");
+    act(() => window.history.back());
+    await waitFor(() => expect(shown()).toBe("관리"));
+    expect(within(await header()).getByText("skill-z")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "설정" }));
+    fireEvent.click(await screen.findByRole("button", { name: "설정 닫기" }));
+    await row("z");
+    expect(shown()).toBe("관리");
+    act(() => window.history.back());
+    await screen.findByTestId("settings-page");
   });
 });

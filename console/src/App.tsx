@@ -1,7 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckIcon,
-  BookOpen,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
@@ -90,6 +89,7 @@ import { AccountReviewPanel, type AccountReviewView } from "./components/Account
 import { SessionSettings } from "./components/SessionSettings";
 import { AccountSettings } from "./components/AccountSettings";
 import { Avatar } from "./components/Avatar";
+import { SegmentedControl } from "./components/SegmentedControl";
 import { ContentBrowser, type ContentBrowserView } from "./components/ContentBrowser";
 import { InspectorPane } from "./components/InspectorPane";
 import { SkillReviewPanel } from "./components/SkillReviewPanel";
@@ -102,7 +102,6 @@ import {
 import { DETAIL_FACTS, LedgerCell, LedgerRow, LedgerTable, ScreenHeader } from "./components/ListScreen";
 
 type NavTab =
-  | "browse"
   | "pending"
   | "reviews"
   | "history"
@@ -111,6 +110,8 @@ type NavTab =
   | "skills"
   | "settings"
   | "audit";
+/** The two sides of 콘텐츠 > 스킬 (ADR-0065). Only those who may manage skills get the second. */
+type SkillMode = "read" | "manage";
 type NavGroupKey = "inbox" | "content" | "operations" | "records";
 
 /** What a browser history entry names: the screen, and where the settings close to. */
@@ -118,8 +119,11 @@ interface ScreenState {
   tab: NavTab;
   section: SettingsSection;
   returnTab: NavTab;
-  /** The skill being read in the content store. */
-  reading?: string | null;
+  skillMode: SkillMode;
+  /** The skill being read on the read side. */
+  reading: string | null;
+  /** It was opened from its detail on the manage side, where its way back leads. */
+  readingFromManage: boolean;
 }
 
 /** The user list as it was left, to come back to with back and forward. */
@@ -141,6 +145,9 @@ interface PanelViews {
   groups?: GroupsPanelView;
   skills?: SkillsPanelView;
 }
+
+/** What is on screen: a menu's panel, or the read side of the skill screen. */
+type PanelKey = NavTab | "browse";
 
 /** The user list's status filter, `""` for every status. */
 // The user list holds accounts that were approved at least once (ADR-0039): pending and rejected
@@ -164,8 +171,7 @@ const SUMMARY_POLL_MS = 60_000;
 const NAV_ITEMS = [
   { id: "pending", group: "inbox", Icon: UserCheck, roles: USER_ROLES, deputies: ["user"], allowLeader: true },
   { id: "reviews", group: "inbox", Icon: PackageCheck, roles: SKILL_ROLES, deputies: ["skill"], allowLeader: true },
-  { id: "browse", group: "content", Icon: BookOpen, roles: [], allowAll: true },
-  { id: "skills", group: "content", Icon: Package, roles: SKILL_ROLES, allowLeader: true },
+  { id: "skills", group: "content", Icon: Package, roles: [], allowAll: true },
   { id: "users", group: "operations", Icon: UserRound, roles: USER_ROLES },
   { id: "groups", group: "operations", Icon: UsersRound, roles: [], allowAll: true },
   { id: "history", group: "records", Icon: History, roles: HISTORY_ROLES, deputies: ["user", "skill"], allowLeader: true },
@@ -295,8 +301,11 @@ function Console({
   const [pendingReactivationCount, setPendingReactivationCount] = useState<number | null>(null);
   const [pendingDeviceResetCount, setPendingDeviceResetCount] = useState<number | null>(null);
   const [pendingRecoveryCount, setPendingRecoveryCount] = useState<number | null>(null);
-  // The skill or group to show when another screen links to its list.
-  const [linkedSkillId, setLinkedSkillId] = useState<string | undefined>(undefined);
+  // The skill or group to show when another screen links to its list. An `optional` skill is the
+  // one that was being read, which may not be theirs to manage.
+  const [linkedSkill, setLinkedSkill] = useState<{ id: string; optional?: boolean } | undefined>(
+    undefined
+  );
   const [linkedGroupId, setLinkedGroupId] = useState<string | undefined>(undefined);
   const summarySeq = useRef(0);
   const [users, setUsers] = useState<AdminUserListItemDto[]>([]);
@@ -396,25 +405,39 @@ function Console({
   >(null);
   const [modalError, setModalError] = useState<string | null>(null);
 
-  /** The skill open in the content store; `null` shows the store itself. */
+  /** The side of the skill screen the menu, the switch or a link last asked for. */
+  const [skillMode, setSkillMode] = useState<SkillMode>("read");
+  const canOpenManage = canManageSkills || isGroupLeader;
+  const managingSkills = canOpenManage && skillMode === "manage";
+  /** The skill open on the read side; `null` shows the list itself. */
   const [readingSkill, setReadingSkill] = useState<string | null>(null);
+  const [readingFromManage, setReadingFromManage] = useState(false);
 
   // Browser back and forward (issue #113).
   const panelViews = useRef<PanelViews>({});
   /** The view the last back or forward brought, for the screen it landed on. */
-  const [returned, setReturned] = useState<{ tab: NavTab; view: unknown } | null>(null);
+  const [returned, setReturned] = useState<{ panel: PanelKey; view: unknown } | null>(null);
   /** Bumped by back and forward, so the panel on screen starts again from the returned view. */
   const [visit, setVisit] = useState(0);
   /** The user list page to open on the next load of that screen. */
   const userReturnPage = useRef(0);
-  const returnedView = <V,>(of: NavTab) =>
-    returned?.tab === of ? (returned.view as V | undefined) : undefined;
+  const panelOf = (of: NavTab, managing: boolean): PanelKey =>
+    of === "skills" && !managing ? "browse" : of;
+  const returnedView = <V,>(of: PanelKey) =>
+    returned?.panel === of ? (returned.view as V | undefined) : undefined;
 
   const pushScreen = useScreenHistory<ScreenState>({
     active: admin !== null,
-    screen: { tab, section: activeSettings, returnTab, reading: readingSkill },
+    screen: {
+      tab,
+      section: activeSettings,
+      returnTab,
+      skillMode,
+      reading: readingSkill,
+      readingFromManage,
+    },
     capture: () => {
-      if (tab !== "users") return panelViews.current[tab as keyof PanelViews];
+      if (tab !== "users") return panelViews.current[panelOf(tab, managingSkills) as keyof PanelViews];
       const view: UsersView = {
         statusFilter,
         skillAccessFilter,
@@ -430,14 +453,19 @@ function Console({
       if (!submitting) {
         setModalAction(null);
       }
-      setLinkedSkillId(undefined);
+      setLinkedSkill(undefined);
       setLinkedGroupId(undefined);
       setScrolledSettings(null);
       setSettingsSection(screen.section);
       setReturnTab(screen.returnTab);
-      setReadingSkill(screen.reading ?? null);
+      setSkillMode(screen.skillMode);
+      setReadingSkill(screen.reading);
+      setReadingFromManage(screen.readingFromManage);
       setTab(screen.tab);
-      setReturned({ tab: screen.tab, view });
+      setReturned({
+        panel: panelOf(screen.tab, canOpenManage && screen.skillMode === "manage"),
+        view,
+      });
       setVisit((n) => n + 1);
       if (screen.tab !== "users" || !view) return;
       const users = view as UsersView;
@@ -462,24 +490,72 @@ function Console({
   });
 
   /** Moves to another screen, leaving the one on display one step back in the browser history. */
-  function navigate(next: NavTab, section: SettingsSection = activeSettings, back = returnTab) {
+  function navigate(
+    next: NavTab,
+    section: SettingsSection = activeSettings,
+    back = returnTab,
+    // The menu opens the read side; closing the settings returns to the side they were opened from.
+    mode: SkillMode = next === "skills" && tab !== "settings" ? "read" : skillMode
+  ) {
     if (next === tab && (next !== "settings" || section === activeSettings)) {
-      // Its own menu item leads from a skill back to the store.
-      if (next === "browse" && readingSkill !== null) readSkill(null);
+      // Its own menu item leads from a skill back to the list.
+      if (next === "skills" && readingSkill !== null) readSkill(null);
       return;
     }
-    pushScreen({ tab: next, section, returnTab: back });
+    pushScreen({
+      tab: next,
+      section,
+      returnTab: back,
+      skillMode: mode,
+      reading: null,
+      readingFromManage: false,
+    });
+    if (next === "skills") {
+      // Entering afresh: the switch must not bring back a side left on an earlier visit.
+      delete panelViews.current.browse;
+      delete panelViews.current.skills;
+    }
     setReturned(null);
+    setSkillMode(mode);
     setReadingSkill(null);
+    setReadingFromManage(false);
     setSettingsSection(section);
     setReturnTab(back);
     setTab(next);
   }
 
-  /** Opens a skill to read, or the store again, each a step of its own in the browser history. */
+  /** Moves within the skill screen, each move a step of its own in the browser history. */
+  function showSkills(mode: SkillMode, reading: string | null, fromManage = false) {
+    pushScreen({
+      tab: "skills",
+      section: activeSettings,
+      returnTab,
+      skillMode: mode,
+      reading,
+      readingFromManage: fromManage,
+    });
+    if (mode !== skillMode) {
+      // The other side comes back as it was left on this visit.
+      const panel = panelOf("skills", mode === "manage");
+      setReturned({ panel, view: panelViews.current[panel as keyof PanelViews] });
+    }
+    setSkillMode(mode);
+    setReadingSkill(reading);
+    setReadingFromManage(fromManage);
+  }
+
+  /** Opens a skill to read, or the list again. */
   function readSkill(skillId: string | null) {
-    pushScreen({ tab: "browse", section: activeSettings, returnTab, reading: skillId });
-    setReadingSkill(skillId);
+    showSkills("read", skillId);
+  }
+
+  /** The `읽기`·`관리` switch. From a skill being read, 관리 opens the detail of that skill. */
+  function switchSkillMode(mode: SkillMode) {
+    if (mode === skillMode) return;
+    setLinkedSkill(
+      mode === "manage" && readingSkill !== null ? { id: readingSkill, optional: true } : undefined
+    );
+    showSkills(mode, null);
   }
 
   useEffect(() => {
@@ -1145,7 +1221,7 @@ function Console({
                         key={id}
                         type="button"
                         onClick={() => {
-                          setLinkedSkillId(undefined);
+                          setLinkedSkill(undefined);
                           setLinkedGroupId(undefined);
                           navigate(id);
                         }}
@@ -1312,8 +1388,8 @@ function Console({
               onOpenSkill={
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
-                      setLinkedSkillId(skillId);
-                      navigate("skills");
+                      setLinkedSkill({ id: skillId });
+                      navigate("skills", undefined, undefined, "manage");
                     }
                   : undefined
               }
@@ -1826,8 +1902,8 @@ function Console({
               onOpenSkill={
                 canManageSkills || isGroupLeader
                   ? (skillId) => {
-                      setLinkedSkillId(skillId);
-                      navigate("skills");
+                      setLinkedSkill({ id: skillId });
+                      navigate("skills", undefined, undefined, "manage");
                     }
                   : undefined
               }
@@ -1844,7 +1920,22 @@ function Console({
             />
           )}
 
-          {tab === "browse" && (
+          {tab === "skills" && canOpenManage && (
+            <div className="flex shrink-0 items-center border-b px-6 py-2.5">
+              <SegmentedControl
+                label={t.skills.modeLabel}
+                value={skillMode}
+                onChange={switchSkillMode}
+                segmentWidth="w-[62px]"
+                options={[
+                  { value: "read", label: t.skills.modeRead },
+                  { value: "manage", label: t.skills.modeManage },
+                ]}
+              />
+            </div>
+          )}
+
+          {tab === "skills" && !managingSkills && (
             // No `key={visit}`: going back from a skill finds the list still loaded and in place.
             <ContentBrowser
               restore={returnedView<ContentBrowserView>("browse")}
@@ -1853,18 +1944,29 @@ function Console({
               lang={language}
               readingId={readingSkill}
               onRead={readSkill}
+              onBackToManage={
+                readingFromManage && canOpenManage
+                  ? () => {
+                      // Its detail is still the open one there.
+                      setLinkedSkill(undefined);
+                      showSkills("manage", null);
+                    }
+                  : undefined
+              }
               onError={setFailure}
             />
           )}
 
-          {tab === "skills" && (
+          {tab === "skills" && managingSkills && (
             <SkillsPanel
               key={visit}
               restore={returnedView<SkillsPanelView>("skills")}
               onView={(view) => (panelViews.current.skills = view)}
               api={api}
               lang={language}
-              initialSkillId={linkedSkillId}
+              initialSkillId={linkedSkill?.id}
+              initialOptional={linkedSkill?.optional}
+              onRead={(skillId) => showSkills("read", skillId, true)}
               canManageAll={canManageSkills}
               leaderGroups={leaderGroups}
               onError={setFailure}

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>스킬 읽기·관리 메뉴 구성 시안</title>
+<style>
+body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font:14px/1.55 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+button{font:inherit;color:inherit;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 24px;margin-bottom:12px}
+.ctl>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ctl span{font-size:13px;color:var(--muted-foreground,#737373);margin-right:2px}
+.ctl button{border:1px solid var(--border,#e5e5e5);background:transparent;border-radius:8px;padding:5px 11px;font-size:13px}
+.ctl button[aria-pressed=true]{background:var(--primary,#171717);color:var(--primary-foreground,#fafafa);border-color:transparent}
+.ctl button:disabled{opacity:.4;cursor:default}
+.note{margin:0 0 14px}
+.fit{overflow:hidden}
+/* 콘솔 화면. 지금 콘솔의 shadcn/ui 라이트 색을 고정해 쓴다. */
+.mock{--bg:#fff;--fg:#0a0a0a;--mu:#737373;--so:#f5f5f5;--ra:#fafafa;--bd:#e5e5e5;--re:#e7000b;transform-origin:0 0;height:700px;display:grid;grid-template-columns:200px minmax(0,1fr);background:var(--ra);color:var(--fg);border:1px solid var(--bd);border-radius:12px;box-sizing:border-box;overflow:hidden;color-scheme:light}
+.mock *{box-sizing:border-box}.mock :focus-visible,.ctl :focus-visible{outline:2px solid #737373;outline-offset:1px}
+.mock button{background:none;border:0;padding:0;text-align:left}
+.mock h1,.mock h2,.mock h3,.mock p,.mock dl,.mock dd,.mock ul{margin:0;padding:0}
+.rail{border-right:1px solid var(--bd);padding:12px 9px;display:flex;flex-direction:column}
+.brand{font-weight:600;padding:2px 9px 12px;letter-spacing:-.01em}
+.rail small{display:block;font-size:12px;color:var(--mu);padding:11px 9px 4px}
+.mock .rail button{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 9px;border-radius:8px}
+.mock .rail button.on{background:#ececec;font-weight:600}.mock .rail button:hover{background:var(--so)}
+.rail svg{color:var(--mu)}.rail .who{margin-top:auto;padding:12px 9px 0;border-top:1px solid var(--bd);line-height:1.35}.rail .who i{font-style:normal;font-size:12px;color:var(--mu);display:block}
+.n{margin-left:auto;background:#171717;color:#fff;font-size:12px;border-radius:99px;padding:0 8px}
+.sheet{margin:10px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.bar{display:flex;align-items:center;gap:12px;padding:9px 20px;border-bottom:1px solid var(--bd);flex:none}
+.seg{display:flex;gap:2px;border:1px solid var(--bd);border-radius:8px;padding:2px}
+.mock .seg button{width:62px;text-align:center;border-radius:6px;padding:4px 0;font-size:13px;color:var(--mu)}
+.mock .seg button[aria-pressed=true]{background:#ececec;color:var(--fg);font-weight:700}
+.scroll{overflow:auto;flex:1;min-height:0}
+.store{padding:30px 32px 40px}.store h1{font-size:28px;line-height:1.2;letter-spacing:-.02em}.store .sub{margin-top:6px}
+.find{display:flex;align-items:center;gap:10px;height:46px;border:1px solid #a3a3a3;border-radius:10px;padding:0 14px;margin:18px 0 22px;color:var(--mu);font-size:15px}
+.store h2{font-size:17px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mock .card{border:1px solid var(--bd);border-radius:14px;padding:16px;min-height:166px;display:flex;flex-direction:column;width:100%}
+.mock .card:hover{border-color:#a3a3a3;background:var(--ra)}
+.card b{font-size:15px;display:block;line-height:1.3}.card .t{display:flex;gap:11px;align-items:center}.card .d{margin:11px 0}
+.tile{width:38px;height:38px;border-radius:10px;background:var(--so);display:grid;place-items:center;flex:none}
+.m{color:var(--mu);font-size:12.5px}.foot{margin-top:auto;display:flex;align-items:center;gap:10px}
+.bdg{display:inline-block;border:1px solid var(--bd);border-radius:99px;font-size:12px;font-weight:500;padding:0 8px;white-space:nowrap;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}.foot .bdg{margin-left:auto}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px 20px;border-bottom:1px solid var(--bd)}.head h1{font-size:18px}.head p{color:var(--mu)}
+.pill{border:1px solid var(--bd);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.tools{display:flex;gap:8px;padding:10px 20px;border-bottom:1px solid var(--bd)}.fk{border:1px solid var(--bd);border-radius:8px;padding:5px 10px;color:var(--mu)}.fk b{color:var(--fg)}.fk.w{width:250px}
+.split{flex:1;min-height:0;display:flex}.split .l{flex:1;min-width:0;overflow:auto}.split .r{width:400px;border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;height:44px;border-bottom:1px solid var(--bd);padding:0 10px;font-weight:400}th{font-weight:500;height:38px}th:first-child,td:first-child{padding-left:20px}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--ra)}tr.on,tbody tr.on:hover{background:var(--so)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}td button.mono{font-weight:500}
+.dh{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--bd)}.dh h2{font-size:16px;flex:1;min-width:0;overflow-wrap:anywhere}
+.mock .btn{border:1px solid var(--bd);border-radius:8px;padding:5px 11px;font-weight:500;background:var(--bg);white-space:nowrap}.mock .btn:hover{background:var(--so)}
+.mock .btn.red{background:#fde6e7;color:#c10007;border-color:transparent}.mock .btn:disabled{opacity:.5;cursor:default}
+.db{flex:1;overflow:auto;padding:14px 16px;display:grid;gap:12px;align-content:start}.box{border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.box dl,.info dl{display:grid;grid-template-columns:80px minmax(0,1fr);gap:6px 10px}dt{color:var(--mu)}
+.df{border-top:1px solid var(--bd);padding:10px 16px;display:flex;flex-wrap:wrap;gap:7px}
+.why{color:var(--mu);font-size:13px;padding:8px 16px;border-bottom:1px solid var(--bd)}
+.reader{padding:18px 32px 40px}.mock .back{font-size:13px;font-weight:500}.mock .back:hover{text-decoration:underline}
+.rh{display:flex;gap:16px;margin:16px 0 18px}.rh .tile{width:54px;height:54px;border-radius:14px}.rh h1{font-size:25px;letter-spacing:-.02em;line-height:1.25}.rh .btn{margin-left:auto;align-self:start}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--bd);color:var(--mu)}.tabs b{color:var(--fg);border-bottom:2px solid;padding:8px 0}.tabs span{padding:8px 0}
+.rg{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:36px;margin-top:16px}.md{font-size:15.5px;line-height:1.75}.md h2{font-size:21px;margin:12px 0 8px}.md h3{font-size:17px;margin:18px 0 6px}
+.info{font-size:13px}.info b{display:block;margin-bottom:8px}
+.none{padding:90px 20px;text-align:center}.none b{display:block;font-size:16px}.none .btn{margin-top:14px}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#171717;color:#fff;border-radius:8px;padding:8px 14px;font-size:13px}
+</style></head><body>
+<div class="ctl">
+<div role="group" aria-label="시안"><span>시안</span><button data-k="plan" data-v="1">1안 둘러보기 하나</button><button data-k="plan" data-v="2">2안 둘러보기와 스킬</button><button data-k="plan" data-v="3">3안 지금 메뉴에 버튼만</button><button data-k="plan" data-v="4">4안 스킬 하나</button></div>
+<div role="group" aria-label="시점 (4안)"><span>시점 (4안)</span><button data-k="time" data-v="now">지금</button><button data-k="time" data-v="later">규칙·설계 문서 추가 뒤</button></div>
+<div role="group" aria-label="로그인한 사람"><span>로그인한 사람</span><button data-k="role" data-v="user">일반 사용자</button><button data-k="role" data-v="lead">그룹 리더</button><button data-k="role" data-v="sys">시스템 관리자</button></div>
+<div role="group" aria-label="메뉴를 열면 먼저 보이는 쪽"><span>먼저 보이는 쪽</span><button data-k="first" data-v="read">읽기</button><button data-k="first" data-v="manage">관리</button></div>
+</div>
+<p class="note" id="note" aria-live="polite"></p>
+<div class="fit"><div class="mock" id="mock"></div></div>
+<script>
+const P={rule:'<path d="m3 6 2 2 3-3M3 16l2 2 3-3M12 7h9M12 17h9"/>',doc:'<path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"/>',package:'<path d="m7.5 4.3 9 5.1M21 8v8l-9 5-9-5V8l9-5zM3.3 7 12 12l8.700-5M12 22V12"/>',book:'<path d="M12 7v14M3 18V4h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4.500a4 4 0 0 1 0 7M19 14.500a7 7 0 0 1 3 6"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'};
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+// see: 읽기에서 볼 수 있는 역할, man: 관리 목록에서 볼 수 있는 역할
+const D=[
+{i:'a',n:'code-review',d:'변경 내용을 읽고 위험한 부분을 먼저 알려 줍니다.',o:'박서연',l:'seoyeon.p',v:3,u:42,s:'전체',see:'user lead sys',man:'sys'},
+{i:'b',n:'log-triage',d:'로그에서 오류를 묶고 원인을 추려 냅니다.',o:'조수아',l:'sua.jo',v:2,u:17,s:'전체',see:'user lead sys',man:'sys'},
+{i:'c',n:'design-spec',d:'화면 설계 문서의 빠진 항목을 찾습니다.',o:'강예린',l:'yerin.k',v:4,u:9,s:'설계팀',g:1,see:'lead',man:'lead sys'},
+{i:'d',n:'api-docs',d:'API 문서를 정리합니다.',o:'강예린',l:'yerin.k',v:1,u:23,s:'전체',see:'user lead sys',man:'sys'},
+{i:'e',n:'legacy-migrate',d:'옛 설정 파일을 새 형식으로 옮깁니다.',o:'최지호',l:'jiho.c',v:2,u:0,s:'전체',blk:1,see:'',man:'sys'},
+{i:'f',k:'rules',n:'API 오류 응답 규칙',d:'오류 응답은 code와 message를 항상 담습니다.',o:'박서연',l:'seoyeon.p',v:2,s:'전체',see:'user lead sys',man:'sys'},
+{i:'g',k:'rules',n:'화면 문구 규칙',d:'버튼과 안내 문구를 쓰는 기준입니다.',o:'강예린',l:'yerin.k',v:3,s:'설계팀',g:1,see:'lead',man:'lead sys'},
+{i:'h',k:'docs',n:'알림 재전송 설계',d:'발송이 실패한 알림을 다시 보내는 방법입니다.',o:'조수아',l:'sua.jo',v:1,s:'전체',see:'user lead sys',man:'sys'},
+{i:'j',k:'docs',n:'결재 화면 설계',d:'결재 목록과 검토 화면의 구조입니다.',o:'강예린',l:'yerin.k',v:2,s:'설계팀',g:1,see:'lead',man:'lead sys'}];
+const T={skills:['스킬','package','연결된 앱에서 설치해 쓰는 작업 도구입니다.'],rules:['규칙','rule','작업할 때 지키는 기준입니다.'],docs:['설계 문서','doc','구조와 결정을 적은 문서입니다.']},kind=c=>c.k||'skills',later=()=>S.plan==='4'&&S.time==='later';
+const inMenu=c=>S.menu==='browse'?(later()||kind(c)==='skills'):kind(c)===S.menu;
+const S={plan:'4',time:'now',role:'sys',first:'read',menu:'skills',mode:'read',open:null,read:null,out:false,toast:''};
+const boss=()=>S.role!=='user',has=(c,k)=>c[k].split(' ').includes(S.role),scope=c=>c.g&&S.out?'배포 대상 없음':c.s;
+const readable=c=>has(c,'see')&&!(c.g&&S.out);
+const sw=()=>boss()&&(S.plan==='1'||(S.plan==='2'&&S.menu==='skills')||(S.plan==='4'&&!!T[S.menu]));
+const managing=()=>S.plan==='3'?S.menu==='skills':sw()&&S.mode==='manage';
+const name=()=>T[S.menu]?T[S.menu][0]:'둘러보기';
+function start(menu){S.menu=menu;S.read=S.open=null;S.mode=S.first;}
+function rail(){
+ const g=[];if(boss())g.push(['결재',[['','user','계정·그룹 결재',4],['','package','콘텐츠 결재',3]]]);
+ const c=S.plan!=='4'?[['browse','book','둘러보기']]:later()?[['browse','book','둘러보기'],...Object.keys(T).map(k=>[k,T[k][1],T[k][0]])]:[['skills','package','스킬']];if(S.plan==='2'||(S.plan==='3'&&boss()))c.push(['skills','package','스킬']);g.push(['콘텐츠',c]);
+ g.push(['운영',[...(S.role==='sys'?[['','user','사용자']]:[]),['','users','그룹']]]);
+ if(boss())g.push(['기록',[['hist','clock','처리 이력'],...(S.role==='sys'?[['','clock','감사 로그']]:[])]]);
+ const w={user:['오세린','일반 사용자'],lead:['배수현','그룹 리더 (설계팀)'],sys:['문도현','시스템 관리자']}[S.role];
+ return `<nav class="rail" aria-label="메뉴"><div class="brand">Synapse Lab Console</div>${g.map(([t,l])=>`<small>${t}</small>`+l.map(([id,i,n,k])=>`<button data-menu="${id}" class="${id&&id===S.menu?'on':''}"${id&&id===S.menu?' aria-current="page"':''}>${ic(i)}${n}${k?`<span class="n">${k}</span>`:''}</button>`).join('')).join('')}<div class="who">${w[0]}<i>${w[1]}</i></div></nav>`;
+}
+const bar=()=>sw()?`<div class="bar"><div class="seg" role="group" aria-label="스킬 화면 전환">${[['read','읽기'],['manage','관리']].map(([v,t])=>`<button data-mode="${v}" aria-pressed="${S.mode===v}">${t}</button>`).join('')}</div></div>`:'';
+const card=c=>`<button class="card" data-read="${c.i}"><span class="t"><span class="tile">${ic(T[kind(c)][1],19)}</span><span><b>${c.n}</b><span class="m">${c.o}</span></span></span><span class="d">${c.d}</span><span class="foot m">버전 ${c.v}${c.u!=null?`<span>${c.u}명 설치</span>`:''}${c.g?`<span class="bdg">${c.s}</span>`:''}</span></button>`;
+function store(){
+ const l=D.filter(c=>inMenu(c)&&readable(c)),all=S.menu==='browse';
+ return `<div class="scroll"><div class="store"><h1>${name()}</h1><p class="sub">${all?'사내에 공유된 콘텐츠를 찾아 읽습니다.':T[S.menu][2]}</p><div class="find">${ic('find',18)}${all&&later()?'스킬, 규칙, 설계 문서 이름 검색':name()==='둘러보기'?'스킬 이름 검색':name()+' 이름 검색'}</div>${all?Object.keys(T).map(k=>[k,l.filter(c=>kind(c)===k)]).filter(x=>x[1].length).map(([k,x])=>`<h2>${T[k][0]}</h2><div class="grid" style="margin-bottom:24px">${x.map(card).join('')}</div>`).join(''):`<div class="grid">${l.map(card).join('')}</div>`}</div></div>`;
+}
+function reader(){
+ const c=D.find(x=>x.i===S.read),back=S.from==='manage'?'관리로 돌아가기':name();
+ const b=`<button class="back" data-back>‹ ${back}</button>`;
+ if(!readable(c))return `<div class="scroll"><div class="reader">${b}<div class="none"><b>${c.blk?'지금은 읽을 수 없는 스킬입니다.':'볼 수 없는 스킬입니다.'}</b>${c.blk?'승인된 버전이 없거나 관리자가 차단했습니다.':'삭제되었거나 공유 범위가 바뀌었을 수 있습니다.'}<br><button class="btn" data-back>${S.from==='manage'?back:'목록으로'}</button></div></div></div>`;
+ return `<div class="scroll"><div class="reader">${b}<div class="rh"><span class="tile">${ic(T[kind(c)][1],25)}</span><div><h1>${c.n}</h1><p>${c.d}</p></div>${S.plan==='3'&&has(c,'man')?`<button class="btn" data-tomanage="${c.i}">관리에서 열기</button>`:''}</div><div class="tabs"><b>본문</b>${kind(c)==='skills'?'<span>파일 2</span>':''}<span>버전 이력</span></div><div class="rg"><div class="md"><p class="m">본문이나 파일을 열면 열람 기록이 남습니다.</p><h2>${c.n}</h2><p>${c.d}</p><h3>${kind(c)==='skills'?'쓰는 법':'언제 보나요'}</h3><p>${kind(c)==='skills'?'연결된 앱에서 스킬을 설치한 뒤 이름으로 부릅니다.':'작업을 시작하기 전에 읽습니다.'}</p></div><div class="info"><b>정보</b><dl><dt>소유자</dt><dd>${c.o}</dd><dt>버전</dt><dd>${c.v}</dd><dt>공유 범위</dt><dd>${c.g?c.s:'전체 공유'}</dd></dl></div></div></div></div>`;
+}
+function manage(){
+ const t=T[S.menu]?S.menu:'skills',w=T[t][0],l=D.filter(c=>kind(c)===t&&has(c,'man')),c=l.find(x=>x.i===S.open),sys=S.role==='sys';
+ const det=c?`<section class="r" aria-label="상세"><div class="dh"><h2 class="mono">${c.n}</h2><button class="btn" data-readm="${c.i}">본문 읽기</button><button data-close aria-label="상세 닫기">✕</button></div><div class="db"><div class="box"><dl><dt>소유자</dt><dd>${c.o} <span class="m mono">(${c.l})</span></dd>${c.u!=null?`<dt>다운로드</dt><dd>사용자 ${c.u}명</dd>`:''}<dt>배포 범위</dt><dd><span class="bdg">${scope(c)}</span></dd></dl>${sys?'<p style="margin-top:10px"><button class="btn" data-x>범위 변경</button></p>':`<p style="margin-top:10px"><button class="btn ${S.out?'':'red'}" data-out>설계팀 배포 ${S.out?'포함':'제외'}</button></p>`}</div><div class="box"><div style="display:flex;align-items:center;gap:8px"><b class="mono">v${c.v}</b><span class="bdg">${c.blk?'차단':'승인'}</span>${sys?`<button class="btn ${c.blk?'':'red'}" style="margin-left:auto" data-x>${c.blk?'차단 해제':'버전 차단'}</button>`:''}</div><p style="margin-top:6px">${c.d}</p></div></div>${sys?'<div class="df"><button class="btn" data-x>소유자 변경</button><button class="btn red" data-x>비활성화</button><button class="btn red" data-x>'+w+' 삭제</button></div>':''}</section>`:'';
+ return `<div class="head"><div><h1>${w}${S.plan==='1'?' 관리':''}</h1><p>${sys?'버전을 차단하거나 소유자를 바꾸고, 쓰지 않는 콘텐츠를 폐기합니다.':'설계팀에 배포된 콘텐츠를 확인하고 배포에서 제외하거나 포함합니다.'}</p></div><span class="pill">총 <b>${l.length}개</b></span></div><div class="tools"><span class="fk">상태: <b>활성화</b></span><span class="fk w">${w} 이름 검색</span></div><div class="split"><div class="l"><table><thead><tr><th>이름</th><th>소유자</th>${c?'':'<th>배포 범위</th>'}<th>버전</th></tr></thead><tbody>${l.map(x=>`<tr data-row="${x.i}" class="${x.i===S.open?'on':''}"><td><button class="mono">${x.n}</button></td><td>${x.o}</td>${c?'':`<td><span class="bdg">${scope(x)}</span></td>`}<td>${x.v}${x.blk?' <span class="bdg">차단 1</span>':''}</td></tr>`).join('')}</tbody></table></div>${det}</div>`;
+}
+const hist=()=>`<div class="head"><div><h1>처리 이력</h1><p>다른 화면에서 온 링크는 어느 안에서든 관리 상세를 바로 엽니다.</p></div></div><div class="none"><b>스킬 버전 승인 · design-spec</b><button class="btn" data-link>스킬 상세로 이동</button></div>`;
+const N={
+1:{user:'메뉴는 둘러보기 하나이고 전환은 보이지 않습니다. 지금과 같습니다.',lead:'둘러보기 안에서 읽기와 관리를 바꿉니다. 관리에서는 설계팀 배포 제외와 포함만 할 수 있습니다.',sys:'둘러보기 안에서 읽기와 관리를 바꿉니다. 지금의 스킬 메뉴는 없어집니다.'},
+2:{user:'둘러보기와 스킬이 같은 목록을 보입니다. 규칙과 설계 문서가 생기기 전까지는 겹칩니다.',lead:'전환은 스킬 메뉴에만 있습니다. 둘러보기와 스킬의 읽기가 같은 목록입니다.',sys:'전환은 스킬 메뉴에만 있습니다. 둘러보기와 스킬의 읽기가 같은 목록입니다.'},
+3:{user:'지금과 같습니다.',lead:'메뉴는 지금 그대로입니다. 상세의 본문 읽기와 읽기 화면의 관리에서 열기로 오갑니다.',sys:'메뉴는 지금 그대로입니다. 상세의 본문 읽기와 읽기 화면의 관리에서 열기로 오갑니다.'}};
+const N4={now:{user:'콘텐츠 메뉴는 스킬 하나입니다. 전환 없이 읽기 화면만 보입니다.',lead:'콘텐츠 메뉴는 스킬 하나입니다. 관리에서는 설계팀 배포 제외와 포함만 할 수 있습니다.',sys:'콘텐츠 메뉴는 스킬 하나이고, 그 안에서 읽기와 관리를 바꿉니다.'},later:{user:'스킬은 그대로 있고 둘러보기, 규칙, 설계 문서가 더해집니다. 둘러보기는 세 유형을 모아 보입니다.',lead:'스킬은 그대로 있고 메뉴 세 개가 더해집니다. 전환은 유형별 메뉴에만 있습니다.',sys:'스킬은 그대로 있고 메뉴 세 개가 더해집니다. 전환은 유형별 메뉴에만 있습니다.'}};
+function draw(){
+ for(const b of document.querySelectorAll('.ctl button')){b.setAttribute('aria-pressed',S[b.dataset.k]===b.dataset.v);if(b.dataset.k==='first')b.disabled=S.plan==='3'||S.role==='user';if(b.dataset.k==='time')b.disabled=S.plan!=='4'}
+ document.getElementById('note').textContent=(S.plan==='4'?N4[S.time]:N[S.plan])[S.role];
+ const body=S.menu==='hist'?hist():bar()+(managing()?manage():S.read?reader():store());
+ document.getElementById('mock').innerHTML=rail()+`<main class="sheet">${body}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}</main>`;S.toast='';fit();
+}
+function toManage(i){S.menu=S.plan==='1'?'browse':kind(D.find(x=>x.i===i));S.mode='manage';S.open=i;S.read=null}
+function fit(){const m=document.getElementById('mock'),w=m.parentNode.clientWidth,W=Math.max(w,1020),k=w/W;m.style.width=W+'px';m.style.transform=`scale(${k})`;m.parentNode.style.height=700*k+'px'}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,tr[data-row]');if(!b)return;const d=b.dataset,row=e.target.closest('tr[data-row]');
+ if(d.k){S[d.k]=d.v;S.out=false;start(S.plan==='4'?(later()&&S.menu!=='hist'?S.menu:'skills'):S.plan!=='2'||S.menu!=='skills'?(S.plan==='3'&&S.menu==='skills'&&boss()?'skills':'browse'):'skills')}
+ else if(row){S.open=row.dataset.row}
+ else if('menu' in d){if(d.menu)start(d.menu);else S.toast='이 시안에는 없는 화면입니다.'}
+ else if(d.mode){if(d.mode==='manage'&&S.read){const c=D.find(x=>x.i===S.read);S.open=has(c,'man')?c.i:null}S.mode=d.mode;S.read=null}
+ else if(d.read){S.read=d.read;S.from='store'}
+ else if(d.readm){S.read=d.readm;S.from='manage';S.mode='read';if(S.plan==='3')S.menu='browse'}
+ else if('back' in d){if(S.from==='manage')toManage(S.read);else S.read=null}
+ else if(d.tomanage)toManage(d.tomanage)
+ else if('close' in d)S.open=null
+ else if('out' in d)S.out=!S.out
+ else if('link' in d)toManage('c')
+ else if('x' in d)S.toast='시안에서는 실행되지 않습니다.'
+ else return;draw()});
+addEventListener('resize',fit);draw();
+</script></body></html>

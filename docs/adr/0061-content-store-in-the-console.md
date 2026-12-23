@@ -1,7 +1,7 @@
 # ADR-0061: Everyone who signs in to the console can find and read shared content there, through read endpoints that follow the linked client's rules
 
 **Date**: 2026-12-23
-**Status**: accepted
+**Status**: accepted. Decision 1 (a separate `둘러보기` menu) is replaced by [ADR-0065](0065-one-skill-screen-to-read-and-manage.md).
 **Deciders**: Synapse Lab Console project owner (issue #149)
 
 Extends [ADR-0044](0044-open-account-pages-and-recovery.md) (anyone with an active account may sign in to the console).

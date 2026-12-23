@@ -34,7 +34,7 @@ try {
   const type=async(sel,v)=>{await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.focus();e.click();e.select&&e.select()})()`); await c("Input.insertText",{text:v});};
   const login=async(u,p)=>{await c("Page.navigate",{url:srv.origin+"/console/"}); await until("document.querySelectorAll('input').length>=2"); await type("input:not([type=password]):not([type=checkbox])",u); await type("input[type=password]",p); await click("로그인"); };
   await login(users[0],DUMMY_PASSWORD);
-  await until("document.querySelectorAll('[data-skill]').length===5","plain user: five approved skills, none pending"); ok("first screen",await ev("document.querySelector('h1').textContent==='둘러보기'"));
+  await until("document.querySelectorAll('[data-skill]').length===5","plain user: five approved skills, none pending"); ok("first screen",await ev("document.querySelector('h1').textContent==='스킬'")); ok("plain user: no switch",await ev("!document.querySelector('[role=group][aria-label=\"스킬 화면 전환\"]')"));
   await shot("store");
   await ev(`[...document.querySelectorAll('[data-skill]')].find(b=>b.textContent.includes(${JSON.stringify(users.skill)})).click()`);
   await until("!!document.querySelector('.md h2')","reader draws text"); await new Promise(r=>setTimeout(r,200)); await shot("reader");
@@ -70,7 +70,17 @@ try {
   await click("이 행위자의 기록만 보기"); await until("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('행위자 조건 지우기'))","audit actor filter");
   await click("구분"); await nap(200); await ev("[...document.querySelectorAll('[role=menuitemradio]')].find(b=>b.textContent.trim()==='스킬').click()"); await until(`${rows}.length>0&&${rows}.every(r=>r.children[2].textContent==='스킬')`,"audit category filter"); await shot("audit-filtered"); ok("audit: fits",await ev("document.documentElement.scrollWidth<=innerWidth"));
   await click("처리 이력"); await until(`${rows}.length>2&&${dense}`,"history rows are 34px"); await ev(`${rows}[0].click()`); await nap(500); await shot("history");
-  await click("둘러보기"); await until("document.querySelectorAll('[data-skill]').length===6","admin sees the five and the one just approved");
+  // 스킬 화면: 읽기가 먼저이고, 읽기와 관리를 바꾼다(ADR-0065).
+  await click("스킬"); await until("document.querySelectorAll('[data-skill]').length===6","admin sees the five and the one just approved"); await shot("skills-read");
+  const side="document.querySelector('[role=group][aria-label=\"스킬 화면 전환\"]')", at=()=>ev(`(()=>{const r=${side}.getBoundingClientRect();return r.x+','+r.y})()`), readAt=await at(), detail="document.querySelector('[data-testid=inspector-header] h2')?.textContent";
+  await click("관리"); await until(`${rows}.length===6`,"manage lists the skills"); await nap(200); await shot("skills-manage"); ok("the switch stays in place",await at()===readAt);
+  await ev(`${rows}[0].click()`); await until(`!!(${detail})`,"manage detail"); await nap(500); await shot("skills-manage-detail"); const managed=await ev(detail); ok("manage: fits",await ev("document.documentElement.scrollWidth<=innerWidth"));
+  ok("본문 읽기 clear of the X",await ev("(()=>{const a=[...document.querySelectorAll('[data-testid=inspector-header] button')].at(-1).getBoundingClientRect(),b=document.querySelector('[aria-label=\"상세 닫기\"]').getBoundingClientRect();return a.right<=b.left})()"));
+  const textReads=()=>reqs.filter(u=>u.includes("/admin/api/content/")&&u.includes("/files/content?")).length, readsBefore=textReads();
+  await click("본문 읽기"); await until("!!document.querySelector('.md')","reads from manage"); await shot("skills-read-from-manage"); ok("one text read",textReads()===readsBefore+1,`${readsBefore} -> ${textReads()}`);
+  await click("관리로 돌아가기"); await until(`(${detail})===${JSON.stringify(managed)}`,"back to the same detail");
+  await size(1100,760); await nap(400); await shot("skills-manage-narrow"); ok("manage: narrow fits",await ev("document.documentElement.scrollWidth<=innerWidth")); await size(1440,900); await nap(300);
+  await ev("document.documentElement.classList.add('dark')"); await nap(700); await shot("skills-manage-dark"); await ev("document.documentElement.classList.remove('dark')");
   ok("only same-origin requests",reqs.every(u=>u.startsWith(srv.origin)||u.startsWith("data:")||u.startsWith("about:")),reqs.filter(u=>!u.startsWith(srv.origin)).join());
   ok("no console errors",logs.filter(l=>!l.includes("401")&&!l.includes("favicon.ico")).length===0,logs.join("\n"));
 } catch(e){ out.push("ERROR "+e.stack); } finally { if(chrome){const gone=new Promise(r=>chrome.on("exit",r)); chrome.kill(); await gone;} await srv.stop(); fs.rmSync(T,{recursive:true,force:true,maxRetries:5}); console.log(out.join("\n")+"\n화면: "+S); process.exit(out.some(l=>!l.startsWith("ok"))?1:0); }

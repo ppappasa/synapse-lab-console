@@ -166,6 +166,7 @@ describe("List toolbars", () => {
 
   it("filter skills by status, starting on skills in use", async () => {
     const { calls } = await open("스킬");
+    fireEvent.click(screen.getByRole("button", { name: "관리" }));
     await waitFor(() =>
       expect(lastQuery(calls, "/admin/api/skills").get("status")).toBe("ACTIVE")
     );

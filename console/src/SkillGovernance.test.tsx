@@ -132,6 +132,7 @@ function setup(
   client.setCsrfToken(skillAdmin.csrfToken);
   render(<App client={client} initialAdmin={skillAdmin} />);
   fireEvent.click(screen.getByRole("button", { name: "스킬" }));
+  fireEvent.click(screen.getByRole("button", { name: "관리" }));
   return { calls };
 }
 
@@ -227,12 +228,11 @@ describe("Stage 3 console skill governance", () => {
     const nav = screen.getByRole("navigation", { name: "관리 메뉴" });
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "콘텐츠 결재",
-      "둘러보기",
       "스킬",
       "그룹",
       "처리 이력",
     ]);
-    expect(calls.every((c) => /^\/admin\/api\/(skills|approvals\/(skills|skill-queue|summary))/.test(c.url))).toBe(
+    expect(calls.every((c) => /^\/admin\/api\/((content\/)?skills|approvals\/(skills|skill-queue|summary))/.test(c.url))).toBe(
       true
     );
   });

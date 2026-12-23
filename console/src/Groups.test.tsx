@@ -91,7 +91,7 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     const client = new AdminApiClient({ fetchImpl: withSession(fetchImpl) });
     render(<App client={client} initialAdmin={userOf()} />);
 
-    expect(menuLabels()).toEqual(["둘러보기", "그룹"]);
+    expect(menuLabels()).toEqual(["스킬", "그룹"]);
     fireEvent.click(screen.getByRole("button", { name: "그룹" }));
     expect(screen.getByRole("heading", { name: "그룹" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "그룹 생성" })).toBeNull();
@@ -709,7 +709,7 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
     render(<App client={client} initialAdmin={leader} />);
 
     // Leader sees scoped menus, never Users or Audit Logs.
-    expect(menuLabels()).toEqual(["계정·그룹 결재", "콘텐츠 결재", "둘러보기", "스킬", "그룹", "처리 이력"]);
+    expect(menuLabels()).toEqual(["계정·그룹 결재", "콘텐츠 결재", "스킬", "그룹", "처리 이력"]);
 
     // Skill review approval sends groupId and groupReviewVersion.
     fireEvent.click(screen.getByRole("button", { name: /^콘텐츠 결재/ }));
@@ -727,6 +727,7 @@ describe("Groups & Scoped Approvals UI (#96)", () => {
 
     // On Skills tab, leader only sees scope toggle for their group (no delete/owner/block).
     fireEvent.click(screen.getByRole("button", { name: "스킬" }));
+    fireEvent.click(screen.getByRole("button", { name: "관리" }));
     fireEvent.click(await screen.findByRole("button", { name: "fe.lint" }));
     expect(await screen.findByRole("button", { name: "프론트엔드팀 배포 제외" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "스킬 삭제" })).toBeNull();

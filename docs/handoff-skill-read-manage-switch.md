@@ -2,6 +2,8 @@
 
 > 작성: 2026-12-23, 브랜치 `ppappasa/feat-shadcn-ui-components`. 새 세션이 별도 설명 없이 이어 갈 수 있게 쓴 자료다. 다르면 ADR, `CLAUDE.md`, [DESIGN.md](../DESIGN.md)가 우선한다.
 
+> **완료 (2026-12-23).** `스킬` 메뉴 하나에 전환을 두는 4안으로 구현했다([ADR-0065](adr/0065-one-skill-screen-to-read-and-manage.md)). 아래는 시작 전의 기록이며, 다음 일은 7절을 본다.
+
 ## 0. 시작하기 전에
 
 - 작업 폴더는 `/Users/hoch/orca/workspaces/adehone-admin/bug-2`다. 두 창에서 이 폴더를 동시에 고치지 않는다.

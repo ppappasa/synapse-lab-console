@@ -14,7 +14,7 @@
 
 ## 1. 한 줄 요약
 
-결재 화면 2개, 사용자·그룹·스킬 화면, 감사 로그와 처리 이력, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. **남은 것은 계정과 설정의 팝업, 설정 화면, 둘러보기 검색, 가입·로그인 화면이다.**
+결재 화면 2개, 사용자·그룹·스킬 화면, 감사 로그와 처리 이력, 왼쪽 메뉴, 공용 부품과 모든 배지는 옮겼다. **남은 것은 계정과 설정의 팝업, 설정 화면, 스킬 읽기 검색, 가입·로그인 화면이다.**
 
 ## 2. 사용자가 정한 것 (다시 묻지 않는다)
 
@@ -48,7 +48,7 @@
 2. ~~사용자, 그룹, 스킬, 왼쪽 메뉴~~: 끝났다. `App.tsx`에 남은 옛 부품은 로그인 화면(6번에서 함께)이다.
 3. **팝업**: `AvatarPickerDialog`, `ContactVerificationDialog`, `PasswordChangeDialog`, `ProfileEditDialog`, `TempPasswordDialog`와 `TermsSettings`, `RecoveryRequestDetail` 안의 팝업은 `ui/dialog`를 쓰지 않는다.
 4. **설정**: `IntegrationSettings`, `SmsSettings`, `FilterRuleSettings`, `DelegateSettings`, `RetentionSettings`, `TermsSettings`, `TwoFactorSettings`, `PasswordSettings`, `AccountSettings`와 공용 `ToggleSwitch`, `InfoTip`.
-5. **둘러보기**: `ContentBrowser`의 큰 검색창. 버튼 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
+5. **스킬의 `읽기`**: `ContentBrowser`의 큰 검색창. 버튼 없는 별도 모양이라 남겨 두었고, 바꿀지는 정해지지 않았다.
 6. **가입 화면**: `signup/SignupPage.tsx`, `signup/RecoveryPage.tsx`, `LoginAccountParts.tsx`.
 7. ~~이슈 #149 5단계(감사 로그와 처리 이력)~~: 끝났다. 34px 표는 `LedgerTable`의 `dense`, 날짜 줄은 `LedgerDay`다.
 8. **정리**: 쓰는 곳이 없어지면 `.btn-*` 클래스와 옛 토큰(`--surface-*`, `--text-*`, `--status-*` 등)을 지운다.
@@ -91,7 +91,7 @@ node tools/console-check/check.mjs <캡처 폴더>
 ## 7. 확인한 것과 못 한 것
 
 - 2026-12-23: `56f04e0`에서 콘솔 테스트 447개, 서버 테스트 415개, 타입, 빌드, CSP, clippy, 계약 검사, `console-check` 통과.
-- `console-check`는 둘러보기, 결재, 감사 로그, 처리 이력만 본다. 사용자, 그룹, 스킬은 임시 스크립트로 한 번 캡처했고 저장소에는 없다.
+- `console-check`는 스킬(읽기·관리), 결재, 감사 로그, 처리 이력만 본다. 사용자와 그룹은 임시 스크립트로 한 번 캡처했고 저장소에는 없다.
 - 사용자, 그룹, 스킬은 라이트·다크·좁은 창(1100px)에서 임시 스크립트로 캡처해 확인했다(콘솔 오류와 가로 넘침 없음).
 - 화면으로 보지 못한 것: 감사 결과 `거부`·`실패` 배지, 입력란이 더 있는 확인 창, 가입 화면, 새 모양의 실패 알림과 설정 메뉴 목록, 그룹 리더와 감사자 계정의 화면. 1100px에서 상세를 열면 사용자 목록의 역할 이름과 `스킬 차단` 배지가 잘린다.
 - 콘솔 JavaScript는 약 172 kB에서 253 kB(gzip)로 늘었다(배지와 검색을 바꾸기 전 값).
