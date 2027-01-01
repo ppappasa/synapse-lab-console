@@ -72,7 +72,7 @@ export function IntegrationCard({
                   {words.edit}
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="destructive"
                   size="icon"
                   disabled={busy}
                   onClick={() => onOpen("remove")}
@@ -83,7 +83,7 @@ export function IntegrationCard({
                 </Button>
               </>
             ) : (
-              <Button variant="outline" disabled={busy} onClick={() => onOpen("edit")}>
+              <Button variant="default" disabled={busy} onClick={() => onOpen("edit")}>
                 {words.register}
               </Button>
             )}

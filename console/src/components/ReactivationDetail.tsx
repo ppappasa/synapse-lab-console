@@ -112,7 +112,7 @@ export function ReactivationDetail({
               {t.pending.reactivationApprove}
             </BusyButton>
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -130,7 +130,6 @@ export function ReactivationDetail({
           title={t.pending.reactivationRejectTitle}
           description={t.pending.reactivationRejectDesc(item.loginId)}
           confirmLabel={t.pending.reactivationRejectConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

@@ -96,13 +96,6 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
 
-  /* Desktop-only responsive 3-pane dimensions (>= 1440px default) */
-  --rail-width: 240px;
-  --rail-collapsed-width: 62px;
-  /* The console rail folded to a strip: the open button and its margins (issue #63). */
-  --rail-strip-width: 40px;
-  --inspector-width: 330px;
-
   /* Avatar illustrations (issue #62): drawn the same in light and dark mode. */
   --avatar-ink: #1b2028;
   --avatar-skin-1: #f5d3b8;
@@ -327,19 +320,6 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* Desktop breakpoint tuning (horizontal 3-pane preserved; never collapses to mobile stack) */
-@media (max-width: 1439px) {
-  :root {
-    --inspector-width: 310px;
-  }
-}
-
-@media (max-width: 1199px) {
-  :root {
-    --inspector-width: 280px;
-  }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -451,14 +431,25 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 
 /* Desktop 3-pane layout utilities */
 .console-shell {
-  display: grid;
   height: 100vh;
   overflow: hidden;
-  grid-template-columns: var(--active-rail-width, var(--rail-width)) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
   background-color: var(--sidebar);
   color: var(--foreground);
-  transition: grid-template-columns 160ms ease;
+}
+
+/* Folding the rail moves the page column as smoothly as the rail that floats open. */
+#console-rail,
+#console-sheet {
+  transition: flex-grow 160ms ease;
+}
+
+/*
+ * The panels follow the pointer while the rail is dragged to a new width. The ids are repeated
+ * because the rule above names them, and a selector without one would lose to it.
+ */
+.console-shell:has([data-separator="active"]) #console-rail,
+.console-shell:has([data-separator="active"]) #console-sheet {
+  transition: none;
 }
 
 /* A folded rail floating open grows and shrinks like the page column does when it folds. */
@@ -466,21 +457,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
   transition:
     width 160ms ease,
     box-shadow 160ms ease;
-}
-
-/* The rail follows the pointer while it is dragged to a new width. */
-.console-shell-resizing {
-  transition: none;
-}
-
-.console-split {
-  display: grid;
-  min-height: 0;
-  flex: 1 1 auto;
-  grid-template-columns: minmax(0, 1fr) var(--inspector-width);
-  grid-template-rows: minmax(0, 1fr);
-  /* The detail slides in from beyond the right edge without widening the page. */
-  overflow-x: clip;
 }
 
 /* The button whose request is on its way stays legible; those merely waiting are dimmed more. */

@@ -77,9 +77,9 @@ export function InactivitySettings({ api, lang = "ko", onError }: InactivitySett
             setModalError(null);
             setChoice(Number(value));
           }}
-          emphasizeChange={false}
           align="right"
           disabled={saving}
+          inForm
         />
       </SettingsRow>
 

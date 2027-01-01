@@ -228,6 +228,7 @@ variant="outline"
                   setDisposition(value);
                   if (value === "dispose") setTransferTo(null);
                 }}
+                inForm
               />
               {disposition === "transfer" && (
                 <UserSearchInput
@@ -250,7 +251,6 @@ variant="outline"
           title={p.deletionRejectTitle}
           description={p.deletionRejectDesc(rejecting.loginId)}
           confirmLabel={p.rejectModalConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

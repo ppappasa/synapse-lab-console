@@ -629,7 +629,7 @@ export function SkillsPanel({
                       {t.skills.changeOwner}
                     </Button>
                     <Button
-                      variant={disabled ? "outline" : "destructive"}
+                      variant="outline"
                       disabled={busy}
                       onClick={() =>
                         choose({ kind: disabled ? "enable" : "disable", skill: detail.skill })
@@ -753,7 +753,7 @@ export function SkillsPanel({
                       )}
                       <div className="flex justify-end gap-1.5">
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
                           disabled={scopeBusy}
                           onClick={() => setEditingScope(false)}
@@ -787,7 +787,7 @@ export function SkillsPanel({
                             busyText={t.common.processing}
                             disabled={scopeBusy}
                             onClick={() => void toggleLeaderGroupScope(lg.id, !included)}
-                            variant={included ? "destructive" : "outline"}
+                            variant="outline"
                             size="sm"
                           >
                             {included
@@ -850,7 +850,7 @@ export function SkillsPanel({
                       </div>
                       {live && canManageAll && (v.status === "ACTIVE" || v.status === "BLOCKED") && (
                         <Button
-                          variant={v.status === "BLOCKED" ? "outline" : "destructive"}
+                          variant="outline"
                           size="sm"
                           disabled={busy}
                           onClick={() =>
@@ -998,9 +998,7 @@ export function SkillsPanel({
       {action && (
         <ActionConfirmModal
           {...modalCopy(action, t)}
-          destructive={
-            action.kind !== "unblock" && action.kind !== "owner" && action.kind !== "enable"
-          }
+          destructive={action.kind === "delete"}
           requireReason={action.kind !== "unblock" && action.kind !== "owner"}
           requireReauth={action.kind === "delete"}
           submitting={busy}

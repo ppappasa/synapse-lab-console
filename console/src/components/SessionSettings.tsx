@@ -64,9 +64,9 @@ export function SessionSettings({ api, lang = "ko", onError, onChanged }: Sessio
             label: t.durationLabel(m),
           }))}
           onChange={(value) => void choose(Number(value))}
-          emphasizeChange={false}
           align="right"
           disabled={saving}
+          inForm
         />
       </SettingsRow>
     </SettingsCard>

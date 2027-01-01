@@ -196,7 +196,6 @@ variant="outline"
           title={t.reviews.deletionRejectTitle}
           description={t.reviews.deletionRejectDesc(rejecting.skillName)}
           confirmLabel={t.reviews.rejectConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

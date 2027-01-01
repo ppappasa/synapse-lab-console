@@ -1,130 +1,91 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { layOutPanels, panelWidth } from "../testing/panels";
 import { ResizableSplit } from "./ResizableSplit";
 
+const ROOM = 1201;
+const detailWidth = () => panelWidth(document.getElementById("split-detail")!, ROOM);
+const separator = () => screen.getByRole("separator", { name: "상세 패널 너비 조절" });
+
+function Split(props: { storageKey: string; open?: boolean; onClose?: () => void }) {
+  return (
+    <ResizableSplit
+      open={props.open ?? true}
+      onClose={props.onClose ?? (() => {})}
+      closeLabel="상세 닫기"
+      storageKey={props.storageKey}
+      defaultWidth={330}
+      minWidth={280}
+      maxWidth={540}
+      left={<div>left</div>}
+      right={<div>right</div>}
+    />
+  );
+}
+
 describe("ResizableSplit", () => {
-  afterEach(() => {
-    cleanup();
-  });
+  let restoreLayout: () => void;
 
   beforeEach(() => {
     window.localStorage.clear();
+    restoreLayout = layOutPanels(ROOM);
+  });
+
+  afterEach(() => {
+    cleanup();
+    restoreLayout();
   });
 
   it("renders with defaultWidth and clamps stored width within bounds", () => {
-    const { unmount } = render(
-      <ResizableSplit
-        open
-        onClose={() => {}}
-        closeLabel="상세 닫기"
-        storageKey="test:split-a"
-        defaultWidth={330}
-        minWidth={280}
-        maxWidth={540}
-        left={<div>left</div>}
-        right={<div>right</div>}
-      />
-    );
-
-    const separator = screen.getByRole("separator");
-    expect(separator.getAttribute("aria-valuenow")).toBe("330");
+    const { unmount } = render(<Split storageKey="test:split-a" />);
+    expect(detailWidth()).toBe(330);
     unmount();
 
     window.localStorage.setItem("test:split-b", "9999");
-    render(
-      <ResizableSplit
-        open
-        onClose={() => {}}
-        closeLabel="상세 닫기"
-        storageKey="test:split-b"
-        defaultWidth={330}
-        minWidth={280}
-        maxWidth={540}
-        left={<div>left</div>}
-        right={<div>right</div>}
-      />
-    );
-    expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("540");
+    render(<Split storageKey="test:split-b" />);
+    expect(detailWidth()).toBe(540);
   });
 
-  it("adjusts width via keyboard arrows, resets on Home or double-click, and persists", () => {
-    render(
-      <ResizableSplit
-        open
-        onClose={() => {}}
-        closeLabel="상세 닫기"
-        storageKey="test:split-kbd"
-        defaultWidth={330}
-        minWidth={280}
-        maxWidth={540}
-        left={<div>left</div>}
-        right={<div>right</div>}
-      />
-    );
+  it("adjusts width from the keyboard, resets on double-click, and persists", async () => {
+    render(<Split storageKey="test:split-kbd" />);
+    const press = (key: string) => act(async () => void fireEvent.keyDown(separator(), { key }));
 
-    const separator = screen.getByRole("separator");
-    fireEvent.keyDown(separator, { key: "ArrowLeft" });
-    expect(separator.getAttribute("aria-valuenow")).toBe("346");
-    expect(window.localStorage.getItem("test:split-kbd")).toBe("346");
+    // The handle moves a twentieth of the split at a time.
+    await press("ArrowLeft");
+    expect(detailWidth()).toBe(390);
+    expect(window.localStorage.getItem("test:split-kbd")).toBe("390");
+    await press("ArrowRight");
+    expect(detailWidth()).toBe(330);
 
-    fireEvent.keyDown(separator, { key: "ArrowRight", shiftKey: true });
-    expect(separator.getAttribute("aria-valuenow")).toBe("314");
+    await press("Home");
+    expect(detailWidth()).toBe(540);
+    await press("End");
+    expect(detailWidth()).toBe(280);
 
-    fireEvent.keyDown(separator, { key: "Home" });
-    expect(separator.getAttribute("aria-valuenow")).toBe("330");
-
-    fireEvent.keyDown(separator, { key: "ArrowLeft", shiftKey: true });
-    expect(separator.getAttribute("aria-valuenow")).toBe("362");
-
-    fireEvent.doubleClick(separator);
-    expect(separator.getAttribute("aria-valuenow")).toBe("330");
-    expect(window.localStorage.getItem("test:split-kbd")).toBe("330");
+    await act(async () => void fireEvent.doubleClick(separator()));
+    expect(detailWidth()).toBe(330);
+    expect(window.localStorage.getItem("test:split-kbd")).toBeNull();
   });
 
-  it("uses identical subtle neutral border styling and thickness on hover and active drag", () => {
-    render(
-      <ResizableSplit
-        open
-        onClose={() => {}}
-        closeLabel="상세 닫기"
-        storageKey="test:split-style"
-        left={<div>left</div>}
-        right={<div>right</div>}
-      />
-    );
-
-    const separator = screen.getByRole("separator");
-    const indicator = separator.firstElementChild as HTMLElement;
-    expect(indicator.className).not.toContain("--accent-primary");
-    expect(indicator.className).toContain("w-[2px]");
-    expect(indicator.className).toContain("group-hover:bg-ring");
-    expect(indicator.className).toContain("group-focus-visible:bg-ring");
-
-    fireEvent.pointerDown(separator, { button: 0, clientX: 500, pointerId: 1 });
-    expect(indicator.className).toContain("w-[2px]");
-    expect(indicator.className).toContain("bg-ring");
+  it("is shadcn/ui's handle as a line alone, with no grip", () => {
+    render(<Split storageKey="test:split-style" />);
+    expect(separator().getAttribute("data-slot")).toBe("resizable-handle");
+    expect(separator().childElementCount).toBe(0);
   });
 
   it("shows the list alone until a row is chosen, and closes the detail from its X", () => {
     const onClose = vi.fn();
-    const props = {
-      storageKey: "test:split-open",
-      onClose,
-      closeLabel: "상세 닫기",
-      left: <div>left</div>,
-      right: <div>right</div>,
-    };
-    const { rerender, container } = render(<ResizableSplit {...props} open={false} />);
-    const split = container.firstElementChild as HTMLElement;
+    const props = { storageKey: "test:split-open", onClose };
+    const { rerender } = render(<Split {...props} open={false} />);
     // Nothing is chosen: the list takes the whole width, with no detail, handle or close button.
-    expect(split.style.gridTemplateColumns).toBe("minmax(0, 1fr)");
+    expect(screen.getByText("left")).toBeTruthy();
     expect(screen.queryByText("right")).toBeNull();
     expect(screen.queryByRole("separator")).toBeNull();
     expect(screen.queryByRole("button", { name: "상세 닫기" })).toBeNull();
 
-    rerender(<ResizableSplit {...props} open />);
+    rerender(<Split {...props} open />);
     // The detail slides in from the right beside the list.
-    expect(split.style.gridTemplateColumns).toBe("minmax(0, 1fr) 330px");
+    expect(detailWidth()).toBe(330);
     expect(screen.getByText("right")).toBeTruthy();
     expect(screen.getByTestId("inspector").className).toContain("inspector-enter");
 

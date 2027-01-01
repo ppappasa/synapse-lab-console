@@ -140,14 +140,12 @@ export function TwoFactorSettings({
             title: s.deviceRequiredOnTitle,
             description: s.deviceRequiredOnDesc(device.unregisteredAccounts),
             confirm: s.deviceRequiredOnConfirm,
-            destructive: false,
             requireReason: false,
           }
         : {
             title: s.deviceRequiredOffTitle,
             description: s.deviceRequiredOffDesc,
             confirm: s.deviceRequiredOffConfirm,
-            destructive: true,
             requireReason: true,
           };
     }
@@ -160,7 +158,6 @@ export function TwoFactorSettings({
               ...coverage(next.method)
             ),
       confirm: s.methodModalConfirm,
-      destructive: false,
       requireReason: true,
     };
   }
@@ -249,7 +246,6 @@ export function TwoFactorSettings({
           title={modal.title}
           description={modal.description}
           confirmLabel={modal.confirm}
-          destructive={modal.destructive}
           requireReason={modal.requireReason}
           requireReauth
           submitting={saving}

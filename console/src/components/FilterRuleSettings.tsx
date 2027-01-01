@@ -303,7 +303,7 @@ export function FilterRuleSettings({
         </div>
         {/* Pulled left so that the words, not the padding, line up with the rule's name. */}
         <div className="-ml-2 flex flex-wrap items-center gap-1">
-          <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => toggle(rule)}>
+          <Button variant="outline" size="sm" aria-expanded={open} onClick={() => toggle(rule)}>
             <Chevron data-icon="inline-start" aria-hidden="true" />
             {open ? t.hideDetails : canEdit ? t.editExceptions : t.viewExceptions}
             {rule.allow.length > 0 && (
@@ -313,7 +313,7 @@ export function FilterRuleSettings({
           {canEdit && rule.kind === "CUSTOM" && (
             <>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 disabled={busy}
                 onClick={() =>
@@ -332,7 +332,7 @@ export function FilterRuleSettings({
                 {t.edit}
               </Button>
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="icon-sm"
                 disabled={busy}
                 aria-label={t.remove}
@@ -376,7 +376,7 @@ export function FilterRuleSettings({
         action={
           canEdit && (
             <Button
-              variant="outline"
+              variant="default"
               aria-label={t.addAria}
               disabled={busy || full || draft !== null}
               onClick={() => openEditor(emptyDraft())}
@@ -538,8 +538,8 @@ function AllowListEditor({
                   { value: "PATH", label: t.allowKinds.PATH },
                 ]}
                 onChange={(kind) => update(index, { kind })}
-                emphasizeChange={false}
                 disabled={disabled}
+                inForm
               />
               <Input
                 aria-label={t.allowKinds[entry.kind]}
@@ -553,7 +553,7 @@ function AllowListEditor({
                 className="flex-1 font-mono"
               />
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="icon"
                 disabled={disabled}
                 aria-label={t.allowRemove}
@@ -754,7 +754,7 @@ function RuleEditor({
                 { value: "REGEX", label: t.matchTypes.REGEX },
               ]}
               onChange={(matchType) => set({ matchType })}
-              emphasizeChange={false}
+              inForm
             />
             <Field orientation="horizontal" className="w-auto">
               <Checkbox
@@ -765,7 +765,7 @@ function RuleEditor({
               <FieldLabel htmlFor="filter-rule-case">{t.caseInsensitive}</FieldLabel>
             </Field>
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={() =>
                 set({
                   matchType: "REGEX",

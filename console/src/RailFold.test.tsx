@@ -1,14 +1,24 @@
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { AdminApiClient, type AdminMeResponse } from "./lib/api-client";
 import { json } from "./testing/json";
+import { layOutPanels, panelWidth } from "./testing/panels";
 import { withSession } from "./testing/session";
 
 // TEST-CONSOLE-RAIL-FOLD: the console rail folds to a strip and floats open on hover (issue #63).
 
+const WINDOW = 1440;
+let restoreLayout: () => void;
+
+beforeEach(() => {
+  restoreLayout = layOutPanels(WINDOW);
+});
+
 afterEach(() => {
   cleanup();
+  restoreLayout();
   window.localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -38,10 +48,10 @@ function mount() {
 }
 
 const rail = () => screen.getByTestId("rail");
-const width = (view: ReturnType<typeof mount>) =>
-  (view.container.querySelector(".console-shell") as HTMLElement).style.getPropertyValue(
-    "--active-rail-width"
-  );
+/** The width the page keeps for the rail. */
+const width = () => panelWidth(document.getElementById("console-rail")!, WINDOW);
+const STRIP = 40;
+const ICONS = 62;
 
 function stubNarrow() {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -56,15 +66,15 @@ function stubNarrow() {
 }
 
 describe("Console rail fold", () => {
-  it("folds to a strip holding only the open button, and the page column shrinks to it", () => {
-    const view = mount();
+  it("folds to a strip holding only the open button, and the page column shrinks to it", async () => {
+    mount();
     expect(rail().getAttribute("data-rail")).toBe("full");
     expect(screen.getByTestId("rail-footer")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "사이드바 접기" }));
 
     expect(rail().getAttribute("data-rail")).toBe("strip");
-    expect(width(view)).toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(STRIP));
     // Nothing but the way to open it: no menu, no footer, no resize handle.
     expect(screen.queryByRole("navigation", { name: "관리 메뉴" })).toBeNull();
     expect(screen.queryByTestId("rail-footer")).toBeNull();
@@ -76,27 +86,45 @@ describe("Console rail fold", () => {
     expect(window.localStorage.getItem("console:rail-folded")).toBe("1");
   });
 
-  it("opens it for good with the strip's button, and remembers the choice", () => {
+  it("opens it for good with the strip's button, and remembers the choice", async () => {
     window.localStorage.setItem("console:rail-folded", "1");
-    const view = mount();
+    mount();
     expect(rail().getAttribute("data-rail")).toBe("strip");
 
     fireEvent.click(screen.getByRole("button", { name: "사이드바 펼치기" }));
 
     expect(rail().getAttribute("data-rail")).toBe("full");
-    expect(width(view)).not.toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(240));
     expect(screen.getByRole("navigation", { name: "관리 메뉴" })).toBeTruthy();
     expect(window.localStorage.getItem("console:rail-folded")).toBeNull();
   });
 
+  it("moves the panels with no transition while the handle is dragged", () => {
+    // jsdom applies no stylesheet: the rule has to name the ids, or the one that eases them wins.
+    const css = readFileSync("src/styles/tokens.css", "utf8");
+    const at = '.console-shell:has([data-separator="active"])';
+    expect(css).toContain(`${at} #console-rail,\n${at} #console-sheet {\n  transition: none;`);
+  });
+
+  it("unfolds to the width the rail was last given", async () => {
+    window.localStorage.setItem("console:rail-width", "300");
+    mount();
+    expect(width()).toBe(300);
+
+    fireEvent.click(screen.getByRole("button", { name: "사이드바 접기" }));
+    await waitFor(() => expect(width()).toBe(STRIP));
+    fireEvent.click(screen.getByRole("button", { name: "사이드바 펼치기" }));
+    await waitFor(() => expect(width()).toBe(300));
+  });
+
   it("floats the full rail over the page while the pointer is on the strip, and folds it back after", async () => {
     window.localStorage.setItem("console:rail-folded", "1");
-    const view = mount();
+    mount();
 
     fireEvent.mouseEnter(rail());
     await waitFor(() => expect(rail().getAttribute("data-rail")).toBe("floating"));
     // The page column keeps the strip's width: the page does not move.
-    expect(width(view)).toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(STRIP));
     expect(screen.getByRole("navigation", { name: "관리 메뉴" })).toBeTruthy();
     expect(screen.getByTestId("rail-footer")).toBeTruthy();
     expect((await screen.findByTestId("pending-badge")).textContent).toBe("5");
@@ -146,7 +174,7 @@ describe("Console rail fold", () => {
 
   it("keeps the settings rail at full width and without a fold button, then returns to the fold", async () => {
     window.localStorage.setItem("console:rail-folded", "1");
-    const view = mount();
+    mount();
     fireEvent.mouseEnter(rail());
     await waitFor(() => expect(rail().getAttribute("data-rail")).toBe("floating"));
 
@@ -155,20 +183,20 @@ describe("Console rail fold", () => {
     // The settings rail ignores the fold: full width, no fold button, no floating.
     expect(await screen.findByRole("button", { name: "콘솔로 돌아가기" })).toBeTruthy();
     expect(rail().getAttribute("data-rail")).toBe("full");
-    expect(width(view)).not.toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(240));
     expect(screen.queryByRole("button", { name: /사이드바 (접기|펼치기|열기)/ })).toBeNull();
     expect(screen.getByRole("separator", { name: "사이드바 너비 조절" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "콘솔로 돌아가기" }));
     // Back on the console the rail is the strip again, not left floating open.
     await waitFor(() => expect(rail().getAttribute("data-rail")).toBe("strip"));
-    expect(width(view)).toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(STRIP));
   });
 
   it("on a narrow window always folds, offers no fold button, and still floats open", async () => {
     stubNarrow();
     // A choice made on a wide window does not unfold a narrow one.
-    const view = mount();
+    mount();
     expect(rail().getAttribute("data-rail")).toBe("strip");
     expect(screen.queryByRole("button", { name: "사이드바 펼치기" })).toBeNull();
 
@@ -176,17 +204,17 @@ describe("Console rail fold", () => {
     await waitFor(() => expect(rail().getAttribute("data-rail")).toBe("floating"));
     // The floating rail on a narrow window has no fold or unfold button either.
     expect(screen.queryByRole("button", { name: /사이드바 (접기|펼치기)/ })).toBeNull();
-    expect(width(view)).toBe("var(--rail-strip-width)");
+    await waitFor(() => expect(width()).toBe(STRIP));
   });
 
   it("on a narrow window the settings rail still folds to icons, with no strip", async () => {
     stubNarrow();
-    const view = mount();
+    mount();
     fireEvent.focus(screen.getByRole("button", { name: "사이드바 열기" }));
     fireEvent.click(await screen.findByRole("button", { name: "설정" }));
 
     expect(await screen.findByRole("button", { name: "콘솔로 돌아가기" })).toBeTruthy();
-    expect(width(view)).toBe("var(--rail-collapsed-width)");
+    await waitFor(() => expect(width()).toBe(ICONS));
     expect(screen.queryByRole("button", { name: /사이드바/ })).toBeNull();
   });
 });

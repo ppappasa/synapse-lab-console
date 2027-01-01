@@ -2095,16 +2095,16 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 
 - State: covered
 - Purpose: rule protection
-- Source: `docs/design-console.md` §2
-- Representative input: A 1280 px window; arrow key; drag past the upper and lower bounds; double-click; collapsing the rail; the narrow-desktop auto-collapse
-- Observable expectation: The expanded rail starts at the breakpoint width, moves in 16 px steps, stops at 200 px and at a quarter of the window (at most 360 px), is kept in the browser, returns to the breakpoint width on reset, disables the rail transition only while dragging, and has no handle when collapsed; the inspector split keeps its own behavior
+- Source: `docs/design-console.md` §2 and §7 item 6, ADR-0066
+- Representative input: A 1280 px window; arrow key, `End`, `Home`; double-click; folding the rail and unfolding it after a width was chosen; the narrow-desktop auto-collapse
+- Observable expectation: The rail starts at 240 px, moves by a twentieth of the window, stops at 200 px and at a quarter of the window (at most 360 px), is kept in the browser in pixels, returns to 240 px on a double-click, has no handle when folded, unfolds to the width it was last given, and has no transition while dragged; the handle is a line with no grip
 - Level: unit
 - Execution group: Consumer contract tests
-- Boundary: Vitest jsdom with a stubbed `PointerEvent` and window width; the visual drag was not checked in a real browser
-- Test file: `console/src/App.test.tsx`, `console/src/components/ResizableSplit.test.tsx`
-- Test node: `toggles desktop rail collapse and respects narrow desktop auto-collapse`, `resizes the expanded rail within its bounds, remembers it, and resets to the breakpoint`, `ResizableSplit`
+- Boundary: Vitest jsdom with panel sizes laid out by `testing/panels.ts`; dragging, the floating rail and the CSP were checked in headless Chrome against the real server (2027-01-01)
+- Test file: `console/src/App.test.tsx`, `console/src/RailFold.test.tsx`, `console/src/components/ResizableSplit.test.tsx`
+- Test node: `folds the console rail to a strip on a narrow desktop, with no button to unfold it for good`, `resizes the expanded rail within its bounds, remembers it, and resets to the default`, `unfolds to the width the rail was last given`, `moves the panels with no transition while the handle is dragged`, `ResizableSplit`
 - Command: `npm --prefix console test`
-- Evidence: Exit 0 — 114 passed across the console suite (2026-12-08)
+- Evidence: Exit 0 (2027-01-01)
 
 ### TEST-UI-011 — Decision Flow in the User and Skill Detail Panels
 
@@ -2292,7 +2292,7 @@ State values: `missing`, `in progress`, `unverified`, `covered`, `not applicable
 - Purpose: rule protection, regression protection
 - Source: `docs/design-console.md` §3 item 5 (split workspace), `docs/architecture.md` §4.6
 - Representative input: The shared split with nothing chosen, then a chosen row, then its close button
-- Observable expectation: With nothing chosen the list takes the whole width (`minmax(0, 1fr)`) with no detail, resize handle, close button or empty-state text; choosing a row opens the detail beside the list at its width, sliding in (`inspector-enter`, 100 ms, 24 px; the motion itself is not measured in jsdom); the `상세 닫기` X over the detail's top-right corner clears the choice and removes the detail at once; a detail that fails to load closes with the failure notice instead of waiting on `처리 중...`
+- Observable expectation: With nothing chosen the list takes the whole width with no detail, resize handle, close button or empty-state text; choosing a row opens the detail beside the list at its width, sliding in (`inspector-enter`, 100 ms, 24 px; the motion itself is not measured in jsdom); the `상세 닫기` X over the detail's top-right corner clears the choice and removes the detail at once; a detail that fails to load closes with the failure notice instead of waiting on `처리 중...`
 - Level: component
 - Execution group: Console tests
 - Boundary: Vitest jsdom with a fake `fetch`; the X position and the motion were reviewed by eye in the simulator console (2026-12-09)
@@ -5433,3 +5433,18 @@ Use only when automation is genuinely unavailable.
 - A major feature, interface, or security boundary changes: rescan the affected critical path.
 - `contract/openapi.json` or Orca bundle fixtures change: revalidate the contract, regenerate console TS types, and rerun consumer, provider, and integration tests.
 - Before each stage (0–6) delivery: reconcile TEST-IDs and evidence touched by the stage.
+
+### TEST-UI-060 — A Button's Variant Says What It Does
+
+- State: covered
+- Purpose: rule protection
+- Source: issue #155, ADR-0066, `docs/design-console.md` §4
+- Representative input: The console and signup component sources
+- Observable expectation: Only deleting buttons, trash icons and the confirmations of deletions are `destructive`; a `FilterMenu` inside an entry form and the administrator role buttons are `secondary`, toolbar filters `outline`
+- Level: unit
+- Execution group: Consumer contract tests
+- Boundary: Vitest over the component sources
+- Test file: `console/src/ButtonTone.test.tsx`
+- Test node: `are red only on a button that deletes`, `leave a confirmation red only when it deletes`, `are grey for a choice made inside a form, and outline for a toolbar filter`
+- Command: `npm --prefix console test`
+- Evidence: Exit 0 (2027-01-01)
