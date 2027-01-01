@@ -438,8 +438,8 @@ function MailForm({
                 ...(next === "NONE" ? { username: "", password: "" } : {}),
               });
             }}
-            emphasizeChange={false}
             disabled={disabled}
+            inForm
           />
         </div>
         {draft.security === "NONE" && (

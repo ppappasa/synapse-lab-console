@@ -160,7 +160,7 @@ export function RecoveryRequestDetail({
               {isPassword ? t.pending.recoveryApprovePassword : t.pending.recoveryApproveLoginId}
             </Button>
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy || blockedReason !== null}
               onClick={() => open("reject")}
             >
@@ -200,7 +200,6 @@ export function RecoveryRequestDetail({
           title={t.pending.recoveryRejectTitle}
           description={t.pending.recoveryRejectDesc(item.loginId)}
           confirmLabel={t.pending.recoveryRejectConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

@@ -157,7 +157,7 @@ export function SignupReviewDetail({
               {t.pending.approveConfirm}
             </BusyButton>
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -174,7 +174,6 @@ export function SignupReviewDetail({
           title={t.pending.rejectModalTitle}
           description={t.pending.rejectModalDesc(detail.loginId)}
           confirmLabel={t.pending.rejectModalConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

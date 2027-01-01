@@ -155,3 +155,118 @@ describe("Buttons", () => {
     );
   });
 });
+
+// TEST-UI-060: which variant a button takes (issue #155, ADR-0066).
+
+/** Every element of one component in a source, from its opening tag to where it closes. */
+function elements(source: string, name: string): string[] {
+  const found: string[] = [];
+  for (const m of source.matchAll(new RegExp(`<${name}\\b`, "g"))) {
+    let depth = 0;
+    let at = m.index + m[0].length;
+    for (; at < source.length; at += 1) {
+      const c = source[at];
+      if (c === "{") depth += 1;
+      else if (c === "}") depth -= 1;
+      else if (c === ">" && depth === 0) break;
+    }
+    const end = source[at - 1] === "/" ? at + 1 : source.indexOf(`</${name}>`, at);
+    found.push(source.slice(m.index, end));
+  }
+  return found;
+}
+
+const buttons = Object.entries(sources)
+  .filter(([file]) => !file.startsWith("./components/ui/"))
+  .flatMap(([file, text]) =>
+    [...elements(text, "Button"), ...elements(text, "BusyButton")].map((element) => ({
+      file: file.replace(/^\.\/(components\/)?|\.tsx$/g, ""),
+      element,
+    }))
+  );
+
+describe("Button variants", () => {
+  it("are red only on a button that deletes", () => {
+    const red = buttons
+      .filter(({ element }) => element.includes('variant="destructive"'))
+      .map(({ file, element }) => {
+        const words = /<Trash2\b/.test(element) ? "trash icon" : /\{(\w+(?:\.\w+)+)\}/.exec(element)?.[1];
+        return `${file}: ${words}`;
+      })
+      .sort();
+    expect(red).toEqual([
+      "App: t.users.delete",
+      "FilterRuleSettings: trash icon",
+      "FilterRuleSettings: trash icon",
+      "GroupRequestDetail: t.pending.groupApproveDelete",
+      "GroupsPanel: g.deleteGroup",
+      "GroupsPanel: g.requestDeleteGroup",
+      "GroupsPanel: trash icon",
+      "HistoryPanel: t.history.deleteButton",
+      "IntegrationCard: trash icon",
+      "SkillDeletionDetail: t.reviews.deletionApprove",
+      "SkillsPanel: t.skills.deleteSkill",
+      "SmsSettings: trash icon",
+      "TermsSettings: trash icon",
+      "UserDeletionDetail: p.deletionApprove",
+    ]);
+    // A trash icon is never anything else.
+    for (const { file, element } of buttons.filter((b) => /<Trash2\b/.test(b.element))) {
+      expect(element, file).toContain('variant="destructive"');
+    }
+  });
+
+  it("leave a confirmation red only when it deletes", () => {
+    const red = Object.entries(sources)
+      .flatMap(([file, text]) =>
+        elements(text, "ActionConfirmModal").flatMap((element) => {
+          const flag = /\n\s*destructive(=\{[^}]*\})?\n/.exec(element);
+          return flag ? [`${file.replace(/^\.\/(components\/)?|\.tsx$/g, "")}: ${flag[1]?.slice(2, -1) ?? "always"}`] : [];
+        })
+      )
+      .sort();
+    expect(red).toEqual([
+      "AccountReviewPanel: always",
+      'App: modalAction.kind === "delete"',
+      "FilterRuleSettings: modal.destructive",
+      'GroupRequestDetail: modal === "approve-delete"',
+      'GroupsPanel: confirmAction.kind === "delete" || confirmAction.kind === "request-delete"',
+      "HistoryPanel: always",
+      "IntegrationSettings: always",
+      "PolicySettings: always",
+      "SkillDeletionDetail: always",
+      "SkillReviewPanel: always",
+      'SkillsPanel: action.kind === "delete"',
+      "SmsSettings: always",
+      "TermsSettings: pendingModal.destructive",
+      "UserDeletionDetail: always",
+    ]);
+  });
+
+  it("are grey for a choice made inside a form, and outline for a toolbar filter", () => {
+    expect(sources["./components/FilterMenu.tsx"]).toContain('variant={inForm ? "secondary" : "outline"}');
+    const inForm = Object.entries(sources)
+      .flatMap(([file, text]) =>
+        elements(text, "FilterMenu")
+          .filter((element) => /\n\s*inForm\n/.test(element))
+          .map(() => file.replace(/^\.\/(components\/)?|\.tsx$/g, ""))
+      )
+      .sort();
+    expect(inForm).toEqual([
+      "App",
+      "App",
+      "FilterRuleSettings",
+      "FilterRuleSettings",
+      "InactivitySettings",
+      "IntegrationSettings",
+      "SessionSettings",
+      "SmsSettings",
+      "UserDeletionDetail",
+      "signup/SignupPage",
+    ]);
+    const app = sources["./App.tsx"]!;
+    const role = elements(app, "Button").find((element) => element.includes("{roleLabel(role, language)}"));
+    expect(role).toContain('variant="secondary"');
+    expect(role).toContain("aria-pressed={checked}");
+  });
+});

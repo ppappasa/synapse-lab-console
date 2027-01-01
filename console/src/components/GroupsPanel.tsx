@@ -595,7 +595,7 @@ export function GroupsPanel({
         />
 
         <Button
-          variant="outline"
+          variant="default"
           onClick={() => openFormModal({ kind: isGroupAdmin ? "create" : "request" })}
         >
           <Plus data-icon="inline-start" aria-hidden="true" />
@@ -945,7 +945,7 @@ export function GroupsPanel({
                         <p className="text-xs text-muted-foreground">{g.assignLeaderHelp}</p>
                         <div className="flex justify-end gap-1.5">
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => {
                               setEditingLeader(false);
@@ -994,7 +994,7 @@ export function GroupsPanel({
                           busy={busyKey === "add-member"}
                           busyText={t.common.processing}
                           onClick={() => void addMember()}
-                          variant="outline"
+                          variant="default"
                           className="shrink-0"
                         >
                           <UserPlus data-icon="inline-start" aria-hidden="true" />
@@ -1043,13 +1043,12 @@ export function GroupsPanel({
                               ) : (
                                 canManageSelected && (
                                   <Button
-                                    variant="ghost"
+                                    variant="destructive"
                                     size="icon-sm"
                                     disabled={busyKey !== null}
                                     aria-label={g.removeMemberAria(m.name, m.loginId)}
                                     title={g.removeMember}
                                     onClick={() => void removeMember(m.userId, m.loginId)}
-                                    className="text-muted-foreground hover:text-destructive"
                                   >
                                     <Trash2 aria-hidden="true" />
                                   </Button>
@@ -1227,7 +1226,7 @@ export function GroupsPanel({
       {confirmAction && (
         <ActionConfirmModal
           {...confirmCopy(confirmAction)}
-          destructive={confirmAction.kind !== "enable"}
+          destructive={confirmAction.kind === "delete" || confirmAction.kind === "request-delete"}
           requireReason
           requireReauth={confirmAction.kind === "delete"}
           submitting={confirmBusy}

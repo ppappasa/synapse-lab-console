@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronsLeft,
@@ -86,8 +86,8 @@ import { HistoryPanel, type HistoryPanelView } from "./components/HistoryPanel";
 import { AuditPanel, type AuditPanelView } from "./components/AuditPanel";
 import { ResizableSplit, WIDE_INSPECTOR_SIZE } from "./components/ResizableSplit";
 import { ConditionalStatusBanner, HeaderSummaryPill } from "./components/SummaryHeaderStrip";
-import { ResizeHandle } from "./components/ResizeHandle";
-import { useResizableWidth } from "./components/useResizableWidth";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { useRememberedWidth } from "./components/useRememberedWidth";
 import { useRailFold } from "./components/useRailFold";
 import { PolicySettings } from "./components/PolicySettings";
 import { InactivitySettings } from "./components/InactivitySettings";
@@ -162,10 +162,15 @@ type PanelKey = NavTab | "browse";
 // signups are decided on the approval screen and read in the history.
 const USER_STATUS_FILTERS = ["", "ACTIVE", "REVOKED", "DELETED"] as const;
 
+/** One default for both languages: the product name in the brand row needs it. */
+const RAIL_DEFAULT_WIDTH = 240;
 const RAIL_MIN_WIDTH = 200;
 const RAIL_MAX_WIDTH = 360;
-const railLayoutMax = () =>
-  typeof window === "undefined" ? undefined : window.innerWidth * 0.25;
+/** The page keeps this share, so a dragged rail leaves the ledger and its inspector room. */
+const SHEET_MIN_SHARE = "75%";
+/** The folded strip, and the icon rail of a narrow settings screen. */
+const RAIL_STRIP_WIDTH = 40;
+const RAIL_ICONS_WIDTH = 62;
 
 const USER_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "USER_ADMIN"];
 const SKILL_ROLES: ApiAdminRole[] = ["SYSTEM_ADMIN", "SKILL_ADMIN"];
@@ -254,18 +259,7 @@ function Console({
   });
   // The console rail folds to a strip, by hand or on a narrow window, and floats open on hover.
   const railFold = useRailFold();
-  const rail = useResizableWidth({
-    storageKey: "console:rail-width",
-    // `--rail-width`, until the administrator picks one.
-    // One width for both: the product name in the brand row needs it.
-    defaultWidth: 240,
-    minWidth: RAIL_MIN_WIDTH,
-    maxWidth: RAIL_MAX_WIDTH,
-    // Leaves the ledger and its inspector room on narrower desktops.
-    layoutMax: railLayoutMax,
-    growsToward: "right",
-    persistReset: false,
-  });
+  const rail = useRememberedWidth("console:rail-width", "console-rail", RAIL_DEFAULT_WIDTH);
 
   const [admin, setAdmin] = useState<AdminMeResponse | null>(initialAdmin ?? null);
   const [checkingSession, setCheckingSession] = useState(initialAdmin === undefined);
@@ -396,6 +390,20 @@ function Console({
   const railStrip = !inSettings && (isNarrowDesktop || railFold.folded);
   const railOpen = !railStrip || railFold.shown;
   const railIcons = inSettings && isNarrowDesktop;
+  /** The width a folded rail is held at; `null` while its handle may change it. */
+  const railFixed = railStrip ? RAIL_STRIP_WIDTH : railIcons ? RAIL_ICONS_WIDTH : null;
+  /** The width of the full rail, which the folded one also floats open to. */
+  const railWidth = Math.min(RAIL_MAX_WIDTH, Math.max(RAIL_MIN_WIDTH, rail.width));
+  const appliedRailFixed = useRef(railFixed);
+  useEffect(() => {
+    if (appliedRailFixed.current === railFixed) return;
+    appliedRailFixed.current = railFixed;
+    // A frame later: the group has by then taken the panel's new bounds, which would clamp the width.
+    const frame = requestAnimationFrame(() => rail.panelRef.current?.resize(railFixed ?? railWidth));
+    return () => cancelAnimationFrame(frame);
+    // Only folding and unfolding move it; a drag has already moved it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [railFixed]);
   const closeRailFloat = railFold.close;
   useEffect(() => {
     // Entering the settings puts a floating rail away, so it is not open when the console returns.
@@ -1060,19 +1068,20 @@ function Console({
     navigate(returnTab);
   }
 
-  const shellStyle = {
-    "--active-rail-width": railStrip
-      ? "var(--rail-strip-width)"
-      : railIcons
-        ? "var(--rail-collapsed-width)"
-        : `${rail.width}px`,
-  } as CSSProperties;
-
   return (
-    <div
-      className={`console-shell ${rail.isDragging ? "console-shell-resizing" : ""}`}
-      style={shellStyle}
-    >
+    <div className="console-shell">
+    <ResizablePanelGroup elementRef={rail.groupRef} onLayoutChanged={rail.onLayoutChanged}>
+      <ResizablePanel
+        id="console-rail"
+        panelRef={rail.panelRef}
+        defaultSize={railFixed ?? railWidth}
+        minSize={railFixed ?? RAIL_MIN_WIDTH}
+        maxSize={railFixed ?? RAIL_MAX_WIDTH}
+        groupResizeBehavior="preserve-pixel-size"
+        // A folded rail floats open past its panel.
+        style={{ overflow: "visible" }}
+        className="h-full"
+      >
       {/* A folded rail floats over the page from here, so the page never moves when it opens. */}
       <div className="relative h-full min-h-0 min-w-0">
       <aside
@@ -1081,10 +1090,13 @@ function Console({
         {...(railStrip ? railFold.handlers : {})}
         style={
           railStrip
-            ? { width: railFold.floating ? `${rail.width}px` : "var(--rail-strip-width)" }
+            ? { width: `${railFold.floating ? railWidth : RAIL_STRIP_WIDTH}px` }
             : undefined
         }
-        className={`flex h-full min-h-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground ${
+        className={`flex h-full min-h-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground ${
+          // The handle draws the line where there is one.
+          railFixed === null ? "" : "border-r"
+        } ${
           railStrip
             ? `rail-float absolute inset-y-0 left-0 z-30 ${
                 railFold.floating ? "shadow-lg" : ""
@@ -1092,22 +1104,12 @@ function Console({
             : "relative"
         }`}
       >
-        {!railStrip && !railIcons && (
-          <ResizeHandle
-            separatorProps={rail.separatorProps}
-            isDragging={rail.isDragging}
-            ariaLabel={t.common.sidebarResize}
-            title={t.common.dragToResizeTitle}
-            placement="right-0"
-            lineAt="end"
-          />
-        )}
         {/* The floating rail keeps its full width while the aside grows or shrinks around it, so
             nothing reflows during the transition. */}
         <div
           data-testid="rail-content"
           className="flex min-h-0 flex-1 flex-col"
-          style={railStrip && railOpen ? { width: `${rail.width}px` } : undefined}
+          style={railStrip && railOpen ? { width: `${railWidth}px` } : undefined}
         >
         {tab === "settings" ? (
           <SettingsNav
@@ -1318,7 +1320,16 @@ function Console({
         </div>
       </aside>
       </div>
-
+      </ResizablePanel>
+      {railFixed === null && (
+        <ResizableHandle
+          aria-label={t.common.sidebarResize}
+          title={t.common.dragToResizeTitle}
+          disableDoubleClick
+          onDoubleClick={rail.reset}
+        />
+      )}
+      <ResizablePanel id="console-sheet" minSize={SHEET_MIN_SHARE}>
       <div className="flex h-full min-h-0 min-w-0 flex-col p-3">
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
           {failure && (
@@ -1660,7 +1671,7 @@ function Console({
                           <div className="flex gap-2 pt-1">
                             {selectedUser.status === "ACTIVE" && (
                               <Button
-                                variant="destructive"
+                                variant="outline"
                                 className="flex-1"
                                 onClick={() => {
                                   setModalError(null);
@@ -1824,7 +1835,7 @@ function Console({
                               return (
                                 <Button
                                   key={role}
-                                  variant={checked ? "secondary" : "outline"}
+                                  variant="secondary"
                                   size="xs"
                                   aria-pressed={checked}
                                   onClick={() => {
@@ -2000,7 +2011,7 @@ function Console({
                             { value: "en", label: t.settings.languageEn },
                           ]}
                           onChange={setLanguage}
-                          emphasizeChange={false}
+                          inForm
                           align="right"
                         />
                       </SettingsRow>
@@ -2013,7 +2024,7 @@ function Console({
                             { value: "dark", label: t.settings.themeDark },
                           ]}
                           onChange={setTheme}
-                          emphasizeChange={false}
+                          inForm
                           align="right"
                         />
                       </SettingsRow>
@@ -2113,6 +2124,8 @@ function Console({
           )}
         </main>
       </div>
+      </ResizablePanel>
+    </ResizablePanelGroup>
 
       {modalAction && (
         <ActionConfirmModal
@@ -2159,10 +2172,7 @@ function Console({
                       ? t.users.deleteModalConfirm
                       : t.users.rolesModalConfirm
           }
-          destructive={
-            modalAction.kind !== "roles" &&
-            !(modalAction.kind === "skillAccess" && modalAction.allowed)
-          }
+          destructive={modalAction.kind === "delete"}
           requireReason={
             modalAction.kind !== "roles" &&
             !(modalAction.kind === "skillAccess" && modalAction.allowed)

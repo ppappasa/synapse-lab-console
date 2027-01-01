@@ -202,7 +202,7 @@ export function GroupRequestDetail({
               </BusyButton>
             )}
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -249,7 +249,7 @@ export function GroupRequestDetail({
               ? t.pending.groupApproveDeleteConfirm
               : t.pending.groupRejectConfirm
           }
-          destructive
+          destructive={modal === "approve-delete"}
           requireReason={modal === "reject"}
           requireReauth={modal === "approve-delete"}
           submitting={busy}

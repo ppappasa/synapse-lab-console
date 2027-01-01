@@ -233,7 +233,7 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
           </button>
           <span title={blocked ? t.deleteBlocked : undefined} className="shrink-0">
             <Button
-              variant="ghost"
+              variant="destructive"
               size="icon-sm"
               disabled={blocked || busy}
               aria-label={t.deleteAria(terms.version)}
@@ -368,7 +368,7 @@ export function TermsSettings({ api, lang = "ko", onError }: TermsSettingsProps)
     <div data-testid="terms-settings" className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">{t.intro}</p>
-        <Button variant="outline" disabled={busy} onClick={openAdd}>
+        <Button variant="default" disabled={busy} onClick={openAdd}>
           {t.add}
         </Button>
       </div>

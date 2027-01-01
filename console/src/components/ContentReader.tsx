@@ -181,7 +181,7 @@ export function ContentReader({
     <div className="min-h-0 flex-1 overflow-auto [scroll-padding-top:20px]">
       <div className="mx-auto max-w-[1080px] px-10 pb-24 pt-6">
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={onBack}
           className="-ml-2.5 text-muted-foreground"

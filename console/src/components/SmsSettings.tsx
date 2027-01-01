@@ -538,7 +538,7 @@ function Rows<T extends Row>({
             className="font-mono"
           />
           <Button
-            variant="ghost"
+            variant="destructive"
             size="icon"
             disabled={disabled}
             aria-label={m.removeRow(title, index + 1)}
@@ -703,8 +703,8 @@ function SmsForm({
                 label: m.numberFormats[v],
               }))}
               onChange={(numberFormat) => set({ numberFormat })}
-              emphasizeChange={false}
               disabled={disabled}
+              inForm
             />
           </div>
         </Field>

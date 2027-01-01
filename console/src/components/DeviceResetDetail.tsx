@@ -143,7 +143,7 @@ export function DeviceResetDetail({
               {t.pending.deviceResetApprove}
             </Button>
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy || blockedReason !== null}
               onClick={() => open("reject")}
             >
@@ -171,7 +171,6 @@ export function DeviceResetDetail({
           title={t.pending.deviceResetRejectTitle}
           description={t.pending.deviceResetRejectDesc(item.loginId)}
           confirmLabel={t.pending.deviceResetRejectConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

@@ -28,7 +28,7 @@ export interface InfoTipProps {
 export function InfoTip({ label, title, children, align = "end" }: InfoTipProps) {
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
         <CircleHelpIcon data-icon="inline-start" aria-hidden="true" />
         {label}
       </PopoverTrigger>

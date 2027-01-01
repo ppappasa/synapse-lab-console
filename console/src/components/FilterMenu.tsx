@@ -34,6 +34,8 @@ interface FilterMenuProps<T extends string> {
    * that is merely chosen turns this off.
    */
   emphasizeChange?: boolean;
+  /** A field of an entry form rather than a toolbar filter: the button is `secondary`. */
+  inForm?: boolean;
   /** The side the menu lines up with; `right` for a button at the right edge of a row. */
   align?: "left" | "right";
   /** Shows the value without letting it change, for a read-only view. */
@@ -47,7 +49,7 @@ interface FilterMenuProps<T extends string> {
   fullWidth?: boolean;
 }
 
-/** A toolbar button showing one filter's current value; it opens a menu of the values to pick one. */
+/** A button showing the current value of a filter or a field; it opens a menu of the values to pick one. */
 export function FilterMenu<T extends string>({
   label,
   menuLabel,
@@ -55,6 +57,7 @@ export function FilterMenu<T extends string>({
   options,
   onChange,
   emphasizeChange = true,
+  inForm = false,
   align = "left",
   disabled = false,
   id,
@@ -63,7 +66,7 @@ export function FilterMenu<T extends string>({
   fullWidth = false,
 }: FilterMenuProps<T>) {
   const chosen = options.find((o) => o.value === value) ?? options[0];
-  const active = emphasizeChange && value !== options[0]?.value;
+  const active = !inForm && emphasizeChange && value !== options[0]?.value;
 
   return (
     <DropdownMenu modal={false}>
@@ -75,7 +78,7 @@ export function FilterMenu<T extends string>({
         aria-label={label ? undefined : `${menuLabel}: ${chosen?.label ?? ""}`}
         render={
           <Button
-            variant="outline"
+            variant={inForm ? "secondary" : "outline"}
             className={cn("font-normal", active && "bg-muted", fullWidth && "w-full justify-between")}
           />
         }

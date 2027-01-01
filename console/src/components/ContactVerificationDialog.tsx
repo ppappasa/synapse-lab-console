@@ -190,7 +190,7 @@ export function ContactVerificationDialog({
           disabled={busy || waitSeconds > 0}
           busy={sending}
           busyText={t.common.processing}
-          variant="outline"
+          variant={pending ? "outline" : "default"}
         >
           {sendLabel}
         </BusyButton>

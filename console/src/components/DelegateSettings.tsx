@@ -218,7 +218,7 @@ export function DelegateSettings({
                   />
                 </Label>
                 <Button
-                  variant="outline"
+                  variant="default"
                   ref={(node) => {
                     appointButtons.current[kind] = node;
                   }}

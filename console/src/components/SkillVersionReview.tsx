@@ -350,7 +350,7 @@ export function SkillVersionReview({
               {t.reviews.approve}
             </BusyButton>
             <Button
-              variant="destructive"
+              variant="outline"
               disabled={busy}
               onClick={() => {
                 setModalError(null);
@@ -507,7 +507,6 @@ variant="outline"
           title={t.reviews.rejectTitle}
           description={t.reviews.rejectDesc(skill.name)}
           confirmLabel={t.reviews.rejectConfirm}
-          destructive
           requireReason
           submitting={busy}
           errorMessage={modalError}

@@ -592,10 +592,10 @@ export function SignupPage({
                     ...(settings.groups ?? []).map((g) => ({ value: g.id, label: g.name })),
                   ]}
                   onChange={(groupId) => edit("groupId", groupId)}
-                  emphasizeChange={false}
                   describedBy={describedBy}
                   invalid={invalid}
                   fullWidth
+                  inForm
                 />
               ),
               t.groupHint

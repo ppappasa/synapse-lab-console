@@ -1,8 +1,8 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ResizeHandle } from "./ResizeHandle";
-import { useResizableWidth } from "./useResizableWidth";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { useRememberedWidth } from "./useRememberedWidth";
 
 interface ResizableSplitProps {
   left: ReactNode;
@@ -32,8 +32,8 @@ export const WIDE_INSPECTOR_SIZE = {
 
 /**
  * A list with the detail of its chosen row beside it. The detail opens only once a row is
- * chosen, sliding in from the right, and closes from its X button; its width can be resized
- * via mouse drag, keyboard arrows, or double-click reset.
+ * chosen, sliding in from the right, and closes from its X button; its width is changed with
+ * shadcn/ui's `Resizable` handle (drag or arrow keys, double-click for the default).
  */
 export function ResizableSplit({
   left,
@@ -49,50 +49,56 @@ export function ResizableSplit({
   ariaLabel = "상세 패널 너비 조절",
   resizeTitle = "드래그하여 너비 조절 (더블클릭 시 기본값 복원)",
 }: ResizableSplitProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const layoutMax = useCallback(() => {
-    const containerWidth = containerRef.current?.getBoundingClientRect().width ?? 0;
-    return containerWidth > 0 ? containerWidth * maxRatio : undefined;
-  }, [maxRatio]);
-  const { width, isDragging, separatorProps } = useResizableWidth({
-    storageKey,
-    defaultWidth,
-    minWidth,
-    maxWidth,
-    layoutMax,
-    growsToward: "left",
-  });
+  const detail = useRememberedWidth(storageKey, "split-detail", defaultWidth);
 
   return (
-    <div
-      ref={containerRef}
-      className="console-split min-h-0 flex-1"
-      style={{ gridTemplateColumns: open ? `minmax(0, 1fr) ${width}px` : "minmax(0, 1fr)" }}
+    <ResizablePanelGroup
+      elementRef={detail.groupRef}
+      onLayoutChanged={detail.onLayoutChanged}
+      className="min-h-0 flex-1"
     >
-      {left}
+      {/* The list's smallest share is what holds the detail to `maxRatio` of the width. */}
+      <ResizablePanel
+        id="split-list"
+        minSize={`${Math.round((1 - maxRatio) * 100)}%`}
+        className="flex min-h-0 min-w-0 flex-col *:min-h-0 *:flex-1"
+      >
+        {left}
+      </ResizablePanel>
       {open && (
-        <div data-testid="inspector" className="inspector-enter relative flex min-h-0 min-w-0 flex-col">
-          <ResizeHandle
-            separatorProps={separatorProps}
-            isDragging={isDragging}
-            ariaLabel={ariaLabel}
+        <>
+          <ResizableHandle
+            aria-label={ariaLabel}
             title={resizeTitle}
-            placement="-left-[3px]"
+            disableDoubleClick
+            onDoubleClick={detail.reset}
           />
-          {right}
-          {/* Over the detail's corner rather than in a row of its own, so the detail keeps its layout. */}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            aria-label={closeLabel}
-            title={closeLabel}
-            className="absolute top-3 right-3 z-10"
+          <ResizablePanel
+            id="split-detail"
+            panelRef={detail.panelRef}
+            defaultSize={detail.width}
+            minSize={minWidth}
+            maxSize={maxWidth}
+            groupResizeBehavior="preserve-pixel-size"
+            className="flex min-h-0 min-w-0 flex-col"
           >
-            <XIcon aria-hidden="true" />
-          </Button>
-        </div>
+            <div data-testid="inspector" className="inspector-enter relative flex min-h-0 min-w-0 flex-1 flex-col">
+              {right}
+              {/* Over the detail's corner rather than in a row of its own, so the detail keeps its layout. */}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label={closeLabel}
+                title={closeLabel}
+                className="absolute top-3 right-3 z-10"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </div>
+          </ResizablePanel>
+        </>
       )}
-    </div>
+    </ResizablePanelGroup>
   );
 }

@@ -14,3 +14,12 @@ if (typeof window !== "undefined" && !window.PointerEvent) {
   }
   window.PointerEvent = TestPointerEvent as unknown as typeof PointerEvent;
 }
+
+/* Nor a `ResizeObserver`, which `ResizablePanelGroup` needs. Nothing in jsdom changes size by itself. */
+if (typeof window !== "undefined" && !window.ResizeObserver) {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

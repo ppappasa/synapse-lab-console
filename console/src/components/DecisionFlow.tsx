@@ -83,7 +83,7 @@ export function DecisionFlow({
         </h3>
         {total > 1 && (
           <Button
-            variant="ghost"
+            variant="outline"
             size="xs"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
